@@ -310,7 +310,7 @@ class Theme(BaseModel):
         validators=[MinValueValidator(1), MaxValueValidator(100)],
     )
 
-    def save(self, *args, **kwargs):
+    def save(self, *args: Any, **kwargs: Any) -> None:
         """Save Theme instance."""
         if getattr(self, "user", None) is None:
             self.user = self.contest.user
