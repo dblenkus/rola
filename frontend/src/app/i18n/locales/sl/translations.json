@@ -124,6 +124,7 @@
   "ui_pagination_previous": "Na prejšnjo stran",
   "ui_pagination_next": "Na naslednjo stran",
   "ui_close": "Zapri",
+  "ui_step_count": "Korak {{current}} od {{total}}",
   "contests_contest": "Natečaj",
   "contests_entries_close": "Prijave do",
   "contests_entries_closed": "Prijave zaprte",
