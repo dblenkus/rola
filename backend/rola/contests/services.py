@@ -1,4 +1,4 @@
-"""Create and change contests under the rules of their stages.
+"""Create and change contests and their themes under the rules of their stages.
 
 A contest moves through four stages: upcoming until its start date, open
 for entries until they close, in judging until the results are published,
@@ -7,8 +7,10 @@ changing it cannot move the contest back to an earlier stage or change the
 rules for entries already made. Superusers follow the same rules in the API;
 the Django admin does not apply them.
 
-The rules raise the REST framework's ``ValidationError``, keyed by field,
-so the API answers 400 with its payload.
+A refused value raises the REST framework's ``ValidationError``, keyed by
+field, so the API answers 400 with its payload. A refused operation, such
+as adding a theme after entries close, raises its ``PermissionDenied``, so
+the API answers 403.
 """
 
 import logging
@@ -16,12 +18,12 @@ from collections.abc import Collection, Mapping
 from datetime import datetime
 from typing import Any
 
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import exceptions
 
 from rola.accounts.models import User
-from rola.contests.models import Contest, Organizer
+from rola.contests.models import Contest, Organizer, Theme
 
 logger = logging.getLogger(__name__)
 
@@ -42,8 +44,11 @@ ENTRANT_FIELDS = frozenset(
     }
 )
 
-#: Every field that the services write.
+#: Every contest field that the services write.
 WRITABLE_FIELDS = TEXT_FIELDS | frozenset(DATE_FIELDS) | ENTRANT_FIELDS
+
+#: Every theme field that the services write.
+THEME_FIELDS = frozenset({"title", "is_series", "max_photos"})
 
 Errors = dict[str, list[str]]
 
@@ -64,7 +69,7 @@ def create_contest(user: User, values: Mapping[str, Any]) -> Contest:
     :return: The created contest.
     :raises ValidationError: If the values break one of these rules.
     """
-    _require_writable(values)
+    _require_writable(values, WRITABLE_FIELDS)
     now = timezone.now()
     errors: Errors = {}
     if values["end_date"] <= now:
@@ -113,7 +118,7 @@ def update_contest(user: User, contest: Contest, values: Mapping[str, Any]) -> C
     :return: The contest as stored after the change.
     :raises ValidationError: If a change breaks one of these rules.
     """
-    _require_writable(values)
+    _require_writable(values, WRITABLE_FIELDS)
     with transaction.atomic():
         contest = Contest.objects.select_for_update().get(pk=contest.pk)
         now = timezone.now()
@@ -148,15 +153,130 @@ def update_contest(user: User, contest: Contest, values: Mapping[str, Any]) -> C
     return contest
 
 
-def _require_writable(values: Mapping[str, Any]) -> None:
+def create_theme(user: User, contest: Contest, values: Mapping[str, Any]) -> Theme:
+    """Add a theme to the contest until its entries close.
+
+    The theme belongs to the contest's creator, like the contest, so that
+    deleting the account of a co-organizer who added it keeps it.
+
+    :param user: The account that adds the theme, which manages the contest.
+    :param contest: The contest to add the theme to.
+    :param values: The theme's fields.
+    :return: The created theme.
+    :raises PermissionDenied: If the contest's entries have closed.
+    """
+    _require_writable(values, THEME_FIELDS)
+    with transaction.atomic():
+        contest = Contest.objects.select_for_update().get(pk=contest.pk)
+        if contest.has_closed(timezone.now()):
+            raise exceptions.PermissionDenied(
+                "Entries have closed, so the contest can get no new themes."
+            )
+        theme = Theme.objects.create(contest=contest, user=contest.user, **values)
+    logger.info(
+        "Account %s added theme %s with %s to contest %s.",
+        user.pk,
+        theme.pk,
+        ", ".join(sorted(values)),
+        contest.pk,
+    )
+    return theme
+
+
+def update_theme(user: User, theme: Theme, values: Mapping[str, Any]) -> Theme:
+    """Change the theme's fields that the stage of its contest leaves open.
+
+    The contest is locked and the theme read again first, as in
+    :func:`update_contest`, and a field counts as changed only when its
+    value differs from the stored one.
+
+    * The title changes in every stage.
+    * Whether the theme is a series changes only until the contest starts.
+    * The number of photographs changes freely until the contest starts,
+      may only rise while entries are open, and stays fixed once they close,
+      so that no entry made exceeds it.
+
+    :param user: The account that changes the theme, which manages its
+        contest.
+    :param theme: The theme to change.
+    :param values: The fields to change and their new values.
+    :return: The theme as stored after the change.
+    :raises ValidationError: If a change breaks one of these rules.
+    :raises NotFound: If the theme was deleted in the meantime.
+    """
+    _require_writable(values, THEME_FIELDS)
+    with transaction.atomic():
+        contest = Contest.objects.select_for_update().get(pk=theme.contest_id)
+        stored = Theme.objects.filter(pk=theme.pk).first()
+        if stored is None:
+            raise exceptions.NotFound()
+        now = timezone.now()
+        changed = {
+            name: value
+            for name, value in values.items()
+            if getattr(stored, name) != value
+        }
+        errors = _theme_stage_errors(contest, stored, changed, now)
+        if errors:
+            raise exceptions.ValidationError(errors)
+        if not changed:
+            return stored
+
+        for name, value in changed.items():
+            setattr(stored, name, value)
+        stored.save(update_fields=[*changed, "modified"])
+    logger.info(
+        "Account %s changed %s of theme %s of contest %s.",
+        user.pk,
+        ", ".join(sorted(changed)),
+        stored.pk,
+        contest.pk,
+    )
+    return stored
+
+
+def delete_theme(user: User, theme: Theme) -> None:
+    """Delete the theme while its contest has not started.
+
+    No entry can be made before the contest starts. A theme that has a
+    submission anyway, such as one entered in the Django admin, is kept.
+
+    :param user: The account that deletes the theme, which manages its
+        contest.
+    :param theme: The theme to delete.
+    :raises PermissionDenied: If the contest has started, or the theme has
+        submissions.
+    """
+    # Deleting the theme clears its primary key, which the log names.
+    theme_id = theme.pk
+    with transaction.atomic():
+        contest = Contest.objects.select_for_update().get(pk=theme.contest_id)
+        if contest.has_started(timezone.now()):
+            raise exceptions.PermissionDenied(
+                "The contest has started, so its themes can no longer be deleted."
+            )
+        try:
+            theme.delete()
+        except models.ProtectedError as error:
+            raise exceptions.PermissionDenied(
+                "The theme has submissions, so it cannot be deleted."
+            ) from error
+    logger.info(
+        "Account %s deleted theme %s of contest %s.", user.pk, theme_id, contest.pk
+    )
+
+
+def _require_writable(values: Mapping[str, Any], writable: frozenset[str]) -> None:
     """Refuse a field that the services do not write.
 
+    :param values: The fields to write.
+    :param writable: The names of the fields that the services write.
     :raises ValueError: If ``values`` names another field, which is an
         error of the caller rather than of the request.
     """
-    unknown = values.keys() - WRITABLE_FIELDS
+    unknown = values.keys() - writable
     if unknown:
-        raise ValueError(f"Not a contest field to write: {', '.join(sorted(unknown))}.")
+        raise ValueError(f"Not a field to write: {', '.join(sorted(unknown))}.")
 
 
 def _stage_errors(
@@ -198,6 +318,43 @@ def _stage_errors(
                 name,
                 "The contest has started, so what it asks of entrants can no "
                 "longer change.",
+            )
+    return errors
+
+
+def _theme_stage_errors(
+    contest: Contest, theme: Theme, changed: Mapping[str, Any], now: datetime
+) -> Errors:
+    """Return the errors of the changed theme fields that the stage keeps fixed.
+
+    :param contest: The theme's contest with its stored values.
+    :param theme: The theme with its stored values.
+    :param changed: The fields whose values change.
+    :param now: The moment of the change.
+    """
+    errors: Errors = {}
+    if not contest.has_started(now):
+        return errors
+    if "is_series" in changed:
+        _add(
+            errors,
+            "is_series",
+            "The contest has started, so whether the theme is a series can no "
+            "longer change.",
+        )
+    if "max_photos" in changed:
+        if contest.has_closed(now):
+            _add(
+                errors,
+                "max_photos",
+                "Entries have closed, so the number of photographs can no longer "
+                "change.",
+            )
+        elif changed["max_photos"] < theme.max_photos:
+            _add(
+                errors,
+                "max_photos",
+                "Entries are open, so the number of photographs can only rise.",
             )
     return errors
 

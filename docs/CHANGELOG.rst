@@ -109,6 +109,21 @@ API changes
   must be in the future, while a changed start date may have passed. A required club or school must also be visible. A
   value sent unchanged is not a change, so a client may send back a value
   that can no longer change.
+* ``/api/v1/themes`` adds, changes and deletes a contest's themes for the
+  accounts that manage the contest. ``POST /api/v1/themes`` names the
+  ``contest`` and answers 201, ``PATCH /api/v1/themes/{id}`` answers 200
+  and cannot move the theme to another contest, and
+  ``DELETE /api/v1/themes/{id}`` answers 204. ``GET /api/v1/themes/{id}``
+  is open to anyone; listing and ``PUT`` answer 405. Other accounts get 403
+  and a caller without a login token 401. A theme belongs to its contest's
+  creator, whoever adds it.
+* A theme's writes follow the stage of its contest. Themes are added until
+  entries close, and deleted only until the contest starts; a refused
+  addition or deletion, or the deletion of a theme with submissions,
+  answers 403. The title changes at any time, ``is_series`` until the
+  contest starts, and ``max_photos`` freely until then, only upwards while
+  entries are open and not after they close; a refused change answers 400
+  keyed by field.
 * Contests in ``/api/v1/contests`` and ``/api/v1/judging/contests`` carry
   their ``publish_date``. Their dates are written with an offset from UTC,
   and a date without one answers 400. Their ``notice_html`` and
@@ -313,9 +328,10 @@ API changes
   ``submission_set``, and the filter ``?submissionset__in=`` to
   ``?submission_set__in=``.
 * The API sends no CORS headers; the frontend calls it from the same origin.
-* A theme's ``max_photos`` is from 1 to 100, which the contest admin
-  checks and ``backend/openapi.yaml`` declares for the themes in
-  ``/api/v1/contests`` and ``/api/v1/judging/contests``.
+* A theme's ``max_photos`` is from 1 to 100, which the contest admin and
+  ``/api/v1/themes`` check and ``backend/openapi.yaml`` declares for the
+  themes in ``/api/v1/themes``, ``/api/v1/contests`` and
+  ``/api/v1/judging/contests``.
 * ``backend/openapi.yaml`` describes the API, generated with the PostgreSQL
   backend's integer bounds; the backend serves no schema at runtime. Its
   security scheme ``tokenAuth`` is the HTTP ``bearer`` scheme.

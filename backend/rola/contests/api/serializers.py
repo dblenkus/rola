@@ -5,6 +5,7 @@ from typing import Any
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.utils import Direction
+from rest_framework import serializers
 
 from rola.common.serializers import (
     AwareDateTimeField,
@@ -56,6 +57,30 @@ class ThemeSchema(OpenApiSerializerExtension):
         if direction == "request":
             return {}
         return super().map_serializer(auto_schema, direction)
+
+
+class ContestThemeSerializer(BaseSerializer):
+    """Serialize a theme together with the contest that it belongs to."""
+
+    class Meta(BaseSerializer.Meta):
+        """Serializer configuration."""
+
+        model = Theme
+        fields = BaseSerializer.Meta.fields + [
+            "contest",
+            "title",
+            "is_series",
+            "max_photos",
+        ]
+
+    def validate_contest(self, contest: Contest) -> Contest:
+        """Refuse to move a theme to another contest.
+
+        :raises ValidationError: If a change names another contest.
+        """
+        if self.instance is not None and contest.pk != self.instance.contest_id:
+            raise serializers.ValidationError("A theme cannot move to another contest.")
+        return contest
 
 
 class ContestSerializer(BaseSerializer):

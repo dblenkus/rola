@@ -209,7 +209,9 @@ def test_removed_contest_paths_are_not_served(world, method, path):
     assert response.status_code == 404
 
 
-def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
+def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
+    schema,
+):
     operations = contest_operations(schema["paths"])
 
     assert set(operations) == {
@@ -217,11 +219,19 @@ def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
         ("/api/v1/contests", "post"),
         ("/api/v1/contests/{id}", "get"),
         ("/api/v1/contests/{id}", "patch"),
+        ("/api/v1/themes", "post"),
+        ("/api/v1/themes/{id}", "get"),
+        ("/api/v1/themes/{id}", "patch"),
+        ("/api/v1/themes/{id}", "delete"),
         ("/api/v1/institutions", "get"),
     }
     responses = {
         key: {
-            status: response["content"]["application/json"]["schema"]
+            status: (
+                response["content"]["application/json"]["schema"]
+                if "content" in response
+                else None
+            )
             for status, response in operation["responses"].items()
         }
         for key, operation in operations.items()
@@ -231,6 +241,10 @@ def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
         ("/api/v1/contests", "post"): {"201": ref("Contest")},
         ("/api/v1/contests/{id}", "get"): {"200": ref("Contest")},
         ("/api/v1/contests/{id}", "patch"): {"200": ref("Contest")},
+        ("/api/v1/themes", "post"): {"201": ref("ContestTheme")},
+        ("/api/v1/themes/{id}", "get"): {"200": ref("ContestTheme")},
+        ("/api/v1/themes/{id}", "patch"): {"200": ref("ContestTheme")},
+        ("/api/v1/themes/{id}", "delete"): {"204": None},
         ("/api/v1/institutions", "get"): {"200": ref("PaginatedInstitutionList")},
     }
     security = {key: operation["security"] for key, operation in operations.items()}
@@ -239,6 +253,10 @@ def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
         ("/api/v1/contests", "post"): [{"tokenAuth": []}],
         ("/api/v1/contests/{id}", "get"): [{"tokenAuth": []}, {}],
         ("/api/v1/contests/{id}", "patch"): [{"tokenAuth": []}],
+        ("/api/v1/themes", "post"): [{"tokenAuth": []}],
+        ("/api/v1/themes/{id}", "get"): [{"tokenAuth": []}, {}],
+        ("/api/v1/themes/{id}", "patch"): [{"tokenAuth": []}],
+        ("/api/v1/themes/{id}", "delete"): [{"tokenAuth": []}],
         ("/api/v1/institutions", "get"): [{"tokenAuth": []}, {}],
     }
     requests = {
@@ -249,6 +267,8 @@ def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
     assert requests == {
         ("/api/v1/contests", "post"): ref("ContestRequest"),
         ("/api/v1/contests/{id}", "patch"): ref("PatchedContestRequest"),
+        ("/api/v1/themes", "post"): ref("ContestThemeRequest"),
+        ("/api/v1/themes/{id}", "patch"): ref("PatchedContestThemeRequest"),
     }
     assert query_parameters(operations["/api/v1/contests", "get"]) == {
         "is_active",

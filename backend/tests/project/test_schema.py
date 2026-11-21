@@ -88,6 +88,31 @@ def test_contests_show_only_the_listed_fields(components, component):
     assert properties["header_image"]["readOnly"] is True
 
 
+def test_written_themes_name_their_contest(components):
+    theme = components["ContestTheme"]
+    create = components["ContestThemeRequest"]
+    change = components["PatchedContestThemeRequest"]
+
+    assert list(theme["properties"]) == [
+        "id",
+        "created",
+        "modified",
+        "contest",
+        "title",
+        "is_series",
+        "max_photos",
+    ]
+    assert theme["properties"]["contest"] == {"type": "integer"}
+    writable = ["contest", "title", "is_series", "max_photos"]
+    assert list(create["properties"]) == writable
+    assert sorted(create["required"]) == ["contest", "max_photos", "title"]
+    assert list(change["properties"]) == writable
+    assert "required" not in change
+    for component in (theme, create, change):
+        max_photos = component["properties"]["max_photos"]
+        assert (max_photos["minimum"], max_photos["maximum"]) == (1, 100)
+
+
 def test_counts_and_acceptance_are_typed(components):
     judge_theme = components["JudgeTheme"]["properties"]
     assert judge_theme["rating_count"]["type"] == "integer"
