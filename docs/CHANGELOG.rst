@@ -32,6 +32,10 @@ API changes
   ``/api/v1/user/{id}``, and ``POST /api/v1/user/{id}/change_password``
   answer 404. A password is changed through the reset email, and accounts
   are deleted in the Django admin.
+* ``GET /api/v1/users/current`` answers with the caller's account: ``id``,
+  ``email``, ``first_name``, ``last_name``, and the roles ``is_organizer``
+  and ``is_superuser``. It needs a login token, answers 401 without a valid
+  one, and is read-only.
 * Deleting an account also deletes its postal address, which used to stay
   in the database after the account was gone.
 * Registration answers 202 with an empty body for every address, instead of

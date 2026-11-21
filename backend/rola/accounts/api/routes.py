@@ -12,7 +12,7 @@ from rola.accounts.api.views import (
 
 
 def register(router: BaseRouter) -> None:
-    """Register the login, logout, registration, activation and password reset endpoints."""
+    """Register the login, logout, account, activation and password reset endpoints."""
     router.register("tokens", TokenViewSet, basename="token")
     router.register("users", UserViewSet, basename="user")
     router.register("activations", ActivationViewSet, basename="activation")

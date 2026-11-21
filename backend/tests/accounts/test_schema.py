@@ -38,9 +38,10 @@ def test_token_authentication_is_described_as_a_bearer_token(schema):
     }
 
 
-def test_account_operations_are_the_five_anonymous_ones_and_the_logout(paths):
+def test_account_operations_are_the_five_anonymous_ones_logout_and_account(paths):
     operations = account_operations(paths)
     logout = operations.pop(("/api/v1/tokens/current", "delete"))
+    current = operations.pop(("/api/v1/users/current", "get"))
 
     assert set(operations) == {
         ("/api/v1/tokens", "post"),
@@ -51,6 +52,7 @@ def test_account_operations_are_the_five_anonymous_ones_and_the_logout(paths):
     }
     assert all(operation["security"] == [{}] for operation in operations.values())
     assert logout["security"] == [{"tokenAuth": []}]
+    assert current["security"] == [{"tokenAuth": []}]
 
 
 @pytest.mark.parametrize(
@@ -92,6 +94,27 @@ def test_login_responds_with_the_token(schema, paths):
         "token",
         "expires",
     }
+
+
+def test_current_account_is_read_only_and_responds_with_its_roles(schema, paths):
+    assert list(paths["/api/v1/users/current"]) == ["get"]
+    operation = paths["/api/v1/users/current"]["get"]
+    assert "requestBody" not in operation
+    assert list(operation["responses"]) == ["200"]
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/CurrentUser"
+    }
+    properties = schema["components"]["schemas"]["CurrentUser"]["properties"]
+    assert list(properties) == [
+        "id",
+        "email",
+        "first_name",
+        "last_name",
+        "is_organizer",
+        "is_superuser",
+    ]
+    assert all(field.get("readOnly") for field in properties.values())
+    assert "CurrentUserRequest" not in schema["components"]["schemas"]
 
 
 @pytest.mark.parametrize(
