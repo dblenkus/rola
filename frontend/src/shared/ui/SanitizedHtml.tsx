@@ -10,7 +10,8 @@ const purify = DOMPurify(window);
 // lists a style's longhands, and which properties are shorthands differs
 // between engines, so each kept property is listed with the longhands an
 // engine may split it into. Of text-decoration only the line is kept: its
-// colour is text-decoration-color.
+// colour is text-decoration-color. The backend's twin, STYLE_PROPERTIES in
+// backend/rola/common/html.py, keeps the typographic part of this list.
 const keptStyles = new Set([
   'text-align',
   'text-align-all',

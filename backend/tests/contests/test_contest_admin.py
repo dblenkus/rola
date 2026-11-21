@@ -4,6 +4,8 @@ import pytest
 from django.test import Client
 from django.utils import timezone
 
+from rola.contests.models import Contest
+
 pytestmark = pytest.mark.django_db
 
 
@@ -141,3 +143,45 @@ def test_contest_change_form_saves_an_empty_notice_and_confirmation(world):
     contest.refresh_from_db()
     assert contest.notice_html == ""
     assert contest.confirmation_html == ""
+
+
+def test_contest_change_form_sanitizes_the_notice_and_confirmation(world):
+    contest = world.contest
+    data = {
+        **change_form_data(world),
+        "notice_html": '<p class="lead" onclick="steal()">Notice</p><script>x()</script>',
+        "confirmation_html": '<a href="/django-admin/">Thanks</a><!-- note -->',
+    }
+
+    response = admin_browser(world).post(change_url(contest), data)
+
+    assert response.status_code == 302
+    contest.refresh_from_db()
+    assert contest.notice_html == "<p>Notice</p>"
+    assert contest.confirmation_html == '<a rel="noopener noreferrer">Thanks</a>'
+
+
+def test_contest_add_form_sanitizes_the_notice(world):
+    data = {
+        "title": "New contest",
+        "description": "",
+        **split_datetime("start_date", world.contest.start_date),
+        **split_datetime("end_date", world.contest.end_date),
+        **split_datetime("publish_date", world.contest.publish_date),
+        "notice_html": "<h1>Notice</h1><iframe></iframe>",
+        "confirmation_email": "",
+        "organizer_links-TOTAL_FORMS": "0",
+        "organizer_links-INITIAL_FORMS": "0",
+        "organizer_links-MIN_NUM_FORMS": "0",
+        "organizer_links-MAX_NUM_FORMS": "1000",
+        "themes-TOTAL_FORMS": "0",
+        "themes-INITIAL_FORMS": "0",
+        "themes-MIN_NUM_FORMS": "0",
+        "themes-MAX_NUM_FORMS": "1000",
+    }
+
+    response = admin_browser(world).post("/django-admin/contests/contest/add/", data)
+
+    assert response.status_code == 302
+    contest = Contest.objects.get(title="New contest")
+    assert contest.notice_html == "Notice"

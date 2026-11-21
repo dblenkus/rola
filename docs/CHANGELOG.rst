@@ -355,6 +355,9 @@ Interface changes
   dropped. Of an inline style only alignment, weight, italics, the underline,
   width, an image's height, spacing, vertical alignment, white-space handling
   and list markers are kept.
+* A contest's notice and confirmation text stay inside their place on the
+  page: their margins and padding can no longer spread them, or a link in
+  them, over the rest of it.
 
 Deployment changes
 ------------------
@@ -500,6 +503,12 @@ Deployment changes
   delete contests, or change their other fields or themes, and only
   superusers see the submissions and photographs there. The transfer marks
   the staff accounts that created contests as their organizers.
+* The contest admin cleans a contest's notice and confirmation text with nh3
+  when it saves the contest. It keeps prose elements without ``h1``, forms
+  or embedded content, absolute ``http``, ``https`` and ``mailto`` URLs, and
+  typographic inline styles, as "Contest content" in
+  ``docs/deployment.rst`` lists. A text stored earlier is cleaned the next
+  time its contest is saved.
 * CI no longer publishes images; they are built on the server.
 
 Fixes

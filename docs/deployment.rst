@@ -384,10 +384,42 @@ browser applies only the document's policy to the page.
 Contest content
 ===============
 
-The frontend sanitizes a contest's notice (``notice_html``) and the
-confirmation text that entrants see after an upload (``confirmation_html``)
-before it shows them. It removes scripts, event-handler attributes, iframes
-and embedded objects, and keeps formatting, links, images, forms and styles.
+A contest's notice (``notice_html``) and the confirmation text that entrants
+see after an upload (``confirmation_html``) are HTML. The backend cleans both
+with `nh3 <https://nh3.readthedocs.io/>`_ when a contest is saved in the
+Django admin, and keeps only:
+
+* the prose elements: paragraphs, headings from ``h2`` to ``h6``, lists,
+  quotes, code, tables, figures, images, links and inline emphasis. ``h1``,
+  forms and their controls, iframes, ``svg`` and other embedded content,
+  ``style`` and ``font`` go;
+* the attributes ``title``, ``lang``, ``dir`` and ``style`` on every element,
+  ``href``, ``hreflang`` and ``target="_blank"`` on links, ``src``, ``alt``,
+  ``width`` and ``height`` on images, and the column and row spans and
+  ``scope`` in tables. ``class``, ``id``, ``data-`` attributes and event
+  handlers go;
+* absolute ``http`` and ``https`` URLs and ``mailto`` addresses. A relative
+  or protocol-relative URL, or one that does not parse, goes, so that a link
+  or an image does not depend on the page that shows it. An absolute URL may
+  still name the site itself; a viewer's browser that loads it changes
+  nothing, because the Django admin changes data only on a ``POST`` with its
+  CSRF token, and the API takes no cookies;
+* in ``style``, the typographic properties: alignment, weight, italics, the
+  underline or strike-through line, vertical alignment, white space and the
+  list marker. Colours, sizes, margins, padding and positions go, so that a
+  text reads the same in both appearances and stays inside its place on the
+  page.
+
+An element that goes keeps its text, except ``script`` and ``style``, whose
+content goes too. Comments go, and every link gets
+``rel="noopener noreferrer"``. A text saved before the backend cleaned it,
+such as a transferred one, keeps its markup until it is saved again.
+
+The frontend sanitizes both texts again before it shows them. It removes
+scripts, event-handler attributes, classes, colours, iframes and embedded
+objects, and it clips the text to its own box, so that an older text cannot
+spread over the rest of the page with its margins.
+
 Whoever can change a contest therefore cannot run script in entrants'
 browsers, but still decides which text, links and images those pages show:
 superusers, in the Django admin, the only place where contests are changed.
@@ -395,15 +427,15 @@ A staff account that is not a superuser sees only the contests that it
 organizes there, and only while it is marked as an organizer. Even with the
 ``contests.change_contest`` permission it changes only their header image
 and confirmation email; it cannot add or delete contests, or change their
-texts, dates, themes or organizers. Styles apply to the whole page, so they
-can restyle or cover the rest of it, and images and stylesheets may come
-from any host, which then sees the entrant's address. Both texts are optional: a contest without a notice shows
-none, and the page after an upload shows a default confirmation text when
-the contest has none.
+texts, dates, themes or organizers. Images may come from any host, which
+then sees the entrant's address. Both texts are optional: a contest without
+a notice shows none, and the page after an upload shows a default
+confirmation text when the contest has none.
 
-Payment buttons are not supported for now. A payment provider's script in a
-confirmation text does not run, and the policy in `HTTPS and headers`_ lets
-a form submit only to the site itself.
+Payment buttons are not supported for now. The backend removes forms and
+scripts from a confirmation text when it is saved. In an older text, a
+payment provider's script does not run, and the policy in
+`HTTPS and headers`_ lets a form submit only to the site itself.
 
 Uploads
 =======
@@ -711,7 +743,7 @@ Cutover from the previous deployment
   PayPal button markup, which no longer runs (see `Contest content`_), so
   the confirmation page shows their bank-transfer or other text without the
   buttons. :doc:`transfer` lists these contests; review their confirmation
-  texts in the Django admin.
+  texts in the Django admin, where saving a contest removes the markup.
 
 Maintenance
 ===========

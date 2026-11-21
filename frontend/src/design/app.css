@@ -175,6 +175,10 @@ body {
 /*
  * Organiser-written HTML (SanitizedHtml), such as a contest's notice. Its
  * headings sit under the page's own h1, so they start at the h2 style.
+ * Paint containment keeps the content inside its box: a negative margin or
+ * a large padding cannot spread it, or a link in it, over the rest of the
+ * page. The server no longer stores such styles, but older texts may hold
+ * them.
  */
 .ui-prose {
   font-family: var(--font-sans);
@@ -182,6 +186,7 @@ body {
   line-height: 22px;
   color: var(--text);
   overflow-wrap: break-word;
+  contain: paint;
 }
 
 .ui-prose > :first-child {
