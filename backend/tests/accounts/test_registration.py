@@ -135,6 +135,17 @@ def test_registration_of_an_existing_address_answers_like_a_new_one(
     assert (new.status_code, new.content) == (existing.status_code, existing.content)
 
 
+def test_registration_cannot_make_an_organizer(db, address):
+    response = APIClient().post(
+        reverse("user-list"),
+        {**registration("new@example.com", address), "is_organizer": True},
+        format="json",
+    )
+
+    assert response.status_code == 202
+    assert User.objects.get().is_organizer is False
+
+
 def test_registration_of_an_existing_address_attempts_no_insert(account, address):
     encode = MD5PasswordHasher.encode
     hashed = []
