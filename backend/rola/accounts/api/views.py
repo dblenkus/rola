@@ -1,4 +1,4 @@
-"""Serve the account endpoints: login, logout, registration and recovery."""
+"""Serve the account endpoints: login, logout, registration, the caller's account, recovery."""
 
 from django.contrib.auth.hashers import check_password
 from django.db import transaction
@@ -12,6 +12,7 @@ from rest_framework.settings import api_settings
 from rola.accounts.api.serializers import (
     LOGIN_FAILED_MESSAGE,
     ActivationSerializer,
+    CurrentUserSerializer,
     LoginSerializer,
     PasswordResetSerializer,
     RequestPasswordResetSerializer,
@@ -87,7 +88,7 @@ class TokenViewSet(AnonymousViewSet):
 
 
 class UserViewSet(AnonymousViewSet):
-    """Register accounts."""
+    """Register accounts, and describe the signed-in one."""
 
     serializer_class = UserRegistrationSerializer
     throttle_classes = [RegistrationThrottle]
@@ -99,6 +100,22 @@ class UserViewSet(AnonymousViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(status=status.HTTP_202_ACCEPTED)
+
+    # Like the logout, the account authenticates as every other endpoint
+    # does, and is throttled only as they are, unlike the anonymous
+    # registration.
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="current",
+        serializer_class=CurrentUserSerializer,
+        authentication_classes=api_settings.DEFAULT_AUTHENTICATION_CLASSES,
+        permission_classes=[permissions.IsAuthenticated],
+        throttle_classes=api_settings.DEFAULT_THROTTLE_CLASSES,
+    )
+    def current(self, request):
+        """Answer with the caller's account and the roles it holds."""
+        return Response(self.get_serializer(request.user).data)
 
 
 class ActivationViewSet(AnonymousViewSet):

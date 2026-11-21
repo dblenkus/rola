@@ -130,6 +130,24 @@ class TokenSerializer(serializers.ModelSerializer):
         read_only_fields = ["expires"]
 
 
+class CurrentUserSerializer(serializers.ModelSerializer):
+    """Represent the signed-in account and the roles it holds."""
+
+    class Meta:
+        """Define the account fields and roles, none of them writable."""
+
+        model = User
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "is_organizer",
+            "is_superuser",
+        ]
+        read_only_fields = fields
+
+
 class LoginSerializer(serializers.Serializer):
     """Authenticate an active account."""
 

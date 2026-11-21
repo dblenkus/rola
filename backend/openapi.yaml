@@ -689,6 +689,21 @@ paths:
       responses:
         '202':
           description: No response body
+  /api/v1/users/current:
+    get:
+      operationId: users_current_retrieve
+      description: Answer with the caller's account and the roles it holds.
+      tags:
+      - users
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+          description: ''
 components:
   schemas:
     ActivationRequest:
@@ -888,6 +903,39 @@ components:
       - start_date
       - themes
       - title
+    CurrentUser:
+      type: object
+      description: Represent the signed-in account and the roles it holds.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+          nullable: true
+        last_name:
+          type: string
+          readOnly: true
+          nullable: true
+        is_organizer:
+          type: boolean
+          readOnly: true
+        is_superuser:
+          type: boolean
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - id
+      - is_organizer
+      - is_superuser
+      - last_name
     File:
       type: object
       description: Serializer for File objects.
