@@ -35,10 +35,16 @@ Contests
 .. automodule:: rola.contests.models
    :members:
 
+.. automodule:: rola.contests.services
+   :members:
+
 .. automodule:: rola.contests.api.views
    :members:
 
 .. automodule:: rola.contests.api.filters
+   :members:
+
+.. automodule:: rola.contests.api.permissions
    :members:
 
 .. automodule:: rola.contests.admin

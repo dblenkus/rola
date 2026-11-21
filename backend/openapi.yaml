@@ -45,12 +45,22 @@ paths:
   /api/v1/contests:
     get:
       operationId: contests_list
-      description: List and retrieve contests with their themes.
+      description: |-
+        List and retrieve contests with their themes, and create and change them.
+
+        Anyone reads contests. Organizers and superusers create contests, and
+        change the ones they manage within the rules of the contest's stage.
       parameters:
       - in: query
         name: is_active
         schema:
           type: boolean
+      - in: query
+        name: managed
+        schema:
+          type: boolean
+        description: Only the contests that the caller organizes, or every contest
+          for a superuser.
       - name: page
         required: false
         in: query
@@ -75,10 +85,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedContestList'
           description: ''
+    post:
+      operationId: contests_create
+      description: |-
+        List and retrieve contests with their themes, and create and change them.
+
+        Anyone reads contests. Organizers and superusers create contests, and
+        change the ones they manage within the rules of the contest's stage.
+      tags:
+      - contests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContestRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+          description: ''
   /api/v1/contests/{id}:
     get:
       operationId: contests_retrieve
-      description: List and retrieve contests with their themes.
+      description: |-
+        List and retrieve contests with their themes, and create and change them.
+
+        Anyone reads contests. Organizers and superusers create contests, and
+        change the ones they manage within the rules of the contest's stage.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this contest.
+        required: true
+      - in: query
+        name: managed
+        schema:
+          type: boolean
+        description: When true, answer 404 unless the caller organizes the contest
+          or is a superuser.
+      tags:
+      - contests
+      security:
+      - tokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+          description: ''
+    patch:
+      operationId: contests_partial_update
+      description: |-
+        List and retrieve contests with their themes, and create and change them.
+
+        Anyone reads contests. Organizers and superusers create contests, and
+        change the ones they manage within the rules of the contest's stage.
       parameters:
       - in: path
         name: id
@@ -88,9 +158,13 @@ paths:
         required: true
       tags:
       - contests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedContestRequest'
       security:
       - tokenAuth: []
-      - {}
       responses:
         '200':
           content:
@@ -866,10 +940,14 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
         start_date:
           type: string
           format: date-time
         end_date:
+          type: string
+          format: date-time
+        publish_date:
           type: string
           format: date-time
         themes:
@@ -881,10 +959,13 @@ components:
           type: string
           format: uri
           nullable: true
+          readOnly: true
         notice_html:
           type: string
+          maxLength: 50000
         confirmation_html:
           type: string
+          maxLength: 50000
         date_of_birth_required:
           type: boolean
         club_visible:
@@ -898,10 +979,54 @@ components:
       required:
       - created
       - end_date
+      - header_image
       - id
       - modified
+      - publish_date
       - start_date
       - themes
+      - title
+    ContestRequest:
+      type: object
+      description: Serializer for Contest objects.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        publish_date:
+          type: string
+          format: date-time
+        notice_html:
+          type: string
+          maxLength: 50000
+        confirmation_html:
+          type: string
+          maxLength: 50000
+        date_of_birth_required:
+          type: boolean
+        club_visible:
+          type: boolean
+        club_required:
+          type: boolean
+        school_visible:
+          type: boolean
+        school_required:
+          type: boolean
+      required:
+      - end_date
+      - publish_date
+      - start_date
       - title
     CurrentUser:
       type: object
@@ -1018,10 +1143,14 @@ components:
         description:
           type: string
           nullable: true
+          maxLength: 5000
         start_date:
           type: string
           format: date-time
         end_date:
+          type: string
+          format: date-time
+        publish_date:
           type: string
           format: date-time
         themes:
@@ -1033,10 +1162,13 @@ components:
           type: string
           format: uri
           nullable: true
+          readOnly: true
         notice_html:
           type: string
+          maxLength: 50000
         confirmation_html:
           type: string
+          maxLength: 50000
         date_of_birth_required:
           type: boolean
         club_visible:
@@ -1050,8 +1182,10 @@ components:
       required:
       - created
       - end_date
+      - header_image
       - id
       - modified
+      - publish_date
       - start_date
       - themes
       - title
@@ -1372,6 +1506,43 @@ components:
       required:
       - new_password
       - token
+    PatchedContestRequest:
+      type: object
+      description: Serializer for Contest objects.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+          maxLength: 5000
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        publish_date:
+          type: string
+          format: date-time
+        notice_html:
+          type: string
+          maxLength: 50000
+        confirmation_html:
+          type: string
+          maxLength: 50000
+        date_of_birth_required:
+          type: boolean
+        club_visible:
+          type: boolean
+        club_required:
+          type: boolean
+        school_visible:
+          type: boolean
+        school_required:
+          type: boolean
     Payment:
       type: object
       description: Serialize a payment, whose submission set the request path names.

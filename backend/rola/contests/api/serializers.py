@@ -1,6 +1,16 @@
 """Serialize contests, themes and institutions."""
 
-from rola.common.serializers import BaseSerializer
+from typing import Any
+
+from drf_spectacular.extensions import OpenApiSerializerExtension
+from drf_spectacular.openapi import AutoSchema
+from drf_spectacular.utils import Direction
+
+from rola.common.serializers import (
+    AwareDateTimeField,
+    BaseSerializer,
+    SanitizedHtmlField,
+)
 from rola.contests.models import Contest, Institution, Theme
 
 
@@ -28,10 +38,42 @@ class ThemeSerializer(BaseSerializer):
         ]
 
 
+class ThemeSchema(OpenApiSerializerExtension):
+    """Describe :class:`ThemeSerializer` in responses only.
+
+    Contests nest their themes read-only, and drf-spectacular still builds a
+    request component for every nested serializer of a request body before
+    it drops the read-only field, which would leave a ``ThemeRequest`` that no
+    operation uses. An empty request schema makes it discard the component.
+    """
+
+    target_class = ThemeSerializer
+
+    def map_serializer(
+        self, auto_schema: AutoSchema, direction: Direction
+    ) -> dict[str, Any]:
+        """Return no schema for a request, and the generated one otherwise."""
+        if direction == "request":
+            return {}
+        return super().map_serializer(auto_schema, direction)
+
+
 class ContestSerializer(BaseSerializer):
     """Serializer for Contest objects."""
 
+    # Every caller reads the same fields. A write takes the dates with their
+    # offset from UTC and cleans the two texts; rola.contests.services checks
+    # the rules between the fields.
     themes = ThemeSerializer(many=True, read_only=True)
+    start_date = AwareDateTimeField()
+    end_date = AwareDateTimeField()
+    publish_date = AwareDateTimeField()
+    notice_html = SanitizedHtmlField(
+        max_length=50_000, required=False, allow_blank=True
+    )
+    confirmation_html = SanitizedHtmlField(
+        max_length=50_000, required=False, allow_blank=True
+    )
 
     class Meta(BaseSerializer.Meta):
         """Serializer configuration."""
@@ -42,6 +84,7 @@ class ContestSerializer(BaseSerializer):
             "description",
             "start_date",
             "end_date",
+            "publish_date",
             "themes",
             "header_image",
             "notice_html",
@@ -52,3 +95,6 @@ class ContestSerializer(BaseSerializer):
             "school_visible",
             "school_required",
         ]
+        # The header image is uploaded in the Django admin for now.
+        read_only_fields = BaseSerializer.Meta.read_only_fields + ["header_image"]
+        extra_kwargs = {"description": {"max_length": 5000}}

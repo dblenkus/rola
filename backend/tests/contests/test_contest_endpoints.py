@@ -1,4 +1,4 @@
-"""Serve contests and institutions as read-only lists under ``/api/v1``."""
+"""Serve contests and institutions under ``/api/v1``."""
 
 import re
 from datetime import timedelta
@@ -152,14 +152,14 @@ def test_institution_filters_are_ignored(db, parameters):
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("post", "/api/v1/contests"),
         ("put", "/api/v1/contests/{id}"),
-        ("patch", "/api/v1/contests/{id}"),
         ("delete", "/api/v1/contests/{id}"),
         ("post", "/api/v1/institutions"),
     ],
 )
-def test_contest_writes_are_not_allowed_even_for_a_superuser(world, method, path):
+def test_contest_puts_deletes_and_institution_writes_are_not_allowed_even_for_a_superuser(
+    world, method, path
+):
     client = APIClient()
     client.force_authenticate(world.admin)
     before = list(Contest.objects.values())
@@ -209,25 +209,50 @@ def test_removed_contest_paths_are_not_served(world, method, path):
     assert response.status_code == 404
 
 
-def test_contest_operations_are_the_three_reads(schema):
+def test_contest_operations_are_the_reads_the_create_and_the_change(schema):
     operations = contest_operations(schema["paths"])
 
     assert set(operations) == {
         ("/api/v1/contests", "get"),
+        ("/api/v1/contests", "post"),
         ("/api/v1/contests/{id}", "get"),
+        ("/api/v1/contests/{id}", "patch"),
         ("/api/v1/institutions", "get"),
     }
     responses = {
-        key: operation["responses"]["200"]["content"]["application/json"]["schema"]
+        key: {
+            status: response["content"]["application/json"]["schema"]
+            for status, response in operation["responses"].items()
+        }
         for key, operation in operations.items()
     }
     assert responses == {
-        ("/api/v1/contests", "get"): ref("PaginatedContestList"),
-        ("/api/v1/contests/{id}", "get"): ref("Contest"),
-        ("/api/v1/institutions", "get"): ref("PaginatedInstitutionList"),
+        ("/api/v1/contests", "get"): {"200": ref("PaginatedContestList")},
+        ("/api/v1/contests", "post"): {"201": ref("Contest")},
+        ("/api/v1/contests/{id}", "get"): {"200": ref("Contest")},
+        ("/api/v1/contests/{id}", "patch"): {"200": ref("Contest")},
+        ("/api/v1/institutions", "get"): {"200": ref("PaginatedInstitutionList")},
+    }
+    security = {key: operation["security"] for key, operation in operations.items()}
+    assert security == {
+        ("/api/v1/contests", "get"): [{"tokenAuth": []}, {}],
+        ("/api/v1/contests", "post"): [{"tokenAuth": []}],
+        ("/api/v1/contests/{id}", "get"): [{"tokenAuth": []}, {}],
+        ("/api/v1/contests/{id}", "patch"): [{"tokenAuth": []}],
+        ("/api/v1/institutions", "get"): [{"tokenAuth": []}, {}],
+    }
+    requests = {
+        key: operation["requestBody"]["content"]["application/json"]["schema"]
+        for key, operation in operations.items()
+        if "requestBody" in operation
+    }
+    assert requests == {
+        ("/api/v1/contests", "post"): ref("ContestRequest"),
+        ("/api/v1/contests/{id}", "patch"): ref("PatchedContestRequest"),
     }
     assert query_parameters(operations["/api/v1/contests", "get"]) == {
         "is_active",
+        "managed",
         "page",
         "page_size",
     }
@@ -237,7 +262,18 @@ def test_contest_operations_are_the_three_reads(schema):
     }
 
 
-def test_contest_components_keep_their_names_without_request_bodies(schema):
+def test_the_contest_detail_declares_only_the_managed_filter(schema):
+    operation = schema["paths"]["/api/v1/contests/{id}"]["get"]
+
+    (managed,) = [item for item in operation["parameters"] if item["in"] == "query"]
+    assert managed["name"] == "managed"
+    assert managed["schema"] == {"type": "boolean"}
+    assert not managed.get("required", False)
+    patch = schema["paths"]["/api/v1/contests/{id}"]["patch"]
+    assert query_parameters(patch) == set()
+
+
+def test_contest_components_keep_their_names(schema):
     components = schema["components"]["schemas"]
 
     assert components["PaginatedContestList"]["properties"]["results"]["items"] == (
@@ -249,8 +285,41 @@ def test_contest_components_keep_their_names_without_request_bodies(schema):
     assert components["Contest"]["properties"]["themes"]["items"] == ref("Theme")
     assert list(components["Theme"]["properties"]) == THEME_FIELDS
     assert "InstitutionKindEnum" in components
-    for removed in ("ContestRequest", "PatchedContestRequest", "ThemeRequest"):
+    for removed in ("InstitutionRequest", "ThemeRequest"):
         assert removed not in components
+
+
+def test_contest_requests_take_only_the_writable_fields(schema):
+    components = schema["components"]["schemas"]
+    writable = [
+        "title",
+        "description",
+        "start_date",
+        "end_date",
+        "publish_date",
+        "notice_html",
+        "confirmation_html",
+        "date_of_birth_required",
+        "club_visible",
+        "club_required",
+        "school_visible",
+        "school_required",
+    ]
+
+    create = components["ContestRequest"]
+    change = components["PatchedContestRequest"]
+    assert list(create["properties"]) == writable
+    assert sorted(create["required"]) == [
+        "end_date",
+        "publish_date",
+        "start_date",
+        "title",
+    ]
+    assert list(change["properties"]) == writable
+    assert "required" not in change
+    for name in ("notice_html", "confirmation_html"):
+        assert create["properties"][name]["maxLength"] == 50_000
+    assert create["properties"]["description"]["maxLength"] == 5000
 
 
 def test_judging_contests_declare_no_contest_filters(schema):

@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from rola.accounts.models import Location
-from rola.contests.models import Theme
+from rola.contests.models import Organizer, Theme
 from rola.entries.models import Author, SubmissionSet
 from rola.judging.models import (
     AuthorReward,
@@ -21,7 +21,13 @@ from rola.judging.models import (
     ThemeResults,
 )
 from rola.payments.models import Payment
-from tests.factories import pay, photo, submitted
+from tests.factories import (
+    create_user,
+    organized_contest,
+    pay,
+    photo,
+    submitted,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -67,6 +73,7 @@ def _assert_submission(data, entry, email, *, with_author=True):
     "endpoint",
     [
         "contests",
+        "contests?managed=true",
         "submissions",
         "submission-sets",
         "judging/contests",
@@ -78,6 +85,11 @@ def test_list_queries_do_not_grow_with_related_objects(world, endpoint):
     judge = Judge.objects.create(judge=world.owner, contest=world.contest)
     if endpoint == "submission-sets":
         world.client.force_authenticate(world.admin)
+    if endpoint == "contests?managed=true":
+        organizer = create_user("organizer", organizer=True)
+        Organizer.objects.create(contest=world.contest, organizer=organizer)
+        organized_contest(create_user("elsewhere", organizer=True))
+        world.client.force_authenticate(organizer)
     entries = []
     query_counts = []
     for count in (1, 4):
@@ -89,7 +101,7 @@ def test_list_queries_do_not_grow_with_related_objects(world, endpoint):
         query_counts.append(len(queries))
         data = response.data["results"]
 
-        if endpoint in ("contests", "judging/contests"):
+        if endpoint in ("contests", "contests?managed=true", "judging/contests"):
             assert [item["id"] for item in data] == [world.contest.pk]
             themes = data[0]["themes"]
             assert [theme["id"] for theme in themes] == [

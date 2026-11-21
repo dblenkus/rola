@@ -56,6 +56,30 @@ class JudgeContestSerializer(CoreContestSerializer):
 
     themes = JudgeThemeSerializer(many=True, read_only=True)
 
+    class Meta(CoreContestSerializer.Meta):
+        """Serializer configuration.
+
+        The fields are listed here rather than inherited, so that a field
+        added to contests reaches judges only on purpose.
+        """
+
+        fields = BaseSerializer.Meta.fields + [
+            "title",
+            "description",
+            "start_date",
+            "end_date",
+            "publish_date",
+            "themes",
+            "header_image",
+            "notice_html",
+            "confirmation_html",
+            "date_of_birth_required",
+            "club_visible",
+            "club_required",
+            "school_visible",
+            "school_required",
+        ]
+
 
 class JudgeSubmissionSerializer(serializers.ModelSerializer):
     """Serialize a submission for judging, without its author."""

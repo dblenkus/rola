@@ -78,17 +78,44 @@ API changes
   ``GET /api/v1/institutions``, with unchanged responses apart from the
   removed and renamed fields below. The singular ``/api/v1/contest`` and
   ``/api/v1/institution`` paths answer 404.
-* Contests are read-only in the API: ``POST /api/v1/contests`` and ``PUT``,
-  ``PATCH`` and ``DELETE`` on ``/api/v1/contests/{id}`` answer 405 to every
-  account, and 401 without one. Superusers used to create, change and delete
-  contests there; they now set up contests and their themes in the Django
-  admin. The contest admin now also sets ``club_visible`` and
-  ``school_visible``, which decide whether the upload form shows the club and
-  school inputs and whether results show them; they used to be settable only
-  through the API. The contest list keeps ``?is_active=`` and no longer
-  declares ``?submitted=``, and the institution list no longer declares
-  ``?kind=``, ``?name=`` or its ``name`` lookups; such parameters are
-  ignored, as is ``?is_active=`` on ``/api/v1/judging/contests``.
+* Organizers create and change contests, and not only superusers.
+  ``POST /api/v1/contests`` takes an active organizer or a superuser and
+  answers 201, and ``PATCH /api/v1/contests/{id}`` takes an account that
+  manages the contest and answers 200. Other accounts get 403, also for a
+  contest that another organizer manages, and a caller without a login
+  token gets 401. ``PUT`` and ``DELETE`` on ``/api/v1/contests/{id}`` answer
+  405 to organizers and superusers, 403 to other accounts and 401 without
+  one: superusers used to replace and delete contests there, and now delete
+  them in the Django admin. The contest admin now also sets ``club_visible``
+  and ``school_visible``, which decide whether the upload form shows the
+  club and school inputs and whether results show them; they used to be
+  settable only through the API.
+* The contest list takes ``?managed=true``, which lists only the contests
+  that the caller organizes, every contest for a superuser and none for
+  anyone else; ``GET /api/v1/contests/{id}?managed=true`` answers 404 for a
+  contest that the caller does not manage. The list keeps ``?is_active=``
+  and no longer declares ``?submitted=``, and the institution list no
+  longer declares ``?kind=``, ``?name=`` or its ``name`` lookups; such
+  parameters are ignored, as is ``?is_active=`` on
+  ``/api/v1/judging/contests``.
+* A contest's writes follow the rules of its stage and answer 400 with the
+  errors keyed by field. A new contest ends in the future and may start in
+  the past, which opens its entries at once; its end date comes after its
+  start date, and its publish date, now required, no earlier than its end
+  date. The title, description and both texts change at any time; the
+  start date and the entrant details until the contest starts, the end
+  date until entries close and the publish date until the results are
+  published, keeping the dates in order. A changed end or publish date
+  must be in the future, while a changed start date may have passed. A required club or school must also be visible. A
+  value sent unchanged is not a change, so a client may send back a value
+  that can no longer change.
+* Contests in ``/api/v1/contests`` and ``/api/v1/judging/contests`` carry
+  their ``publish_date``. Their dates are written with an offset from UTC,
+  and a date without one answers 400. Their ``notice_html`` and
+  ``confirmation_html`` are cleaned with nh3 when they are written, as in
+  the contest admin, and take up to 50,000 characters, and ``description``
+  up to 5,000. ``header_image`` is read-only, and ``login_required``, the
+  confirmation email and the organizers are not part of the API.
 * A required club or school is always visible: the database refuses a
   contest with ``club_required`` but not ``club_visible``, or
   ``school_required`` but not ``school_visible``, and the contest admin
@@ -474,6 +501,9 @@ Deployment changes
 * PostgreSQL logs an error without the failed statement and the error's
   detail, which hold the row's values, such as a participant's email
   address or password hash.
+* The backend logs each contest that the API creates or changes to the
+  container output, with the ids of the account and the contest and the
+  names of the changed fields, but not their values.
 * Gunicorn runs ``WEB_CONCURRENCY`` workers, 2 by default, and ends a
   request after 120 seconds; Daphne had no time limit.
 * The frontend reports errors to the Sentry DSN given at build time and sends

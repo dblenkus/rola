@@ -14,7 +14,8 @@ configuration:
 
 - `config/`: settings (`settings.py`, `test_settings.py`, `environment.py`),
   `urls.py`, `wsgi.py`. Not an app.
-- `common/`: `BaseModel`, `BaseSerializer`, the shared permissions, the id
+- `common/`: `BaseModel`, `BaseSerializer` and the shared serializer fields
+  (`AwareDateTimeField`, `SanitizedHtmlField`), the shared permissions, the id
   filters (`filters.py`, with the id range in `ids.py`), pagination, the
   sanitizer for organizer-written HTML (`html.py`, the server twin of
   `shared/ui/SanitizedHtml.tsx`), and the `readinesscheck` command.
@@ -24,7 +25,9 @@ configuration:
   password-change form (`forms.py`).
 - `contests/`: what an organizer sets up: Contest, Theme, Institution, and
   Organizer, which links a contest to the accounts that manage it
-  (`Contest.objects.managed_by()`, `Contest.is_managed_by()`).
+  (`Contest.objects.managed_by()`, `Contest.is_managed_by()`), with
+  `services.py` (the stage rules of creating and changing a contest) and
+  `api/permissions.py` (`ContestPermission`: who writes a contest).
 - `entries/`: what an entrant submits: Author, SubmissionSet, Submission and
   File (a photograph), with `photos.py` (validation, metadata stripping,
   thumbnails, file names), `archive.py` (the contest download) and

@@ -45,10 +45,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List and retrieve contests with their themes. */
+        /**
+         * @description List and retrieve contests with their themes, and create and change them.
+         *
+         *     Anyone reads contests. Organizers and superusers create contests, and
+         *     change the ones they manage within the rules of the contest's stage.
+         */
         get: operations["contests_list"];
         put?: never;
-        post?: never;
+        /**
+         * @description List and retrieve contests with their themes, and create and change them.
+         *
+         *     Anyone reads contests. Organizers and superusers create contests, and
+         *     change the ones they manage within the rules of the contest's stage.
+         */
+        post: operations["contests_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -62,14 +73,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List and retrieve contests with their themes. */
+        /**
+         * @description List and retrieve contests with their themes, and create and change them.
+         *
+         *     Anyone reads contests. Organizers and superusers create contests, and
+         *     change the ones they manage within the rules of the contest's stage.
+         */
         get: operations["contests_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * @description List and retrieve contests with their themes, and create and change them.
+         *
+         *     Anyone reads contests. Organizers and superusers create contests, and
+         *     change the ones they manage within the rules of the contest's stage.
+         */
+        patch: operations["contests_partial_update"];
         trace?: never;
     };
     "/api/v1/files": {
@@ -503,9 +525,29 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
+            /** Format: date-time */
+            publish_date: string;
             readonly themes: components["schemas"]["Theme"][];
             /** Format: uri */
-            header_image?: string | null;
+            readonly header_image: string | null;
+            notice_html?: string;
+            confirmation_html?: string;
+            date_of_birth_required?: boolean;
+            club_visible?: boolean;
+            club_required?: boolean;
+            school_visible?: boolean;
+            school_required?: boolean;
+        };
+        /** @description Serializer for Contest objects. */
+        ContestRequest: {
+            title: string;
+            description?: string | null;
+            /** Format: date-time */
+            start_date: string;
+            /** Format: date-time */
+            end_date: string;
+            /** Format: date-time */
+            publish_date: string;
             notice_html?: string;
             confirmation_html?: string;
             date_of_birth_required?: boolean;
@@ -565,9 +607,11 @@ export interface components {
             start_date: string;
             /** Format: date-time */
             end_date: string;
+            /** Format: date-time */
+            publish_date: string;
             readonly themes: components["schemas"]["JudgeTheme"][];
             /** Format: uri */
-            header_image?: string | null;
+            readonly header_image: string | null;
             notice_html?: string;
             confirmation_html?: string;
             date_of_birth_required?: boolean;
@@ -750,6 +794,24 @@ export interface components {
             token: string;
             new_password: string;
         };
+        /** @description Serializer for Contest objects. */
+        PatchedContestRequest: {
+            title?: string;
+            description?: string | null;
+            /** Format: date-time */
+            start_date?: string;
+            /** Format: date-time */
+            end_date?: string;
+            /** Format: date-time */
+            publish_date?: string;
+            notice_html?: string;
+            confirmation_html?: string;
+            date_of_birth_required?: boolean;
+            club_visible?: boolean;
+            club_required?: boolean;
+            school_visible?: boolean;
+            school_required?: boolean;
+        };
         /** @description Serialize a payment, whose submission set the request path names. */
         Payment: {
             readonly id: number;
@@ -929,6 +991,8 @@ export interface operations {
         parameters: {
             query?: {
                 is_active?: boolean;
+                /** @description Only the contests that the caller organizes, or every contest for a superuser. */
+                managed?: boolean;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -950,7 +1014,55 @@ export interface operations {
             };
         };
     };
+    contests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contest"];
+                };
+            };
+        };
+    };
     contests_retrieve: {
+        parameters: {
+            query?: {
+                /** @description When true, answer 404 unless the caller organizes the contest or is a superuser. */
+                managed?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this contest. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contest"];
+                };
+            };
+        };
+    };
+    contests_partial_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -960,7 +1072,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedContestRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

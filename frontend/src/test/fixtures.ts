@@ -27,6 +27,7 @@ export const contest: Contest = {
   ],
   start_date: '2026-01-01',
   end_date: '2026-12-31',
+  publish_date: '2026-12-31',
   notice_html: '<p>Contest instructions</p>',
   confirmation_html: '<p>Submission received</p>',
   header_image: null,
