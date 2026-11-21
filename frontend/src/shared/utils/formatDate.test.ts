@@ -4,6 +4,7 @@ import {
   daysLeft,
   formatDate,
   formatDateTime,
+  formatTime,
   parseApiDate,
 } from './formatDate';
 
@@ -52,6 +53,14 @@ describe('formatDateTime', () => {
     expect(formatDateTime(new Date(2026, 0, 5, 0, 0), 'en')).toBe(
       '5\u00a0Jan\u00a02026,\u00a00:00',
     );
+  });
+});
+
+describe('formatTime', () => {
+  it('writes the 24-hour time without a leading zero on the hour', () => {
+    expect(formatTime(new Date(2026, 10, 20, 18, 18, 21))).toBe('18:18');
+    expect(formatTime(new Date(2026, 0, 5, 7, 4))).toBe('7:04');
+    expect(formatTime(new Date(2026, 0, 5, 0, 0))).toBe('0:00');
   });
 });
 

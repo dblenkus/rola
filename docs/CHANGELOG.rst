@@ -401,6 +401,14 @@ Interface changes
 * A contest's notice and confirmation text stay inside their place on the
   page: their margins and padding can no longer spread them, or a link in
   them, over the rest of it.
+* Organizers and superusers find "Organize contests" in the account menu.
+  It lists the contests they manage with each one's stage, its number of
+  themes and its next key date, and the contests with published results
+  under "Past contests". "New contest" creates a contest from its title,
+  description, the three dates in the browser's time zone, and what the
+  upload form asks of entrants. The form checks the dates and the entrant
+  details before it sends them, and shows what the server refuses at the
+  field it names.
 
 Deployment changes
 ------------------

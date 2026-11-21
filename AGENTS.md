@@ -99,9 +99,9 @@ fixtures in `tests/conftest.py`.
   kit on React Aria Components: `Button`, `TextField`, `Page`, `Table`, …),
   `hooks/`, `utils/`.
 - `features/<feature>/`: `auth`, `contests`, `upload`, `jury`, `results`,
-  `admin`, `notifications`. Each has an `api.ts` of named functions, and as
-  needed `components/`, `pages/` and `state/` (`reducer.ts` holds the slice,
-  `actions.ts` the thunks and selectors).
+  `admin`, `organizer`, `notifications`. Each has an `api.ts` of named
+  functions, and as needed `components/`, `pages/` and `state/`
+  (`reducer.ts` holds the slice, `actions.ts` the thunks and selectors).
 - `test/`: fixtures, API mocks, setup and app test helpers. Tests sit next to
   the code they cover as `*.test.ts(x)`.
 - `sw.ts`: the service worker, built by `vite-plugin-pwa`.

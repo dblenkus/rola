@@ -2,7 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { apiClient } from '../../shared/api/client';
-import { serveApi, signIn, withStatus } from '../../test/api';
+import { page, serveApi, signIn, withStatus } from '../../test/api';
+import { account } from '../../test/fixtures';
 import { open } from '../../test/app';
 import store from '../store';
 import { authorUpdate } from '../../features/upload/state/actions';
@@ -89,6 +90,40 @@ describe('signed in', () => {
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
     expect(localStorage.getItem('token')).not.toBeNull();
+  });
+
+  it.each([
+    ['an organizer', { is_organizer: true }],
+    ['a superuser', { is_superuser: true }],
+  ])('offers %s the organizer section', async (_role, roles) => {
+    signIn();
+    serveApi({
+      'GET /users/current': () => account(roles),
+      'GET /contests': () => page([]),
+    });
+    const user = userEvent.setup();
+    open('/contests');
+    await screen.findByText('No active contests.');
+    await user.click(trigger());
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Organize contests', 'Profile', 'Logout']);
+    expect(
+      screen.getByRole('menuitem', { name: 'Organize contests' }),
+    ).toHaveAttribute('href', '/organizer/contests');
+  });
+
+  it('offers an entrant no organizer section', async () => {
+    signIn();
+    serveApi({});
+    const user = userEvent.setup();
+    // The organizer page refuses the account once it has loaded.
+    open('/organizer/contests');
+    await screen.findByRole('heading', { name: 'For organizers only' });
+    await user.click(trigger());
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Profile', 'Logout']);
   });
 
   it('logs out and forgets the upload form', async () => {
