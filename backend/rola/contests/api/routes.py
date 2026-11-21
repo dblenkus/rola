@@ -2,11 +2,10 @@
 
 from rest_framework.routers import BaseRouter
 
-from rola.contests.api.views import ContestViewSet, InstitutionViewSet, ThemeViewSet
+from rola.contests.api.views import ContestViewSet, InstitutionViewSet
 
 
 def register(router: BaseRouter) -> None:
-    """Register the contest, theme and institution endpoints."""
+    """Register the contest and institution endpoints."""
     router.register("contests", ContestViewSet, basename="contest")
-    router.register("themes", ThemeViewSet, basename="theme")
     router.register("institutions", InstitutionViewSet, basename="institution")

@@ -26,7 +26,8 @@ configuration:
 - `contests/`: what an organizer sets up: Contest, Theme, Institution, and
   Organizer, which links a contest to the accounts that manage it
   (`Contest.objects.managed_by()`, `Contest.is_managed_by()`), with
-  `services.py` (the stage rules of creating and changing a contest) and
+  `services.py` (the stage rules of creating and changing a contest and
+  its themes, which are written with it) and
   `api/permissions.py` (`ContestPermission`: who writes a contest).
 - `entries/`: what an entrant submits: Author, SubmissionSet, Submission and
   File (a photograph), with `photos.py` (validation, metadata stripping,

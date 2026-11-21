@@ -15,6 +15,9 @@ pytestmark = pytest.mark.django_db
 
 CONTESTS = "/api/v1/contests"
 
+#: The themes of a new contest.
+THEMES = [{"title": "Nature", "max_photos": 4}]
+
 #: The start, end and publish dates of each stage, in days from now.
 STAGES = {
     "upcoming": (1, 2, 3),
@@ -276,6 +279,7 @@ def test_a_new_contest_ends_in_the_future_with_its_dates_in_order(
             "start_date": start.isoformat(),
             "end_date": end.isoformat(),
             "publish_date": publish.isoformat(),
+            "themes": THEMES,
         },
         format="json",
     )
@@ -295,6 +299,7 @@ def test_a_new_contest_may_start_in_the_past(client):
             "start_date": start.isoformat(),
             "end_date": days(2).isoformat(),
             "publish_date": days(3).isoformat(),
+            "themes": THEMES,
         },
         format="json",
     )
@@ -313,6 +318,7 @@ def test_a_new_contest_may_publish_its_results_at_the_end_date(client):
             "start_date": days(1).isoformat(),
             "end_date": end,
             "publish_date": end,
+            "themes": THEMES,
         },
         format="json",
     )

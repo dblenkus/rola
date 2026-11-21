@@ -48,8 +48,9 @@ paths:
       description: |-
         List and retrieve contests with their themes, and create and change them.
 
-        Anyone reads contests. Organizers and superusers create contests, and
-        change the ones they manage within the rules of the contest's stage.
+        Anyone reads contests. Organizers and superusers create contests with
+        their themes, and change the ones they manage, themes included, within
+        the rules of the contest's stage.
       parameters:
       - in: query
         name: is_active
@@ -90,8 +91,9 @@ paths:
       description: |-
         List and retrieve contests with their themes, and create and change them.
 
-        Anyone reads contests. Organizers and superusers create contests, and
-        change the ones they manage within the rules of the contest's stage.
+        Anyone reads contests. Organizers and superusers create contests with
+        their themes, and change the ones they manage, themes included, within
+        the rules of the contest's stage.
       tags:
       - contests
       requestBody:
@@ -115,8 +117,9 @@ paths:
       description: |-
         List and retrieve contests with their themes, and create and change them.
 
-        Anyone reads contests. Organizers and superusers create contests, and
-        change the ones they manage within the rules of the contest's stage.
+        Anyone reads contests. Organizers and superusers create contests with
+        their themes, and change the ones they manage, themes included, within
+        the rules of the contest's stage.
       parameters:
       - in: path
         name: id
@@ -147,8 +150,9 @@ paths:
       description: |-
         List and retrieve contests with their themes, and create and change them.
 
-        Anyone reads contests. Organizers and superusers create contests, and
-        change the ones they manage within the rules of the contest's stage.
+        Anyone reads contests. Organizers and superusers create contests with
+        their themes, and change the ones they manage, themes included, within
+        the rules of the contest's stage.
       parameters:
       - in: path
         name: id
@@ -714,113 +718,6 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/themes:
-    post:
-      operationId: themes_create
-      description: |-
-        Retrieve a theme, and add, change and delete the themes of a contest.
-
-        Anyone reads a theme. There is no theme list: a contest lists its
-        themes. The accounts that manage a contest add, change and delete its
-        themes within the rules of the contest's stage.
-      tags:
-      - themes
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ContestThemeRequest'
-        required: true
-      security:
-      - tokenAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContestTheme'
-          description: ''
-  /api/v1/themes/{id}:
-    get:
-      operationId: themes_retrieve
-      description: |-
-        Retrieve a theme, and add, change and delete the themes of a contest.
-
-        Anyone reads a theme. There is no theme list: a contest lists its
-        themes. The accounts that manage a contest add, change and delete its
-        themes within the rules of the contest's stage.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        description: A unique integer value identifying this theme.
-        required: true
-      tags:
-      - themes
-      security:
-      - tokenAuth: []
-      - {}
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContestTheme'
-          description: ''
-    patch:
-      operationId: themes_partial_update
-      description: |-
-        Retrieve a theme, and add, change and delete the themes of a contest.
-
-        Anyone reads a theme. There is no theme list: a contest lists its
-        themes. The accounts that manage a contest add, change and delete its
-        themes within the rules of the contest's stage.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        description: A unique integer value identifying this theme.
-        required: true
-      tags:
-      - themes
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchedContestThemeRequest'
-      security:
-      - tokenAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContestTheme'
-          description: ''
-    delete:
-      operationId: themes_destroy
-      description: |-
-        Retrieve a theme, and add, change and delete the themes of a contest.
-
-        Anyone reads a theme. There is no theme list: a contest lists its
-        themes. The accounts that manage a contest add, change and delete its
-        themes within the rules of the contest's stage.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: integer
-        description: A unique integer value identifying this theme.
-        required: true
-      tags:
-      - themes
-      security:
-      - tokenAuth: []
-      responses:
-        '204':
-          description: No response body
   /api/v1/tokens:
     post:
       operationId: tokens_create
@@ -1061,7 +958,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Theme'
-          readOnly: true
         header_image:
           type: string
           format: uri
@@ -1114,6 +1010,12 @@ components:
         publish_date:
           type: string
           format: date-time
+        themes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemeRequest'
+          minItems: 1
+          maxItems: 50
         notice_html:
           type: string
           maxLength: 50000
@@ -1134,61 +1036,7 @@ components:
       - end_date
       - publish_date
       - start_date
-      - title
-    ContestTheme:
-      type: object
-      description: Serialize a theme together with the contest that it belongs to.
-      properties:
-        id:
-          type: integer
-          readOnly: true
-        created:
-          type: string
-          format: date-time
-          readOnly: true
-        modified:
-          type: string
-          format: date-time
-          readOnly: true
-        contest:
-          type: integer
-        title:
-          type: string
-          maxLength: 100
-        is_series:
-          type: boolean
-        max_photos:
-          type: integer
-          maximum: 100
-          minimum: 1
-          title: Number of photos
-      required:
-      - contest
-      - created
-      - id
-      - max_photos
-      - modified
-      - title
-    ContestThemeRequest:
-      type: object
-      description: Serialize a theme together with the contest that it belongs to.
-      properties:
-        contest:
-          type: integer
-        title:
-          type: string
-          minLength: 1
-          maxLength: 100
-        is_series:
-          type: boolean
-        max_photos:
-          type: integer
-          maximum: 100
-          minimum: 1
-          title: Number of photos
-      required:
-      - contest
-      - max_photos
+      - themes
       - title
     CurrentUser:
       type: object
@@ -1689,6 +1537,12 @@ components:
         publish_date:
           type: string
           format: date-time
+        themes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemeRequest'
+          minItems: 1
+          maxItems: 50
         notice_html:
           type: string
           maxLength: 50000
@@ -1705,23 +1559,6 @@ components:
           type: boolean
         school_required:
           type: boolean
-    PatchedContestThemeRequest:
-      type: object
-      description: Serialize a theme together with the contest that it belongs to.
-      properties:
-        contest:
-          type: integer
-        title:
-          type: string
-          minLength: 1
-          maxLength: 100
-        is_series:
-          type: boolean
-        max_photos:
-          type: integer
-          maximum: 100
-          minimum: 1
-          title: Number of photos
     Payment:
       type: object
       description: Serialize a payment, whose submission set the request path names.
@@ -2003,6 +1840,26 @@ components:
       - id
       - max_photos
       - modified
+      - title
+    ThemeRequest:
+      type: object
+      description: Write a theme as an item of its contest's list of themes.
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        is_series:
+          type: boolean
+        max_photos:
+          type: integer
+          maximum: 100
+          minimum: 1
+          title: Number of photos
+      required:
+      - max_photos
       - title
     Token:
       type: object

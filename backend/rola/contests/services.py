@@ -7,14 +7,15 @@ changing it cannot move the contest back to an earlier stage or change the
 rules for entries already made. Superusers follow the same rules in the API;
 the Django admin does not apply them.
 
-A refused value raises the REST framework's ``ValidationError``, keyed by
-field, so the API answers 400 with its payload. A refused operation, such
-as adding a theme after entries close, raises its ``PermissionDenied``, so
-the API answers 403.
+A contest's themes are written with the contest, as its whole list of
+themes. A refused value or theme raises the REST framework's
+``ValidationError``, keyed by field and, for themes, by position in the
+list, so the API answers 400 with its payload.
 """
 
 import logging
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -50,26 +51,42 @@ WRITABLE_FIELDS = TEXT_FIELDS | frozenset(DATE_FIELDS) | ENTRANT_FIELDS
 #: Every theme field that the services write.
 THEME_FIELDS = frozenset({"title", "is_series", "max_photos"})
 
+#: The fields of an item of a contest's list of themes: an id names a stored
+#: theme.
+THEME_ITEM_FIELDS = THEME_FIELDS | {"id"}
+
+NO_THEMES = "A contest needs at least one theme."
+
+NEW_THEME_ID = "A theme of a new contest cannot have an id."
+
 Errors = dict[str, list[str]]
 
 
-def create_contest(user: User, values: Mapping[str, Any]) -> Contest:
-    """Create a contest that still takes entries.
+def create_contest(
+    user: User, values: Mapping[str, Any], themes: Sequence[Mapping[str, Any]]
+) -> Contest:
+    """Create a contest that still takes entries, together with its themes.
 
     The start date may be in the past, so that entries can open at once, for
     example at midnight of the current day. The end date must be in the
     future and after the start date, and the publish date no earlier than
     the end date. A required club or school
-    must also be visible. The account becomes the contest's creator, and
-    also its organizer unless it is a superuser, who manages every contest
-    anyway.
+    must also be visible. The contest needs at least one theme, and its
+    themes name no id, since none is stored yet. The account becomes the
+    contest's creator, and also its organizer unless it is a superuser, who
+    manages every contest anyway. The themes belong to the contest's
+    creator.
 
     :param user: The organizer or superuser who creates the contest.
     :param values: The contest's fields, all three dates included.
+    :param themes: The fields of each theme, in the order to store them.
     :return: The created contest.
-    :raises ValidationError: If the values break one of these rules.
+    :raises ValidationError: If the values or the themes break one of these
+        rules; nothing is stored then.
     """
     _require_writable(values, WRITABLE_FIELDS)
+    for theme in themes:
+        _require_writable(theme, THEME_ITEM_FIELDS)
     now = timezone.now()
     errors: Errors = {}
     if values["end_date"] <= now:
@@ -77,29 +94,44 @@ def create_contest(user: User, values: Mapping[str, Any]) -> Contest:
     if not errors:
         _check_order(values, set(DATE_FIELDS), errors)
     _check_visibility(values, errors)
-    if errors:
-        raise exceptions.ValidationError(errors)
+    item_errors = {
+        index: {"id": [NEW_THEME_ID]}
+        for index, theme in enumerate(themes)
+        if "id" in theme
+    }
+    theme_errors = _theme_errors(item_errors, [] if themes else [NO_THEMES])
+    if errors or theme_errors:
+        raise exceptions.ValidationError({**errors, **theme_errors})
 
     with transaction.atomic():
         contest = Contest.objects.create(user=user, **values)
         if user.is_organizer and not user.is_superuser:
             Organizer.objects.create(contest=contest, organizer=user)
+        added = Theme.objects.bulk_create(
+            Theme(contest=contest, user=contest.user, **theme) for theme in themes
+        )
     logger.info(
-        "Account %s created contest %s with %s.",
+        "Account %s created contest %s with %s, and themes %s.",
         user.pk,
         contest.pk,
         ", ".join(sorted(values)),
+        _ids(added),
     )
     return contest
 
 
-def update_contest(user: User, contest: Contest, values: Mapping[str, Any]) -> Contest:
-    """Change the contest's fields that the stage it is in leaves open.
+def update_contest(
+    user: User,
+    contest: Contest,
+    values: Mapping[str, Any],
+    themes: Sequence[Mapping[str, Any]] | None = None,
+) -> Contest:
+    """Change the contest's fields and themes that its stage leaves open.
 
-    The contest is locked and read again first, so that the rules see what
-    concurrent changes of its other organizers stored. A field counts as
-    changed only when its value differs from the stored one, so a client
-    may send back a value that can no longer change.
+    The contest is locked and read again first, together with its themes, so
+    that the rules see what concurrent changes of its other organizers
+    stored. A field counts as changed only when its value differs from the
+    stored one, so a client may send back a value that can no longer change.
 
     * The title, the description and the two texts change in every stage.
     * A date may change only until the stored date is reached: the start
@@ -112,13 +144,37 @@ def update_contest(user: User, contest: Contest, values: Mapping[str, Any]) -> C
     * The entrant details change only until the contest starts, and a
       required club or school must also be visible.
 
+    ``themes``, when given, is the contest's whole list of themes: an item
+    with an id changes the stored theme of that id, an item without one adds
+    a theme, and a stored theme that the list leaves out is deleted. The
+    list keeps at least one theme and names each stored theme at most once.
+
+    * A theme's title changes in every stage.
+    * Whether a theme is a series changes only until the contest starts.
+    * A theme's number of photographs changes freely until the contest
+      starts, may only rise while entries are open, and stays fixed once
+      they close, so that no entry made exceeds it.
+    * Themes are added until entries close, and deleted until the contest
+      starts. A theme that has submissions anyway, such as one entered in
+      the Django admin, is not deleted.
+
+    Every error is collected first, and nothing is stored if there is one.
+    An item's errors are keyed by its position in ``themes``, as the REST
+    framework reports a nested list. The errors of the list as a whole, such
+    as a deletion after the contest starts, are reported only when no item
+    has one.
+
     :param user: The account that changes the contest, which manages it.
     :param contest: The contest to change.
     :param values: The fields to change and their new values.
+    :param themes: The contest's themes, or ``None`` to leave them as they
+        are.
     :return: The contest as stored after the change.
     :raises ValidationError: If a change breaks one of these rules.
     """
     _require_writable(values, WRITABLE_FIELDS)
+    for theme in themes or ():
+        _require_writable(theme, THEME_ITEM_FIELDS)
     with transaction.atomic():
         contest = Contest.objects.select_for_update().get(pk=contest.pk)
         now = timezone.now()
@@ -136,134 +192,154 @@ def update_contest(user: User, contest: Contest, values: Mapping[str, Any]) -> C
             _check_order(merged, changed.keys(), errors)
         if not errors:
             _check_visibility(merged, errors)
-        if errors:
-            raise exceptions.ValidationError(errors)
-        if not changed:
+        theme_errors: dict[str, Any] = {}
+        if themes is None:
+            plan = _ThemePlan()
+        else:
+            plan, theme_errors = _plan_themes(contest, themes, now)
+        if errors or theme_errors:
+            raise exceptions.ValidationError({**errors, **theme_errors})
+        if not changed and plan.is_empty():
             return contest
 
-        for name, value in changed.items():
-            setattr(contest, name, value)
-        contest.save(update_fields=[*changed, "modified"])
+        if changed:
+            for name, value in changed.items():
+                setattr(contest, name, value)
+            contest.save(update_fields=[*changed, "modified"])
+        _write_themes(plan)
     logger.info(
-        "Account %s changed %s of contest %s.",
+        "Account %s changed contest %s: fields %s; themes added %s, changed %s, "
+        "deleted %s.",
         user.pk,
-        ", ".join(sorted(changed)),
         contest.pk,
+        ", ".join(sorted(changed)) or "none",
+        _ids(plan.added),
+        _ids(theme for theme, _ in plan.changed),
+        ", ".join(str(theme_id) for theme_id in plan.deleted_ids) or "none",
     )
     return contest
 
 
-def create_theme(user: User, contest: Contest, values: Mapping[str, Any]) -> Theme:
-    """Add a theme to the contest until its entries close.
+@dataclass
+class _ThemePlan:
+    """The theme writes that a contest's new list of themes makes."""
 
-    The theme belongs to the contest's creator, like the contest, so that
-    deleting the account of a co-organizer who added it keeps it.
+    #: The themes to add, not stored yet.
+    added: list[Theme] = field(default_factory=list)
+    #: The stored themes to change, each with its changed fields.
+    changed: list[tuple[Theme, dict[str, Any]]] = field(default_factory=list)
+    #: The stored themes to delete.
+    deleted: list[Theme] = field(default_factory=list)
+    #: The ids of the deleted themes, which deleting them clears.
+    deleted_ids: list[int] = field(default_factory=list)
 
-    :param user: The account that adds the theme, which manages the contest.
-    :param contest: The contest to add the theme to.
-    :param values: The theme's fields.
-    :return: The created theme.
-    :raises PermissionDenied: If the contest's entries have closed.
+    def is_empty(self) -> bool:
+        """Check whether the plan writes nothing."""
+        return not (self.added or self.changed or self.deleted)
+
+
+def _plan_themes(
+    contest: Contest, themes: Sequence[Mapping[str, Any]], now: datetime
+) -> tuple[_ThemePlan, dict[str, Any]]:
+    """Return the theme writes of the new list, and the errors of the list.
+
+    :param contest: The locked contest with its stored values.
+    :param themes: The contest's whole new list of themes.
+    :param now: The moment of the change.
+    :return: The writes, and the errors keyed ``themes`` if there are any.
     """
-    _require_writable(values, THEME_FIELDS)
-    with transaction.atomic():
-        contest = Contest.objects.select_for_update().get(pk=contest.pk)
-        if contest.has_closed(timezone.now()):
-            raise exceptions.PermissionDenied(
-                "Entries have closed, so the contest can get no new themes."
-            )
-        theme = Theme.objects.create(contest=contest, user=contest.user, **values)
-    logger.info(
-        "Account %s added theme %s with %s to contest %s.",
-        user.pk,
-        theme.pk,
-        ", ".join(sorted(values)),
-        contest.pk,
-    )
-    return theme
-
-
-def update_theme(user: User, theme: Theme, values: Mapping[str, Any]) -> Theme:
-    """Change the theme's fields that the stage of its contest leaves open.
-
-    The contest is locked and the theme read again first, as in
-    :func:`update_contest`, and a field counts as changed only when its
-    value differs from the stored one.
-
-    * The title changes in every stage.
-    * Whether the theme is a series changes only until the contest starts.
-    * The number of photographs changes freely until the contest starts,
-      may only rise while entries are open, and stays fixed once they close,
-      so that no entry made exceeds it.
-
-    :param user: The account that changes the theme, which manages its
-        contest.
-    :param theme: The theme to change.
-    :param values: The fields to change and their new values.
-    :return: The theme as stored after the change.
-    :raises ValidationError: If a change breaks one of these rules.
-    :raises NotFound: If the theme was deleted in the meantime.
-    """
-    _require_writable(values, THEME_FIELDS)
-    with transaction.atomic():
-        contest = Contest.objects.select_for_update().get(pk=theme.contest_id)
-        stored = Theme.objects.filter(pk=theme.pk).first()
-        if stored is None:
-            raise exceptions.NotFound()
-        now = timezone.now()
-        changed = {
-            name: value
-            for name, value in values.items()
-            if getattr(stored, name) != value
-        }
-        errors = _theme_stage_errors(contest, stored, changed, now)
+    stored = {theme.pk: theme for theme in contest.themes.order_by("pk")}
+    plan = _ThemePlan()
+    item_errors: dict[int, Errors] = {}
+    named: set[int] = set()
+    for index, values in enumerate(themes):
+        fields = {name: value for name, value in values.items() if name != "id"}
+        theme_id = values.get("id")
+        errors: Errors = {}
+        if theme_id is None:
+            plan.added.append(Theme(contest=contest, user=contest.user, **fields))
+        elif theme_id in named:
+            _add(errors, "id", "This id appears more than once in the list.")
+        elif theme_id not in stored:
+            _add(errors, "id", "The contest has no theme with this id.")
+        else:
+            theme = stored[theme_id]
+            changed = {
+                name: value
+                for name, value in fields.items()
+                if getattr(theme, name) != value
+            }
+            errors = _theme_stage_errors(contest, theme, changed, now)
+            if changed:
+                plan.changed.append((theme, changed))
+        if theme_id is not None:
+            named.add(theme_id)
         if errors:
-            raise exceptions.ValidationError(errors)
-        if not changed:
-            return stored
+            item_errors[index] = errors
+    plan.deleted = [theme for pk, theme in stored.items() if pk not in named]
+    plan.deleted_ids = [theme.pk for theme in plan.deleted]
 
-        for name, value in changed.items():
-            setattr(stored, name, value)
-        stored.save(update_fields=[*changed, "modified"])
-    logger.info(
-        "Account %s changed %s of theme %s of contest %s.",
-        user.pk,
-        ", ".join(sorted(changed)),
-        stored.pk,
-        contest.pk,
-    )
-    return stored
+    list_errors = []
+    if not themes:
+        list_errors.append(NO_THEMES)
+    if plan.added and contest.has_closed(now):
+        list_errors.append("Entries have closed, so the contest can get no new themes.")
+    if plan.deleted and contest.has_started(now):
+        list_errors.append(
+            "The contest has started, so its themes can no longer be deleted."
+        )
+    return plan, _theme_errors(item_errors, list_errors)
 
 
-def delete_theme(user: User, theme: Theme) -> None:
-    """Delete the theme while its contest has not started.
+def _write_themes(plan: _ThemePlan) -> None:
+    """Store the theme writes of the plan.
 
-    No entry can be made before the contest starts. A theme that has a
-    submission anyway, such as one entered in the Django admin, is kept.
-
-    :param user: The account that deletes the theme, which manages its
-        contest.
-    :param theme: The theme to delete.
-    :raises PermissionDenied: If the contest has started, or the theme has
-        submissions.
+    :param plan: The writes, which the stage allows.
+    :raises ValidationError: If a theme to delete has submissions.
     """
-    # Deleting the theme clears its primary key, which the log names.
-    theme_id = theme.pk
-    with transaction.atomic():
-        contest = Contest.objects.select_for_update().get(pk=theme.contest_id)
-        if contest.has_started(timezone.now()):
-            raise exceptions.PermissionDenied(
-                "The contest has started, so its themes can no longer be deleted."
-            )
+    for theme in plan.deleted:
         try:
             theme.delete()
         except models.ProtectedError as error:
-            raise exceptions.PermissionDenied(
-                "The theme has submissions, so it cannot be deleted."
+            raise exceptions.ValidationError(
+                {
+                    "themes": [
+                        f'The theme "{theme.title}" has submissions, so it '
+                        "cannot be deleted."
+                    ]
+                }
             ) from error
-    logger.info(
-        "Account %s deleted theme %s of contest %s.", user.pk, theme_id, contest.pk
-    )
+    for theme, changed in plan.changed:
+        for name, value in changed.items():
+            setattr(theme, name, value)
+        theme.save(update_fields=[*changed, "modified"])
+    # bulk_create sets the primary keys of the added themes, which the log
+    # names.
+    Theme.objects.bulk_create(plan.added)
+
+
+def _theme_errors(
+    item_errors: Mapping[int, Errors], list_errors: list[str]
+) -> dict[str, Any]:
+    """Return the errors of a list of themes in the REST framework's shape.
+
+    The errors of the items come first: the list's own errors, which are
+    about which themes it holds, count only once each item is valid.
+
+    :param item_errors: Each erring item's errors, by its position.
+    :param list_errors: The messages about the list as a whole.
+    :return: The errors keyed ``themes``, or no key if there are none.
+    """
+    if item_errors:
+        return {"themes": dict(item_errors)}
+    if list_errors:
+        return {"themes": list_errors}
+    return {}
+
+
+def _ids(themes: Iterable[Theme]) -> str:
+    """Return the ids of the themes for a log line, or ``none``."""
+    return ", ".join(str(theme.pk) for theme in themes) or "none"
 
 
 def _require_writable(values: Mapping[str, Any], writable: frozenset[str]) -> None:

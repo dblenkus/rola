@@ -198,6 +198,10 @@ def test_anonymous_contest_writes_need_an_account(world, method):
         ("patch", "/api/v1/contest/{id}"),
         ("delete", "/api/v1/contest/{id}"),
         ("get", "/api/v1/institution"),
+        ("post", "/api/v1/themes"),
+        ("get", "/api/v1/themes/{id}"),
+        ("patch", "/api/v1/themes/{id}"),
+        ("delete", "/api/v1/themes/{id}"),
     ],
 )
 def test_removed_contest_paths_are_not_served(world, method, path):
@@ -209,9 +213,7 @@ def test_removed_contest_paths_are_not_served(world, method, path):
     assert response.status_code == 404
 
 
-def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
-    schema,
-):
+def test_contest_operations_are_the_reads_and_the_writes_of_contests(schema):
     operations = contest_operations(schema["paths"])
 
     assert set(operations) == {
@@ -219,10 +221,6 @@ def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
         ("/api/v1/contests", "post"),
         ("/api/v1/contests/{id}", "get"),
         ("/api/v1/contests/{id}", "patch"),
-        ("/api/v1/themes", "post"),
-        ("/api/v1/themes/{id}", "get"),
-        ("/api/v1/themes/{id}", "patch"),
-        ("/api/v1/themes/{id}", "delete"),
         ("/api/v1/institutions", "get"),
     }
     responses = {
@@ -241,10 +239,6 @@ def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
         ("/api/v1/contests", "post"): {"201": ref("Contest")},
         ("/api/v1/contests/{id}", "get"): {"200": ref("Contest")},
         ("/api/v1/contests/{id}", "patch"): {"200": ref("Contest")},
-        ("/api/v1/themes", "post"): {"201": ref("ContestTheme")},
-        ("/api/v1/themes/{id}", "get"): {"200": ref("ContestTheme")},
-        ("/api/v1/themes/{id}", "patch"): {"200": ref("ContestTheme")},
-        ("/api/v1/themes/{id}", "delete"): {"204": None},
         ("/api/v1/institutions", "get"): {"200": ref("PaginatedInstitutionList")},
     }
     security = {key: operation["security"] for key, operation in operations.items()}
@@ -253,10 +247,6 @@ def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
         ("/api/v1/contests", "post"): [{"tokenAuth": []}],
         ("/api/v1/contests/{id}", "get"): [{"tokenAuth": []}, {}],
         ("/api/v1/contests/{id}", "patch"): [{"tokenAuth": []}],
-        ("/api/v1/themes", "post"): [{"tokenAuth": []}],
-        ("/api/v1/themes/{id}", "get"): [{"tokenAuth": []}, {}],
-        ("/api/v1/themes/{id}", "patch"): [{"tokenAuth": []}],
-        ("/api/v1/themes/{id}", "delete"): [{"tokenAuth": []}],
         ("/api/v1/institutions", "get"): [{"tokenAuth": []}, {}],
     }
     requests = {
@@ -267,8 +257,6 @@ def test_contest_operations_are_the_reads_and_the_writes_of_contests_and_themes(
     assert requests == {
         ("/api/v1/contests", "post"): ref("ContestRequest"),
         ("/api/v1/contests/{id}", "patch"): ref("PatchedContestRequest"),
-        ("/api/v1/themes", "post"): ref("ContestThemeRequest"),
-        ("/api/v1/themes/{id}", "patch"): ref("PatchedContestThemeRequest"),
     }
     assert query_parameters(operations["/api/v1/contests", "get"]) == {
         "is_active",
@@ -305,7 +293,13 @@ def test_contest_components_keep_their_names(schema):
     assert components["Contest"]["properties"]["themes"]["items"] == ref("Theme")
     assert list(components["Theme"]["properties"]) == THEME_FIELDS
     assert "InstitutionKindEnum" in components
-    for removed in ("InstitutionRequest", "ThemeRequest"):
+    for removed in (
+        "InstitutionRequest",
+        "ContestTheme",
+        "ContestThemeRequest",
+        "PatchedContestThemeRequest",
+        "PatchedThemeRequest",
+    ):
         assert removed not in components
 
 
@@ -317,6 +311,7 @@ def test_contest_requests_take_only_the_writable_fields(schema):
         "start_date",
         "end_date",
         "publish_date",
+        "themes",
         "notice_html",
         "confirmation_html",
         "date_of_birth_required",
@@ -333,6 +328,7 @@ def test_contest_requests_take_only_the_writable_fields(schema):
         "end_date",
         "publish_date",
         "start_date",
+        "themes",
         "title",
     ]
     assert list(change["properties"]) == writable
@@ -340,6 +336,13 @@ def test_contest_requests_take_only_the_writable_fields(schema):
     for name in ("notice_html", "confirmation_html"):
         assert create["properties"][name]["maxLength"] == 50_000
     assert create["properties"]["description"]["maxLength"] == 5000
+    for component in (create, change):
+        assert component["properties"]["themes"] == {
+            "type": "array",
+            "items": ref("ThemeRequest"),
+            "minItems": 1,
+            "maxItems": 50,
+        }
 
 
 def test_judging_contests_declare_no_contest_filters(schema):
