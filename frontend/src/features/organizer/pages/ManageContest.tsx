@@ -15,27 +15,38 @@ import { addNotificationSuccess } from '../../notifications';
 import { getManagedContest, updateContest } from '../api';
 import ContestForm from '../components/ContestForm';
 import ContestStage from '../components/ContestStage';
+import ThemeList from '../components/ThemeList';
 import { contestStage } from '../stage';
 import './ManageContest.css';
+
+// The page's tabs: the details at the page's own path, every other tab at
+// the segment of its name.
+type Tab = 'details' | 'themes';
+
+function tabOf(segment: string | undefined): Tab | null {
+  if (segment === undefined) return 'details';
+  if (segment === 'themes') return segment;
+  return null;
+}
 
 // One contest that the signed-in account manages, with a tab for each part
 // of it that the organizer can change.
 export default function ManageContest() {
-  const { contestId, tab } = useParams();
+  const { contestId, tab: segment } = useParams();
   if (!contestId) {
     throw new Error('Missing contestId route parameter');
   }
-  // The details, the page's one tab, are at the page's own path. A segment
-  // that names no tab is a location the app does not have.
-  if (tab !== undefined) return <NotFound />;
+  const tab = tabOf(segment);
+  // A segment that names no tab is a location the app does not have.
+  if (tab === null) return <NotFound />;
   // The key gives each contest its own state, so a route change to another
-  // contest starts from loading.
-  return <ContestPage key={contestId} contestId={contestId} />;
+  // contest starts from loading, and a change of tab keeps the contest.
+  return <ContestPage key={contestId} contestId={contestId} tab={tab} />;
 }
 
 type Failure = { missing: true } | { missing: false; message: string };
 
-function ContestPage({ contestId }: { contestId: string }) {
+function ContestPage({ contestId, tab }: { contestId: string; tab: Tab }) {
   const { t } = useTranslation();
   const [contest, setContest] = useState<Contest | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -62,7 +73,14 @@ function ContestPage({ contestId }: { contestId: string }) {
   }, [contestId]);
 
   if (contest) {
-    return <ContestView contest={contest} onChange={setContest} />;
+    const change = (update: (current: Contest) => Contest): void =>
+      setContest((current) => {
+        if (current === null) {
+          throw new Error('A contest changed before it was loaded');
+        }
+        return update(current);
+      });
+    return <ContestView contest={contest} tab={tab} onChange={change} />;
   }
   if (failure?.missing) {
     return (
@@ -85,11 +103,13 @@ function ContestPage({ contestId }: { contestId: string }) {
 
 function ContestView({
   contest,
+  tab,
   onChange,
 }: {
   contest: Contest;
-  // Called with the contest as the server stored it after a change.
-  onChange: (contest: Contest) => void;
+  tab: Tab;
+  // Called with a change that makes the contest what the server stored.
+  onChange: (change: (contest: Contest) => Contest) => void;
 }) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
@@ -98,7 +118,7 @@ function ContestView({
 
   const save = async (changes: PatchedContestRequest): Promise<void> => {
     const { data } = await updateContest(contest.id, changes);
-    onChange(data);
+    onChange(() => data);
     dispatch(
       addNotificationSuccess(
         t('organizer_contest_saved', { contest: data.title }),
@@ -119,10 +139,17 @@ function ContestView({
       </div>
       <TabNav
         label={t('organizer_tabs')}
-        tabs={[{ to: path, label: t('organizer_tab_details') }]}
+        tabs={[
+          { to: path, label: t('organizer_tab_details') },
+          { to: `${path}/themes`, label: t('organizer_tab_themes') },
+        ]}
       />
       <div className="organizer-manage__panel">
-        <ContestForm contest={contest} stage={stage} onSave={save} />
+        {tab === 'details' ? (
+          <ContestForm contest={contest} stage={stage} onSave={save} />
+        ) : (
+          <ThemeList contest={contest} stage={stage} onChange={onChange} />
+        )}
       </div>
     </Page>
   );

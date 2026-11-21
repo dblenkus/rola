@@ -3,8 +3,11 @@ import { AxiosPromise } from 'axios';
 import {
   Contest,
   ContestRequest,
+  ContestTheme,
+  ContestThemeRequest,
   PaginatedResponse,
   PatchedContestRequest,
+  PatchedContestThemeRequest,
 } from '../../shared/api/types';
 
 import { apiClient } from '../../shared/api/client';
@@ -30,4 +33,23 @@ export function updateContest(
   changes: PatchedContestRequest,
 ): AxiosPromise<Contest> {
   return apiClient.patch(`/contests/${id}`, changes);
+}
+
+// Adds a theme to a contest that the signed-in account manages.
+export function createTheme(
+  values: ContestThemeRequest,
+): AxiosPromise<ContestTheme> {
+  return apiClient.post('/themes', values);
+}
+
+// Changes the given fields of the theme; the answer is the stored theme.
+export function updateTheme(
+  id: number,
+  changes: PatchedContestThemeRequest,
+): AxiosPromise<ContestTheme> {
+  return apiClient.patch(`/themes/${id}`, changes);
+}
+
+export function deleteTheme(id: number): AxiosPromise<void> {
+  return apiClient.delete(`/themes/${id}`);
 }
