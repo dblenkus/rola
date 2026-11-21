@@ -249,5 +249,20 @@
   "organizer_error_end_after_start": "Entries must close after they open.",
   "organizer_error_publish_after_end": "Results cannot be published before entries close.",
   "organizer_error_club_hidden": "A required photo club must also be asked for.",
-  "organizer_error_school_hidden": "A required school must also be asked for."
+  "organizer_error_school_hidden": "A required school must also be asked for.",
+  "organizer_error_date_in_future": "Choose a moment in the future.",
+  "organizer_error_start_before_end": "Entries must open before they close.",
+  "organizer_error_end_before_publish": "Entries must close by the time results are published.",
+  "organizer_manage_contest": "Manage contest",
+  "organizer_not_yours_title": "Contest not found",
+  "organizer_not_yours": "This is not one of the contests you organize.",
+  "organizer_public_page": "View the public page",
+  "organizer_tabs": "Contest settings",
+  "organizer_tab_details": "Details",
+  "organizer_frozen_start_date": "Entries have opened, so this can no longer change.",
+  "organizer_frozen_end_date": "Entries have closed, so this can no longer change.",
+  "organizer_frozen_publish_date": "The results are published, so this can no longer change.",
+  "organizer_frozen_entrants": "The contest has started, so what it asks of entrants can no longer change.",
+  "organizer_no_changes": "Nothing has changed, so there is nothing to save.",
+  "organizer_contest_saved": "Changes to {{contest}} were saved."
 }

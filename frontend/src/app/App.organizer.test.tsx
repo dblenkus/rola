@@ -36,6 +36,7 @@ function serveContests(roles: Parameters<typeof account>[0]) {
     'GET /users/current': () => account(roles),
     'GET /contests': (_config, url) =>
       page(url.searchParams.get('managed') === 'true' ? [managed] : [contest]),
+    'GET /contests/4': () => managed,
   });
 }
 
@@ -46,23 +47,24 @@ describe('organizer section', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
   });
 
-  it.each(['/organizer/contests', '/organizer/contests/new'])(
-    'refuses %s to an entrant',
-    async (path) => {
-      signIn();
-      const adapter = serveApi({});
-      open(path);
-      expect(
-        await screen.findByRole('heading', {
-          level: 1,
-          name: 'For organizers only',
-        }),
-      ).toBeInTheDocument();
-      expect(
-        adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
-      ).toEqual(['get /users/current']);
-    },
-  );
+  it.each([
+    '/organizer/contests',
+    '/organizer/contests/new',
+    '/organizer/contests/4',
+  ])('refuses %s to an entrant', async (path) => {
+    signIn();
+    const adapter = serveApi({});
+    open(path);
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'For organizers only',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
+    ).toEqual(['get /users/current']);
+  });
 
   it.each([
     ['an organizer', { is_organizer: true }],
@@ -107,5 +109,41 @@ describe('organizer section', () => {
       await screen.findByRole('heading', { level: 1, name: 'New contest' }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/organizer/contests/new');
+  });
+
+  it('opens a contest it manages from the list', async () => {
+    signIn();
+    const adapter = serveContests({ is_organizer: true });
+    const user = userEvent.setup();
+    open('/organizer/contests');
+    await user.click(
+      await screen.findByRole('link', { name: 'Managed contest' }),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Managed contest' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/organizer/contests/4');
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.url === '/contests/4')
+        .map(([config]) => config.params),
+    ).toEqual([{ managed: true }]);
+  });
+
+  it('is not found at a tab the contest page does not have', async () => {
+    signIn();
+    const adapter = serveContests({ is_organizer: true });
+    open('/organizer/contests/4/texts');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
+    ).toEqual(['get /users/current']);
   });
 });

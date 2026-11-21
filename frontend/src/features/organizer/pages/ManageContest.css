@@ -1,0 +1,39 @@
+/*
+ * One managed contest: its name in the type of a panel title (h2, and
+ * h2-mobile on phones), its stage and the link to its public page under it,
+ * then the tabs and the open tab's panel.
+ */
+.organizer-manage__head {
+  margin-bottom: var(--space-6);
+}
+
+.organizer-manage__title {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.organizer-manage__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.organizer-manage__panel {
+  margin-top: var(--space-8);
+}
+
+/* phone */
+@media (width < 40rem) {
+  .organizer-manage__title {
+    font-size: 20px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+  }
+
+  .organizer-manage__panel {
+    margin-top: var(--space-6);
+  }
+}

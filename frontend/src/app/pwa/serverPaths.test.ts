@@ -27,6 +27,7 @@ describe('isServerPath', () => {
     '/results/contest/1/theme/2?x=a.b',
     '/organizer/contests',
     '/organizer/contests/new',
+    '/organizer/contests/3',
     '/organizer/contests/3/themes',
     '/contest/3.5/details',
     '/apiary',

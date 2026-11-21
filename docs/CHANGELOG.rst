@@ -409,6 +409,15 @@ Interface changes
   upload form asks of entrants. The form checks the dates and the entrant
   details before it sends them, and shows what the server refuses at the
   field it names.
+* Each contest in the organizer's list opens a page with its stage, a link
+  to its public page and its details, where the organizer changes the
+  title, the description, the dates and the entrant details. A date can
+  change until it is reached; the end and publish dates only to a moment in
+  the future, the start date also to one that has passed, which opens
+  entries at once. The entrant details can change until the contest
+  starts. The page shows what
+  its stage keeps fixed as read-only, with the reason, and a save sends only
+  the changed values.
 
 Deployment changes
 ------------------

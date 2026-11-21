@@ -108,6 +108,11 @@ export const pageRoutes: readonly PageRoute[] = [
     organizer: true,
   },
   {
+    path: '/organizer/contests/:contestId/:tab?',
+    load: () => import('../features/organizer/pages/ManageContest'),
+    organizer: true,
+  },
+  {
     path: '/admin/contest/:contestId/submissions',
     load: () => import('../features/admin/pages/SubmissionSetList'),
     signedIn: true,
