@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { validateContestDraft, type ContestDraft } from './contestRules';
+import type { Contest } from '../../shared/api/types';
+import { contest } from '../../test/fixtures';
+import {
+  changedContestFields,
+  contestDraft,
+  editableContestFields,
+  keepLaterChanges,
+  validateContestChanges,
+  validateContestDraft,
+  type ContestDraft,
+} from './contestRules';
 
 const now = new Date('2031-01-10T12:00:00Z');
 
@@ -124,5 +134,243 @@ describe('validateContestDraft', () => {
         now,
       ),
     ).toEqual({});
+  });
+});
+
+describe('editableContestFields', () => {
+  const texts = ['title', 'description'];
+  const entrants = [
+    'date_of_birth_required',
+    'club_visible',
+    'club_required',
+    'school_visible',
+    'school_required',
+  ];
+
+  it.each([
+    [
+      'upcoming',
+      [...texts, 'start_date', 'end_date', 'publish_date', ...entrants],
+    ],
+    ['open', [...texts, 'end_date', 'publish_date']],
+    ['judging', [...texts, 'publish_date']],
+    ['published', texts],
+  ] as const)(
+    'leaves open in the %s stage what the server does',
+    (stage, fields) => {
+      expect([...editableContestFields(stage)].sort()).toEqual(
+        [...fields].sort(),
+      );
+    },
+  );
+});
+
+describe('contestDraft', () => {
+  it('holds the stored values with the dates as moments', () => {
+    const stored: Contest = {
+      ...contest,
+      description: null,
+      start_date: '2031-02-01T08:00:00Z',
+      end_date: '2031-02-28T22:00:00+01:00',
+      publish_date: '2031-03-15T10:00:00Z',
+      club_visible: true,
+      club_required: true,
+    };
+    expect(contestDraft(stored)).toEqual({
+      title: contest.title,
+      description: '',
+      start_date: new Date('2031-02-01T08:00:00Z'),
+      end_date: new Date('2031-02-28T21:00:00Z'),
+      publish_date: new Date('2031-03-15T10:00:00Z'),
+      date_of_birth_required: false,
+      club_visible: true,
+      club_required: true,
+      school_visible: false,
+      school_required: false,
+    });
+  });
+
+  it('refuses a contest without its entrant details', () => {
+    const partial: Contest = { ...contest };
+    delete partial.school_visible;
+    expect(() => contestDraft(partial)).toThrow(/school_visible/);
+  });
+});
+
+describe('changedContestFields', () => {
+  it('names the fields whose values differ', () => {
+    expect(changedContestFields(draft, { ...draft })).toEqual([]);
+    expect(
+      changedContestFields(draft, {
+        ...draft,
+        title: 'Summer photographs',
+        // The same moment as another Date.
+        start_date: new Date('2031-02-01T08:00:00Z'),
+        publish_date: new Date('2031-03-15T10:01:00Z'),
+        school_visible: true,
+      }),
+    ).toEqual(['title', 'publish_date', 'school_visible']);
+  });
+});
+
+describe('keepLaterChanges', () => {
+  it('takes the stored values but keeps what changed after the save', () => {
+    const sent = { ...draft, title: ' Summer ', description: 'Light.' };
+    const stored = { ...sent, title: 'Summer', description: '<p>Light.</p>' };
+    const current = {
+      ...sent,
+      description: 'Light and shade.',
+      // The same moment as another Date: not a later change.
+      start_date: new Date('2031-02-01T08:00:00Z'),
+      school_visible: true,
+    };
+    expect(keepLaterChanges(stored, sent, current)).toEqual({
+      ...stored,
+      description: 'Light and shade.',
+      school_visible: true,
+    });
+  });
+});
+
+describe('validateContestChanges', () => {
+  // The draft's contest while entries are open.
+  const openNow = new Date('2031-02-10T12:00:00Z');
+
+  it('accepts no change and a change the server accepts', () => {
+    expect(validateContestChanges(draft, draft, openNow)).toEqual({});
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, end_date: new Date('2031-03-01T22:00:00Z') },
+        openNow,
+      ),
+    ).toEqual({});
+  });
+
+  it('leaves an unchanged date that has passed alone', () => {
+    const late = new Date('2031-03-20T00:00:00Z');
+    expect(
+      validateContestChanges(draft, { ...draft, title: 'Renamed' }, late),
+    ).toEqual({});
+  });
+
+  it('needs a title', () => {
+    expect(
+      validateContestChanges(draft, { ...draft, title: ' ' }, openNow),
+    ).toEqual({ title: 'organizer_error_title_required' });
+  });
+
+  it('needs a changed date in the future', () => {
+    for (const end of [openNow, new Date('2031-02-10T11:59:00Z')]) {
+      expect(
+        validateContestChanges(draft, { ...draft, end_date: end }, openNow),
+      ).toEqual({ end_date: 'organizer_error_date_in_future' });
+    }
+    expect(
+      validateContestChanges(draft, { ...draft, publish_date: null }, openNow),
+    ).toEqual({ publish_date: 'organizer_error_date_required' });
+  });
+
+  it('accepts a changed start that has passed', () => {
+    const upcomingNow = new Date('2031-01-10T12:00:00Z');
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, start_date: new Date('2031-01-10T00:00:00Z') },
+        upcomingNow,
+      ),
+    ).toEqual({});
+  });
+
+  it('checks the order only once the changed dates pass', () => {
+    expect(
+      validateContestChanges(
+        draft,
+        {
+          ...draft,
+          end_date: new Date('2031-02-01T00:00:00Z'),
+          publish_date: new Date('2031-01-31T00:00:00Z'),
+        },
+        openNow,
+      ),
+    ).toEqual({
+      end_date: 'organizer_error_date_in_future',
+      publish_date: 'organizer_error_date_in_future',
+    });
+  });
+
+  it('marks the date of a pair that changed', () => {
+    const upcomingNow = new Date('2031-01-10T12:00:00Z');
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, start_date: new Date('2031-03-01T00:00:00Z') },
+        upcomingNow,
+      ),
+    ).toEqual({ start_date: 'organizer_error_start_before_end' });
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, end_date: new Date('2031-01-20T00:00:00Z') },
+        upcomingNow,
+      ),
+    ).toEqual({ end_date: 'organizer_error_end_after_start' });
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, end_date: new Date('2031-03-20T00:00:00Z') },
+        openNow,
+      ),
+    ).toEqual({ end_date: 'organizer_error_end_before_publish' });
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, publish_date: new Date('2031-02-20T00:00:00Z') },
+        openNow,
+      ),
+    ).toEqual({ publish_date: 'organizer_error_publish_after_end' });
+  });
+
+  it('marks the later date when both dates of a pair change', () => {
+    expect(
+      validateContestChanges(
+        draft,
+        {
+          ...draft,
+          end_date: new Date('2031-04-01T00:00:00Z'),
+          publish_date: new Date('2031-03-31T00:00:00Z'),
+        },
+        openNow,
+      ),
+    ).toEqual({ publish_date: 'organizer_error_publish_after_end' });
+  });
+
+  it('leaves dates out of order alone when no change touches them', () => {
+    // An older contest whose results came before its end date.
+    const legacy = { ...draft, publish_date: new Date('2031-02-20T00:00:00Z') };
+    // The start date's pair is the start and the end, which are in order.
+    expect(
+      validateContestChanges(
+        legacy,
+        { ...legacy, start_date: new Date('2031-01-20T00:00:00Z') },
+        new Date('2031-01-10T12:00:00Z'),
+      ),
+    ).toEqual({});
+    expect(
+      validateContestChanges(legacy, { ...legacy, title: 'Renamed' }, openNow),
+    ).toEqual({});
+  });
+
+  it('needs a required club or school to be asked for', () => {
+    expect(
+      validateContestChanges(
+        draft,
+        { ...draft, club_required: true, school_required: true },
+        openNow,
+      ),
+    ).toEqual({
+      club_required: 'organizer_error_club_hidden',
+      school_required: 'organizer_error_school_hidden',
+    });
   });
 });

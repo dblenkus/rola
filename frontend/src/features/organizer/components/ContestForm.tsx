@@ -4,19 +4,33 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { formErrors, requestError } from '../../../shared/api/errors';
-import type { ContestRequest } from '../../../shared/api/types';
+import type {
+  Contest,
+  ContestRequest,
+  PatchedContestRequest,
+} from '../../../shared/api/types';
 import Button, { ButtonBar } from '../../../shared/ui/Button';
 import Checkbox from '../../../shared/ui/Checkbox';
 import DateTimeField from '../../../shared/ui/DateTimeField';
 import Message from '../../../shared/ui/Message';
 import TextField from '../../../shared/ui/TextField';
 import {
+  changedContestFields,
+  contestDraft,
+  contestDraftFields,
+  dateFields,
+  editableContestFields,
+  entrantFields,
+  keepLaterChanges,
+  validateContestChanges,
   validateContestDraft,
   type ContestDraft,
   type ContestDraftErrors,
   type ContestDraftField,
+  type DateField,
 } from '../contestRules';
 import { splitFormErrors, type SplitFormErrors } from '../formErrors';
+import type { Stage } from '../stage';
 import './ContestForm.css';
 
 const emptyDraft: ContestDraft = {
@@ -32,30 +46,12 @@ const emptyDraft: ContestDraft = {
   school_required: false,
 };
 
-const draftFields: readonly ContestDraftField[] = [
-  'title',
-  'description',
-  'start_date',
-  'end_date',
-  'publish_date',
-  'date_of_birth_required',
-  'club_visible',
-  'club_required',
-  'school_visible',
-  'school_required',
-];
-
-// The checkboxes have no place for an error of their own; the section's
-// message shows theirs.
-const entrantFields: readonly ContestDraftField[] = [
-  'date_of_birth_required',
-  'club_visible',
-  'club_required',
-  'school_visible',
-  'school_required',
-];
-
-type DateField = 'start_date' | 'end_date' | 'publish_date';
+// Why a date that the stage has frozen can no longer change.
+const frozenDateReasons: Record<DateField, string> = {
+  start_date: 'organizer_frozen_start_date',
+  end_date: 'organizer_frozen_end_date',
+  publish_date: 'organizer_frozen_publish_date',
+};
 
 // The visible flag of each detail that can be required.
 const visibleFlag = {
@@ -90,19 +86,67 @@ function contestRequest(draft: ContestDraft): ContestRequest {
   };
 }
 
-interface ContestFormProps {
-  // Sends the contest. A rejection is shown on the form: a refused value
-  // (400) at its field, any other failure above the Save button.
-  onSave: (values: ContestRequest) => Promise<void>;
+// The values of the given fields, as the API takes them.
+function contestChanges(
+  draft: ContestDraft,
+  fields: readonly ContestDraftField[],
+): PatchedContestRequest {
+  const changes: PatchedContestRequest = {};
+  for (const field of fields) {
+    switch (field) {
+      case 'start_date':
+      case 'end_date':
+      case 'publish_date': {
+        const value = draft[field];
+        if (value === null) {
+          throw new Error(`A valid change gives a moment for ${field}`);
+        }
+        changes[field] = value.toISOString();
+        break;
+      }
+      case 'title':
+      case 'description':
+        changes[field] = draft[field];
+        break;
+      default:
+        changes[field] = draft[field];
+    }
+  }
+  return changes;
 }
 
-// A new contest's basics, dates and entrant details. The form checks the
+type ContestFormProps =
+  | {
+      // A new contest: the form starts empty and sends every field.
+      contest?: never;
+      stage?: never;
+      onSave: (values: ContestRequest) => Promise<void>;
+    }
+  | {
+      // A stored contest in the stage it is in: the form shows its values,
+      // keeps what the stage has frozen from changing, and sends only the
+      // fields that changed. A save passes the server's answer in as the new
+      // contest before `onSave` resolves. A new contest replaces the form's
+      // values, except those changed after the save was sent.
+      contest: Contest;
+      stage: Stage;
+      onSave: (changes: PatchedContestRequest) => Promise<void>;
+    };
+
+// A contest's basics, dates and entrant details. The form checks the
 // server's rules first, in the interface's language, and then shows what
-// the server still refuses at the field it names.
-export default function ContestForm({ onSave }: ContestFormProps) {
+// the server still refuses at the field it names. `onSave` sends the
+// values; a rejection is shown on the form, a refused value (400) at its
+// field and any other failure above the Save button.
+export default function ContestForm(props: ContestFormProps) {
   const { t } = useTranslation();
   const id = useId();
-  const [draft, setDraft] = useState(emptyDraft);
+  const { contest } = props;
+  const [draft, setDraft] = useState(() =>
+    contest === undefined ? emptyDraft : contestDraft(contest),
+  );
+  // The contest that the draft started from.
+  const [shownContest, setShownContest] = useState(contest);
   // Translation keys from the form's own check.
   const [clientErrors, setClientErrors] = useState<ContestDraftErrors>({});
   // The server's messages, in its language.
@@ -110,6 +154,31 @@ export default function ContestForm({ onSave }: ContestFormProps) {
     SplitFormErrors<ContestDraftField>
   >({});
   const [saving, setSaving] = useState(false);
+  // The draft that a save sent, until its answer arrives as a new contest
+  // or the save fails. The fields stay editable during the save, and what
+  // changes in them meanwhile is kept when the answer replaces the rest.
+  // The answer clears it rather than the end of the save, because both can
+  // reach the form in the same render.
+  const [sentDraft, setSentDraft] = useState<ContestDraft | null>(null);
+  // A Save with nothing changed sends nothing and says so.
+  const [nothingToSave, setNothingToSave] = useState(false);
+  if (contest !== shownContest) {
+    setShownContest(contest);
+    const stored = contest === undefined ? emptyDraft : contestDraft(contest);
+    setDraft(
+      sentDraft === null ? stored : keepLaterChanges(stored, sentDraft, draft),
+    );
+    setSentDraft(null);
+    setClientErrors({});
+    setServerErrors({});
+    setNothingToSave(false);
+  }
+
+  const editable =
+    props.stage === undefined ? null : editableContestFields(props.stage);
+  const frozen = (field: ContestDraftField): boolean =>
+    editable !== null && !editable.has(field);
+  const entrantsFrozen = entrantFields.some(frozen);
 
   const fieldError = (field: ContestDraftField): string | null => {
     const key = clientErrors[field];
@@ -120,9 +189,10 @@ export default function ContestForm({ onSave }: ContestFormProps) {
   const change = (changes: Partial<ContestDraft>): void => {
     setDraft((current) => ({ ...current, ...changes }));
     // A field's error goes once the field changes.
-    const changed = draftFields.filter((field) => field in changes);
+    const changed = contestDraftFields.filter((field) => field in changes);
     setClientErrors((errors) => withoutFields(errors, changed));
     setServerErrors((errors) => withoutFields(errors, changed));
+    setNothingToSave(false);
   };
 
   const changeDate = (field: DateField, value: Date | null): void =>
@@ -142,30 +212,50 @@ export default function ContestForm({ onSave }: ContestFormProps) {
   const handleSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     if (saving) return;
-    const errors = validateContestDraft(draft, new Date());
+    const now = new Date();
+    const stored = contest === undefined ? null : contestDraft(contest);
+    const errors =
+      stored === null
+        ? validateContestDraft(draft, now)
+        : validateContestChanges(stored, draft, now);
     setServerErrors({});
     setClientErrors(errors);
     if (Object.keys(errors).length) return;
+    const changed = stored === null ? [] : changedContestFields(stored, draft);
+    if (stored !== null && changed.length === 0) {
+      setNothingToSave(true);
+      return;
+    }
     setSaving(true);
+    setSentDraft(draft);
     try {
-      await onSave(contestRequest(draft));
+      if (props.contest === undefined) {
+        await props.onSave(contestRequest(draft));
+      } else {
+        await props.onSave(contestChanges(draft, changed));
+      }
     } catch (error) {
+      setSentDraft(null);
       setServerErrors(
         axios.isAxiosError(error) && error.response?.status === 400
-          ? splitFormErrors(formErrors(error), draftFields)
+          ? splitFormErrors(formErrors(error), contestDraftFields)
           : { non_field_errors: [requestError(error)] },
       );
-      setSaving(false);
     }
+    setSaving(false);
   };
 
+  // The checkboxes have no place for an error of their own; the section's
+  // message shows theirs.
   const entrantErrors = entrantFields
     .map(fieldError)
     .filter((message) => message !== null);
   // A field's own error is not announced and may be scrolled out of view,
   // so any marked field, by the form's check or the server's, is named
   // above the Save button too.
-  const invalid = draftFields.some((field) => fieldError(field) !== null);
+  const invalid = contestDraftFields.some(
+    (field) => fieldError(field) !== null,
+  );
   const otherErrors = serverErrors.non_field_errors ?? [];
 
   return (
@@ -212,19 +302,21 @@ export default function ContestForm({ onSave }: ContestFormProps) {
           {t('organizer_time_zone_note', { zone: getLocalTimeZone() })}
         </p>
         <div className="organizer-form__fields">
-          {(['start_date', 'end_date', 'publish_date'] as const).map(
-            (field) => (
-              <DateTimeField
-                key={field}
-                name={field}
-                label={t(`organizer_${field}`)}
-                value={draft[field]}
-                error={fieldError(field)}
-                required
-                onChange={({ value }) => changeDate(field, value)}
-              />
-            ),
-          )}
+          {dateFields.map((field) => (
+            <DateTimeField
+              key={field}
+              name={field}
+              label={t(`organizer_${field}`)}
+              value={draft[field]}
+              error={fieldError(field)}
+              required
+              {...(frozen(field) && {
+                readOnly: true,
+                description: t(frozenDateReasons[field]),
+              })}
+              onChange={({ value }) => changeDate(field, value)}
+            />
+          ))}
         </div>
       </section>
 
@@ -237,10 +329,16 @@ export default function ContestForm({ onSave }: ContestFormProps) {
             {t('organizer_section_entrants')}
           </h2>
         </div>
+        {entrantsFrozen && (
+          <p className="organizer-form__note small">
+            {t('organizer_frozen_entrants')}
+          </p>
+        )}
         <div className="organizer-form__choices">
           <Checkbox
             label={t('organizer_date_of_birth_required')}
             isSelected={draft.date_of_birth_required}
+            isDisabled={entrantsFrozen}
             onChange={(selected) =>
               change({ date_of_birth_required: selected })
             }
@@ -249,12 +347,13 @@ export default function ContestForm({ onSave }: ContestFormProps) {
             <Checkbox
               label={t('organizer_club_visible')}
               isSelected={draft.club_visible}
+              isDisabled={entrantsFrozen}
               onChange={(selected) => changeVisible('club_required', selected)}
             />
             <Checkbox
               label={t('organizer_club_required')}
               isSelected={draft.club_required}
-              isDisabled={!draft.club_visible}
+              isDisabled={entrantsFrozen || !draft.club_visible}
               onChange={(selected) => change({ club_required: selected })}
             />
           </div>
@@ -262,6 +361,7 @@ export default function ContestForm({ onSave }: ContestFormProps) {
             <Checkbox
               label={t('organizer_school_visible')}
               isSelected={draft.school_visible}
+              isDisabled={entrantsFrozen}
               onChange={(selected) =>
                 changeVisible('school_required', selected)
               }
@@ -269,7 +369,7 @@ export default function ContestForm({ onSave }: ContestFormProps) {
             <Checkbox
               label={t('organizer_school_required')}
               isSelected={draft.school_required}
-              isDisabled={!draft.school_visible}
+              isDisabled={entrantsFrozen || !draft.school_visible}
               onChange={(selected) => change({ school_required: selected })}
             />
           </div>
@@ -284,6 +384,11 @@ export default function ContestForm({ onSave }: ContestFormProps) {
       {invalid && (
         <div className="organizer-form__message">
           <Message severity="error">{t('organizer_fix_errors')}</Message>
+        </div>
+      )}
+      {nothingToSave && (
+        <div className="organizer-form__message">
+          <Message severity="info">{t('organizer_no_changes')}</Message>
         </div>
       )}
       {otherErrors.length > 0 && (

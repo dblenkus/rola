@@ -265,5 +265,20 @@
   "organizer_error_end_after_start": "Prijave se morajo zapreti po tem, ko se odprejo.",
   "organizer_error_publish_after_end": "Rezultatov ne moreš objaviti pred koncem prijav.",
   "organizer_error_club_hidden": "Če fotoklub zahtevaš, moraš po njem tudi vprašati.",
-  "organizer_error_school_hidden": "Če šolo zahtevaš, moraš po njej tudi vprašati."
+  "organizer_error_school_hidden": "Če šolo zahtevaš, moraš po njej tudi vprašati.",
+  "organizer_error_date_in_future": "Izberi trenutek v prihodnosti.",
+  "organizer_error_start_before_end": "Prijave se morajo odpreti, preden se zaprejo.",
+  "organizer_error_end_before_publish": "Prijave se morajo zapreti najkasneje ob objavi rezultatov.",
+  "organizer_manage_contest": "Urejanje natečaja",
+  "organizer_not_yours_title": "Natečaja ni mogoče najti",
+  "organizer_not_yours": "Ta natečaj ni med natečaji, ki jih organiziraš.",
+  "organizer_public_page": "Odpri javno stran",
+  "organizer_tabs": "Nastavitve natečaja",
+  "organizer_tab_details": "Podrobnosti",
+  "organizer_frozen_start_date": "Prijave so se že odprle, zato tega ni več mogoče spremeniti.",
+  "organizer_frozen_end_date": "Prijave so že zaprte, zato tega ni več mogoče spremeniti.",
+  "organizer_frozen_publish_date": "Rezultati so že objavljeni, zato tega ni več mogoče spremeniti.",
+  "organizer_frozen_entrants": "Natečaj se je že začel, zato ni več mogoče spremeniti, katere podatke zahteva od avtorjev.",
+  "organizer_no_changes": "Ni sprememb, ki bi jih bilo treba shraniti.",
+  "organizer_contest_saved": "Spremembe natečaja {{contest}} so shranjene."
 }

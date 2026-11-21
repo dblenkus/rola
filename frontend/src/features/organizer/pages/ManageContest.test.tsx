@@ -1,0 +1,639 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { Provider } from 'react-redux';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import AriaProviders from '../../../app/AriaProviders';
+import { createAppStore } from '../../../app/store';
+import type { Contest } from '../../../shared/api/types';
+import { httpError, serveApi } from '../../../test/api';
+import { contest } from '../../../test/fixtures';
+import { expectFailedPage } from '../../../test/pages';
+import ManageContest from './ManageContest';
+
+// `beside` renders next to the page, inside the router, such as a link to
+// another contest.
+function renderPage(path = '/organizer/contests/4', beside?: ReactNode) {
+  const store = createAppStore();
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[path]}>
+        <AriaProviders>
+          {beside}
+          <Routes>
+            <Route
+              path="/organizer/contests/:contestId/:tab?"
+              element={<ManageContest />}
+            />
+          </Routes>
+        </AriaProviders>
+      </MemoryRouter>
+    </Provider>,
+  );
+  return store;
+}
+
+const day = 86_400_000;
+const minute = 60_000;
+// Whole minutes, as the form stores them: the date-time field keeps a
+// stored moment's seconds when its other segments change.
+const daysFromNow = (days: number) =>
+  new Date(
+    Math.floor((Date.now() + days * day) / minute) * minute,
+  ).toISOString();
+
+// The contest 4 in each stage, by its dates around now.
+const contests = {
+  upcoming: managed(10, 40, 50),
+  open: managed(-10, 20, 30),
+  judging: managed(-40, -10, 10),
+  published: managed(-60, -30, -10),
+};
+
+function managed(start: number, end: number, publish: number): Contest {
+  return {
+    ...contest,
+    id: 4,
+    title: 'Spring photographs',
+    start_date: daysFromNow(start),
+    end_date: daysFromNow(end),
+    publish_date: daysFromNow(publish),
+  };
+}
+
+// Answers the page's load of the contest with the given one.
+function serveContest(
+  stored: Contest,
+  handlers: Parameters<typeof serveApi>[0] = {},
+) {
+  return serveApi({ 'GET /contests/4': () => stored, ...handlers });
+}
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
+// Types the moment, in the local time zone, over the date-time field with
+// the label. English orders the segments day, month, year, hour, minute.
+async function typeMoment(
+  user: UserEvent,
+  label: string,
+  moment: Date,
+): Promise<void> {
+  const group = screen.getByRole('group', { name: label });
+  const [first] = within(group).getAllByRole('spinbutton');
+  if (!first) throw new Error(`${label} has no segments`);
+  await user.click(first);
+  await user.keyboard(
+    pad(moment.getDate()) +
+      pad(moment.getMonth() + 1) +
+      String(moment.getFullYear()) +
+      pad(moment.getHours()) +
+      pad(moment.getMinutes()),
+  );
+}
+
+function expectReadOnly(label: string, reason: string): void {
+  const group = screen.getByRole('group', { name: label });
+  for (const segment of within(group).getAllByRole('spinbutton')) {
+    expect(segment).toHaveAttribute('aria-readonly', 'true');
+  }
+  expect(group).toHaveAccessibleDescription(expect.stringContaining(reason));
+}
+
+function expectEditable(label: string): void {
+  const group = screen.getByRole('group', { name: label });
+  for (const segment of within(group).getAllByRole('spinbutton')) {
+    expect(segment).not.toHaveAttribute('aria-readonly');
+  }
+}
+
+const entrantBoxes = [
+  'Require the date of birth',
+  'Ask for a photo club',
+  'Ask for a school',
+];
+
+const save = (user: UserEvent) =>
+  user.click(screen.getByRole('button', { name: 'Save' }));
+
+const patches = (adapter: ReturnType<typeof serveApi>) =>
+  adapter.mock.calls
+    .filter(([config]) => config.method === 'patch')
+    .map(([config]): unknown => JSON.parse(String(config.data)));
+
+const loaded = () =>
+  screen.findByRole('heading', { level: 1, name: 'Spring photographs' });
+
+describe('manage contest', () => {
+  it('loads the managed contest with its stage, public page and details', async () => {
+    const adapter = serveContest(contests.open);
+    renderPage();
+    await loaded();
+
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(document.title).toBe('Spring photographs · Rola');
+    expect(
+      adapter.mock.calls.map(([config]) => [config.url, config.params]),
+    ).toEqual([['/contests/4', { managed: true }]]);
+    expect(screen.getByText('Open for entries')).toHaveClass('rl-stage-chip');
+    expect(
+      screen.getByRole('link', { name: 'View the public page' }),
+    ).toHaveAttribute('href', '/contest/4/details');
+    const tabs = screen.getByRole('navigation', { name: 'Contest settings' });
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Details']);
+    expect(within(tabs).getByRole('link', { name: 'Details' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+    ).toEqual(['Basics', 'Dates', 'Entrant details']);
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Spring photographs',
+    );
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      contest.description,
+    );
+  });
+
+  it('inverts the stage chip once the results are published', async () => {
+    serveContest(contests.published);
+    renderPage();
+    await loaded();
+    expect(
+      screen.getByText('Results published', { selector: '.rl-stage-chip' }),
+    ).toHaveClass('rl-stage-chip--final');
+  });
+
+  it('says so when the account does not manage the contest', async () => {
+    serveApi({
+      'GET /contests/4': (config) => {
+        throw httpError(config, 404, { detail: 'No Contest matches.' });
+      },
+    });
+    renderPage();
+    await expectFailedPage(
+      'Contest not found',
+      'This is not one of the contests you organize.',
+    );
+  });
+
+  it('shows why the contest did not load', async () => {
+    serveApi({
+      'GET /contests/4': (config) => {
+        throw httpError(config, 500);
+      },
+    });
+    renderPage();
+    await expectFailedPage(
+      'Manage contest',
+      'Request failed. Please try again.',
+    );
+  });
+
+  it('loads another contest from the start when the route changes to it', async () => {
+    let answerSecond: (stored: Contest) => void = () => {
+      throw new Error('The second contest was not requested');
+    };
+    const adapter = serveApi({
+      'GET /contests/4': () => contests.upcoming,
+      'GET /contests/5': () =>
+        new Promise<Contest>((resolve) => {
+          answerSecond = resolve;
+        }),
+      'PATCH /contests/5': () => ({
+        ...contests.upcoming,
+        id: 5,
+        title: 'Autumn photographs!',
+      }),
+    });
+    renderPage(
+      '/organizer/contests/4',
+      <Link to="/organizer/contests/5">Next contest</Link>,
+    );
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    await user.click(screen.getByRole('link', { name: 'Next contest' }));
+
+    // Nothing of the first contest stays while the second loads.
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Spring photographs' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Title' }),
+    ).not.toBeInTheDocument();
+
+    answerSecond({ ...contests.upcoming, id: 5, title: 'Autumn photographs' });
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Autumn photographs',
+    });
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveValue('Autumn photographs');
+    await user.type(title, '!');
+    await save(user);
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Autumn photographs!',
+    });
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.method === 'patch')
+        .map(([config]) => config.url),
+    ).toEqual(['/contests/5']);
+  });
+
+  it('is not found at a tab it does not have', () => {
+    const adapter = serveApi({});
+    renderPage('/organizer/contests/4/details');
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Page not found');
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it('sends only the changed fields and takes the stored contest', async () => {
+    const end = new Date(Date.now() + 25 * day);
+    end.setHours(18, 30, 0, 0);
+    const adapter = serveContest(contests.open, {
+      'PATCH /contests/4': () => ({
+        ...contests.open,
+        title: 'Summer photographs',
+        end_date: end.toISOString(),
+        modified: '2026-06-01T00:00:00Z',
+      }),
+    });
+    const store = renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    await user.clear(title);
+    // The server trims the title; the form shows what it stored.
+    await user.type(title, ' Summer photographs ');
+    await typeMoment(user, 'Entries close', end);
+    await save(user);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Summer photographs',
+      }),
+    ).toBeInTheDocument();
+    expect(patches(adapter)).toEqual([
+      { title: ' Summer photographs ', end_date: end.toISOString() },
+    ]);
+    expect(title).toHaveValue('Summer photographs');
+    expect(store.getState().notifications).toMatchObject({
+      severity: 'success',
+      message: 'Changes to Summer photographs were saved.',
+    });
+    await waitFor(() =>
+      expect(document.title).toBe('Summer photographs · Rola'),
+    );
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
+
+    // The stored contest is now the one the form compares with.
+    await save(user);
+    expect(patches(adapter)).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing has changed, so there is nothing to save.',
+    );
+  });
+
+  it('keeps the changes made while a save is under way', async () => {
+    let answer: (stored: Contest) => void = () => {
+      throw new Error('The save was not sent');
+    };
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () =>
+        new Promise<Contest>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    await user.type(title, '!');
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([{ title: 'Spring photographs!' }]),
+    );
+    await user.type(description, ' More.');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Ask for a school' }),
+    );
+
+    expect(description).toHaveValue(`${contest.description} More.`);
+    // The server stores the title as sent and keeps the rest as it was.
+    answer({ ...contests.upcoming, title: 'Spring photographs!' });
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Spring photographs!',
+    });
+    expect(title).toHaveValue('Spring photographs!');
+    expect(description).toHaveValue(`${contest.description} More.`);
+    expect(
+      screen.getByRole('checkbox', { name: 'Ask for a school' }),
+    ).toBeChecked();
+
+    // What changed during the save is still unsaved, and goes with the next.
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { title: 'Spring photographs!' },
+        { description: `${contest.description} More.`, school_visible: true },
+      ]),
+    );
+  });
+
+  it('takes what the server stored of a field unchanged since the save', async () => {
+    let answer: (stored: Contest) => void = () => {
+      throw new Error('The save was not sent');
+    };
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () =>
+        new Promise<Contest>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const title = screen.getByRole('textbox', { name: 'Title' });
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    await user.clear(title);
+    await user.type(title, ' Summer ');
+    await user.type(description, ' More.');
+    await save(user);
+    await waitFor(() => expect(patches(adapter)).toHaveLength(1));
+    // Typed and then undone during the save: no later change.
+    await user.type(description, 'X{Backspace}');
+
+    answer({
+      ...contests.upcoming,
+      title: 'Summer',
+      description: `${contest.description} More, sanitized.`,
+    });
+    await screen.findByRole('heading', { level: 1, name: 'Summer' });
+    expect(title).toHaveValue('Summer');
+    expect(description).toHaveValue(`${contest.description} More, sanitized.`);
+  });
+
+  it('sends nothing when nothing has changed', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await save(user);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing has changed, so there is nothing to save.',
+    );
+    expect(patches(adapter)).toEqual([]);
+
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('lets every value change before the contest starts', async () => {
+    serveContest(contests.upcoming);
+    renderPage();
+    await loaded();
+    for (const label of [
+      'Entries open',
+      'Entries close',
+      'Results published',
+    ]) {
+      expectEditable(label);
+    }
+    for (const name of entrantBoxes) {
+      expect(screen.getByRole('checkbox', { name })).toBeEnabled();
+    }
+    expect(screen.queryByText(/can no longer change/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the start and the entrant details once entries are open', async () => {
+    serveContest({ ...contests.open, club_visible: true });
+    renderPage();
+    await loaded();
+    expectReadOnly(
+      'Entries open',
+      'Entries have opened, so this can no longer change.',
+    );
+    expectEditable('Entries close');
+    expectEditable('Results published');
+    const entrants = screen.getByRole('region', { name: 'Entrant details' });
+    expect(entrants).toHaveTextContent(
+      'The contest has started, so what it asks of entrants can no longer change.',
+    );
+    for (const name of [...entrantBoxes, 'Require a photo club']) {
+      expect(screen.getByRole('checkbox', { name })).toBeDisabled();
+    }
+    expect(
+      screen.getByRole('checkbox', { name: 'Ask for a photo club' }),
+    ).toBeChecked();
+  });
+
+  it('keeps every date but the results once entries close', async () => {
+    serveContest(contests.judging);
+    renderPage();
+    await loaded();
+    expectReadOnly(
+      'Entries open',
+      'Entries have opened, so this can no longer change.',
+    );
+    expectReadOnly(
+      'Entries close',
+      'Entries have closed, so this can no longer change.',
+    );
+    expectEditable('Results published');
+  });
+
+  it('keeps every date once the results are published, but not the texts', async () => {
+    const adapter = serveContest(contests.published, {
+      'PATCH /contests/4': () => contests.published,
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    expectReadOnly(
+      'Results published',
+      'The results are published, so this can no longer change.',
+    );
+    expectReadOnly(
+      'Entries close',
+      'Entries have closed, so this can no longer change.',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Description' }),
+      ' More.',
+    );
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { description: `${contest.description} More.` },
+      ]),
+    );
+  });
+
+  it('requires a detail only once it is asked for', async () => {
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () => contests.upcoming,
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const asked = screen.getByRole('checkbox', { name: 'Ask for a school' });
+    const required = screen.getByRole('checkbox', { name: 'Require a school' });
+    expect(required).toBeDisabled();
+    await user.click(asked);
+    await user.click(required);
+    expect(required).toBeChecked();
+    await user.click(asked);
+    expect(required).not.toBeChecked();
+    expect(required).toBeDisabled();
+    await user.click(asked);
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([{ school_visible: true }]),
+    );
+  });
+
+  it('sends a changed start that has passed, so that entries open at once', async () => {
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => ({
+        ...contests.upcoming,
+        ...JSON.parse(String(config.data)),
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const opened = new Date(2020, 0, 1, 0, 0);
+    await typeMoment(user, 'Entries open', opened);
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([{ start_date: opened.toISOString() }]),
+    );
+  });
+
+  it('refuses a changed date that is not in the future', async () => {
+    const adapter = serveContest(contests.open);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await typeMoment(user, 'Entries close', new Date(2020, 0, 1, 8, 0));
+    await save(user);
+    expect(
+      screen.getByRole('group', { name: 'Entries close' }),
+    ).toHaveAccessibleDescription(
+      expect.stringContaining('Choose a moment in the future.'),
+    );
+    expect(patches(adapter)).toEqual([]);
+  });
+
+  it('refuses a changed date out of order with an unchanged one', async () => {
+    const adapter = serveContest(contests.open);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const late = new Date(Date.now() + 35 * day);
+    late.setHours(12, 0, 0, 0);
+    await typeMoment(user, 'Entries close', late);
+    await save(user);
+    expect(
+      screen.getByRole('group', { name: 'Entries close' }),
+    ).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'Entries must close by the time results are published.',
+      ),
+    );
+    expect(patches(adapter)).toEqual([]);
+  });
+
+  it("shows the server's refusals at their fields", async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => {
+        throw httpError(config, 400, {
+          start_date: [
+            'The contest has started, so its start date can no longer change.',
+          ],
+          date_of_birth_required: [
+            'The contest has started, so what it asks of entrants can no longer change.',
+          ],
+          notice_html: ['Ensure this field has no more than 50000 characters.'],
+        });
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const start = new Date(Date.now() + 12 * day);
+    start.setHours(9, 0, 0, 0);
+    await typeMoment(user, 'Entries open', start);
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Require the date of birth' }),
+    );
+    await save(user);
+
+    expect(
+      await screen.findByText(
+        'The contest has started, so its start date can no longer change.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: 'Entries open' }),
+    ).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'The contest has started, so its start date can no longer change.',
+      ),
+    );
+    const entrants = screen.getByRole('region', { name: 'Entrant details' });
+    expect(within(entrants).getByRole('alert')).toHaveTextContent(
+      'The contest has started, so what it asks of entrants can no longer change.',
+    );
+    expect(
+      screen
+        .getAllByRole('alert')
+        .map((alert) => alert.textContent)
+        .filter(
+          (text) =>
+            text === 'Ensure this field has no more than 50000 characters.',
+        ),
+    ).toHaveLength(1);
+    // The page keeps the contest as it was stored.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Spring photographs',
+    );
+  });
+
+  it('shows why another failure stopped the save', async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => {
+        throw httpError(config, 403, { detail: 'Forbidden' });
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    await save(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You do not have permission to perform this action.',
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+        'aria-disabled',
+      ),
+    );
+  });
+});

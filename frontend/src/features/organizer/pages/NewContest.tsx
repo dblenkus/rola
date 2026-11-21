@@ -9,8 +9,7 @@ import { addNotificationSuccess } from '../../notifications';
 import { createContest } from '../api';
 import ContestForm from '../components/ContestForm';
 
-// Creates a contest, then goes on to its themes, which a contest needs
-// before it can take entries.
+// Creates a contest, then goes on to the page that manages it.
 export default function NewContest() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
@@ -32,7 +31,7 @@ export default function NewContest() {
         t('organizer_contest_created', { contest: data.title }),
       ),
     );
-    if (mounted.current) navigate(`/organizer/contests/${data.id}/themes`);
+    if (mounted.current) navigate(`/organizer/contests/${data.id}`);
   };
 
   return (

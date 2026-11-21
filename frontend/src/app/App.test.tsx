@@ -29,6 +29,7 @@ describe('failed page requests', () => {
     '/admin/contest/1/submission/5',
     '/organizer/contests',
     '/organizer/contests/new',
+    '/organizer/contests/1',
     '/results/contest/1',
     '/results/contest/1/theme/2',
     '/results/contest/1/theme/2/submission/11',
