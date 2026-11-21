@@ -141,6 +141,7 @@ describe('manage contest themes', () => {
     ).toEqual([
       ['Details', '/organizer/contests/4'],
       ['Themes', '/organizer/contests/4/themes'],
+      ['Texts', '/organizer/contests/4/texts'],
     ]);
     expect(within(tabs).getByRole('link', { name: 'Themes' })).toHaveAttribute(
       'aria-current',
