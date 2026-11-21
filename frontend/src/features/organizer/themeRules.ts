@@ -1,4 +1,4 @@
-import type { ContestTheme, Theme } from '../../shared/api/types';
+import type { Theme } from '../../shared/api/types';
 import type { Stage } from './stage';
 
 // The most photographs a theme can take, the Theme model's MaxValueValidator
@@ -36,7 +36,7 @@ export interface ThemeRules {
   photos: 'free' | 'rise' | 'fixed';
 }
 
-// The rules of the server's create_theme, update_theme and delete_theme
+// The rules by which the server's update_contest checks a contest's themes
 // (rola/contests/services.py): before the start everything changes and
 // themes can be deleted; while entries are open themes can be added and
 // renamed and their number of photographs can rise; once entries close
@@ -110,29 +110,6 @@ export function changedThemeFields(
   return themeDraftFields.filter((field) => stored[field] !== draft[field]);
 }
 
-function copyField<Field extends ThemeDraftField>(
-  to: ThemeDraft,
-  from: ThemeDraft,
-  field: Field,
-): void {
-  to[field] = from[field];
-}
-
-// The draft once a save answers with the stored theme: the stored values,
-// except in the fields that the organizer changed after the save sent
-// `sent`, which keep the `current` draft's values to be saved next.
-export function keepLaterThemeChanges(
-  stored: ThemeDraft,
-  sent: ThemeDraft,
-  current: ThemeDraft,
-): ThemeDraft {
-  const draft = { ...stored };
-  for (const field of changedThemeFields(sent, current)) {
-    copyField(draft, current, field);
-  }
-  return draft;
-}
-
 // Checks a theme before it is sent: a title and a number of photographs.
 // The number field keeps the number within its bounds, so only an empty one
 // is refused here. Returns no entries for a theme the server accepts by
@@ -146,16 +123,4 @@ export function validateThemeDraft(draft: ThemeDraft): ThemeDraftErrors {
     errors.max_photos = 'organizer_error_photos_required';
   }
   return errors;
-}
-
-// The theme as a contest lists it, from the theme endpoints' answer.
-export function contestTheme(theme: ContestTheme): Theme {
-  return {
-    id: theme.id,
-    created: theme.created,
-    modified: theme.modified,
-    title: theme.title,
-    is_series: storedSeries(theme),
-    max_photos: theme.max_photos,
-  };
 }

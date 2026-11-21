@@ -1,0 +1,29 @@
+/*
+ * The Themes tab: the themes under their section head, in a column of at
+ * most 720 px like the contest form, with the stage's note above the rows,
+ * and the sticky bar of what is unsaved, Discard and Save changes under
+ * them.
+ */
+.organizer-themes {
+  max-width: 720px;
+}
+
+.organizer-themes__note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-themes__message {
+  margin-top: var(--space-4);
+}
+
+/* The sticky bar sits above the phone's tab bar, and clear of the home
+   indicator where nothing else is below it, as the contest form's does. */
+.organizer-themes > .rl-btn-bar {
+  z-index: 1;
+  bottom: var(--shell-tabbar-space);
+  margin-top: var(--space-8);
+  padding-bottom: calc(
+    var(--space-6) + max(0px, var(--safe-bottom) - var(--shell-tabbar-space))
+  );
+}

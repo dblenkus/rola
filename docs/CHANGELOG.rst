@@ -435,12 +435,18 @@ Interface changes
   starts. The page shows what
   its stage keeps fixed as read-only, with the reason, and a save sends only
   the changed values.
-* The contest page's Themes tab adds, renames and deletes a contest's
+* The contest page's Themes tab adds, renames and removes a contest's
   themes and sets each one's number of photographs and whether it is a
-  series, one theme at a time. It offers only what the contest's stage
-  allows: everything before the contest starts, adding, renaming and a
-  higher number of photographs while entries are open, and renaming after
-  they close. Deleting a theme asks for confirmation.
+  series, and saves every change at once: "Save changes" sends the whole
+  list with one request, and Discard goes back to the stored themes. A
+  removed theme stays in the list, struck through, with Undo until the
+  save, and the line above the buttons counts the unsaved changes and the
+  themes that the save deletes. The tab offers only what the contest's
+  stage allows: everything before the contest starts, adding, renaming and
+  a higher number of photographs while entries are open, and renaming
+  after they close. What the server refuses is shown at the theme it
+  names, and the browser asks before it leaves the page while a change is
+  unsaved.
 * The contest page's Texts tab edits the notice and the confirmation as
   HTML, in every stage, each beside a preview that shows it as the contest's
   pages will. A save sends only the changed texts, and a field whose HTML
