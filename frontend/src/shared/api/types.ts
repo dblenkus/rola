@@ -25,3 +25,4 @@ export type JuryContest = Schemas['JudgeContest'];
 export type JurySubmission = Schemas['JudgeSubmission'];
 export type Payment = Schemas['Payment'];
 export type Rating = Schemas['Rating'];
+export type CurrentUser = Schemas['CurrentUser'];

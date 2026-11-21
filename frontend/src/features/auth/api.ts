@@ -3,6 +3,7 @@ import { AxiosPromise } from 'axios';
 
 import { apiClient } from '../../shared/api/client';
 import type { AuthToken } from '../../shared/api/token';
+import type { CurrentUser } from '../../shared/api/types';
 
 type Schemas = components['schemas'];
 export type LoginPayload = Schemas['LoginRequest'];
@@ -20,6 +21,16 @@ export function loginUser(payload: LoginPayload): AxiosPromise<AuthToken> {
 // before the request is sent.
 export function logoutUser(authorization: string): AxiosPromise<void> {
   return apiClient.delete('/tokens/current', {
+    headers: { Authorization: authorization },
+  });
+}
+
+// Names the session it asks about, so that the answer cannot belong to an
+// account that signed in since, in this tab or another.
+export function getCurrentAccount(
+  authorization: string,
+): AxiosPromise<CurrentUser> {
+  return apiClient.get('/users/current', {
     headers: { Authorization: authorization },
   });
 }

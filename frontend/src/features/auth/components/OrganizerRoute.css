@@ -1,0 +1,4 @@
+/* The button that asks for the account again, under the error. */
+.auth-organizer-retry {
+  margin-top: var(--space-4);
+}

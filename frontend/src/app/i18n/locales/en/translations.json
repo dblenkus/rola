@@ -205,5 +205,9 @@
   "appearance_label": "Appearance",
   "appearance_system": "System",
   "appearance_light": "Light",
-  "appearance_dark": "Dark"
+  "appearance_dark": "Dark",
+  "organizer_section": "Organize contests",
+  "organizer_not_allowed_title": "For organizers only",
+  "organizer_not_allowed": "Only contest organizers can open this page, and your account is not an organizer.",
+  "organizer_account_retry": "Try again"
 }

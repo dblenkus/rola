@@ -1,6 +1,7 @@
 import type {
   Author,
   Contest,
+  CurrentUser,
   Image,
   JurySubmission,
   Rating,
@@ -43,6 +44,20 @@ export function contestWithTheme(changes: Partial<Theme>): Contest {
   return {
     ...contest,
     themes: contest.themes.map((theme) => ({ ...theme, ...changes })),
+  };
+}
+
+// The signed-in account as GET /users/current answers it: an entrant unless
+// the changes give it a role.
+export function account(changes: Partial<CurrentUser> = {}): CurrentUser {
+  return {
+    id: '7f3e2c1a-5b4d-4e6f-8a9b-0c1d2e3f4a5b',
+    email: 'ana@example.com',
+    first_name: 'Ana',
+    last_name: 'Novak',
+    is_organizer: false,
+    is_superuser: false,
+    ...changes,
   };
 }
 

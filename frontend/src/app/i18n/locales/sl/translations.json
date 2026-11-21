@@ -219,5 +219,9 @@
   "appearance_label": "Videz",
   "appearance_system": "Sistemski",
   "appearance_light": "Svetel",
-  "appearance_dark": "Temen"
+  "appearance_dark": "Temen",
+  "organizer_section": "Organizacija natečajev",
+  "organizer_not_allowed_title": "Samo za organizatorje",
+  "organizer_not_allowed": "To stran lahko odprejo samo organizatorji natečajev, tvoj račun pa ni organizatorski.",
+  "organizer_account_retry": "Poskusi znova"
 }
