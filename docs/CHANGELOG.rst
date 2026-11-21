@@ -413,12 +413,19 @@ Interface changes
 * Organizers and superusers find "Organize contests" in the account menu.
   It lists the contests they manage with each one's stage, its number of
   themes and its next key date, and the contests with published results
-  under "Past contests". "New contest" creates a contest from its title,
-  description, the three dates in the browser's time zone, and what the
-  upload form asks of entrants. The form checks the dates and the entrant
-  details before it sends them, and shows what the server refuses at the
-  field it names. Another account that opens the section's pages is told
-  that they are for organizers only.
+  under "Past contests". "New contest" creates a contest in four steps,
+  listed above them: its details (the title, the description, the three
+  dates in the browser's time zone, and what the upload form asks of
+  entrants), its themes, at least one, its notice and confirmation, which
+  are optional, and a review of them all, where each part has an Edit
+  button that goes back to its step. Next checks a step before the next
+  one, Back keeps every value, and nothing is sent until "Create contest"
+  on the review creates the contest and its themes with one request and
+  opens the contest's page. What the server refuses is shown at the field
+  or theme it names, on the first step that has one. The browser asks
+  before it leaves the page while anything is entered. Another account
+  that opens the section's pages is told that they are for organizers
+  only.
 * Each contest in the organizer's list opens a page with its stage, a link
   to its public page and its details, where the organizer changes the
   title, the description, the dates and the entrant details. A date can

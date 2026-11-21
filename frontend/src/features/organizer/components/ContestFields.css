@@ -1,0 +1,37 @@
+/*
+ * A contest's sections one under another, each under a section head, with
+ * the fields at most 480 px wide.
+ */
+.organizer-fields__section + .organizer-fields__section {
+  margin-top: var(--space-8);
+}
+
+.organizer-fields__note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-fields__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin-top: var(--space-4);
+}
+
+.organizer-fields__choices {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-2);
+}
+
+/* Whether a detail is asked for, and beside it whether it is required. */
+.organizer-fields__pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-6);
+}
+
+.organizer-fields__message {
+  margin-top: var(--space-4);
+}

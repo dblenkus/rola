@@ -1,0 +1,95 @@
+/*
+ * A list of themes saved as a whole: one row per theme, divided by
+ * hairlines, and Add theme under them. On wide screens a row puts its
+ * title, its number of photographs, the series box and its Remove button
+ * side by side, aligned at the top so that a field's error under it moves
+ * nothing else; narrower screens stack them. A theme to be deleted shows
+ * only its title, struck through and text-muted, a note and Undo. The DOM
+ * is the same at every width.
+ */
+.organizer-rows__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organizer-rows__item {
+  padding: var(--space-6) 0;
+  border-bottom: var(--stroke-hairline) solid var(--line);
+}
+
+.organizer-rows__item:first-child {
+  padding-top: var(--space-4);
+}
+
+.organizer-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.organizer-row__body {
+  min-width: 0;
+}
+
+.organizer-row__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 480px;
+}
+
+.organizer-row__message {
+  margin-top: var(--space-4);
+}
+
+.organizer-row__removed {
+  min-width: 0;
+}
+
+.organizer-row__removed-title {
+  display: block;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
+}
+
+.organizer-row__removed-note {
+  margin: var(--space-1) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-row__action:empty {
+  display: none;
+}
+
+.organizer-rows__add {
+  margin-top: var(--space-4);
+}
+
+/* desktop: the fields in one line, the title taking what the others leave,
+   and the action at the end; the series box and the action sit level with
+   the inputs, below their labels. */
+@media (width >= 64rem) {
+  .organizer-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .organizer-row__body,
+  .organizer-row__removed {
+    flex: 1;
+  }
+
+  .organizer-row__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem auto;
+    align-items: start;
+    max-width: none;
+  }
+
+  .organizer-row__series,
+  .organizer-row:not(.organizer-row--removed) .organizer-row__action {
+    padding-top: var(--space-6);
+  }
+}

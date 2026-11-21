@@ -19,6 +19,20 @@ export interface ContestDraft {
 
 export type ContestDraftField = keyof ContestDraft;
 
+// A new contest before the organizer fills it in.
+export const emptyContestDraft: ContestDraft = {
+  title: '',
+  description: '',
+  start_date: null,
+  end_date: null,
+  publish_date: null,
+  date_of_birth_required: false,
+  club_visible: false,
+  club_required: false,
+  school_visible: false,
+  school_required: false,
+};
+
 // The translation key of each field's problem.
 export type ContestDraftErrors = Partial<Record<ContestDraftField, string>>;
 

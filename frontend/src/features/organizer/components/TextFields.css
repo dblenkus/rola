@@ -1,0 +1,48 @@
+/*
+ * A contest's notice and confirmation, each under its section head: the
+ * HTML, and its preview in a hairline frame on paper as the pages show it.
+ * Narrower screens put the preview under the HTML; desktop puts them side
+ * by side, aligned at the top. The DOM is the same at every width.
+ */
+.organizer-texts__section + .organizer-texts__section {
+  margin-top: var(--space-8);
+}
+
+.organizer-texts__note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-texts__pair {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.organizer-texts__preview {
+  min-width: 0;
+}
+
+.organizer-texts__preview-body {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: var(--stroke-hairline) solid var(--line);
+  background: var(--paper);
+}
+
+.organizer-texts__empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.organizer-texts__message {
+  margin-top: var(--space-4);
+}
+
+/* desktop */
+@media (width >= 64rem) {
+  .organizer-texts__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}

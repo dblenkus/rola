@@ -1,0 +1,67 @@
+/*
+ * The review of a new contest: a section for each part under its section
+ * head, with Edit at the head's right. Each value sits under its term in
+ * text-muted, a theme's facts under its title, and a text as the pages
+ * show it, in a hairline frame on paper as its preview is.
+ */
+.organizer-review__section + .organizer-review__section {
+  margin-top: var(--space-8);
+}
+
+.organizer-review__section .rl-section-head {
+  align-items: center;
+}
+
+.organizer-review__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+}
+
+.organizer-review__term {
+  color: var(--text-muted);
+}
+
+.organizer-review__value {
+  margin: var(--space-1) 0 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.organizer-review__text {
+  white-space: pre-line;
+}
+
+.organizer-review__none {
+  color: var(--text-muted);
+}
+
+.organizer-review__themes {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organizer-review__theme {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) 0;
+  border-bottom: var(--stroke-hairline) solid var(--line);
+}
+
+.organizer-review__theme-title {
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.organizer-review__theme-facts {
+  color: var(--text-muted);
+}
+
+.organizer-review__html {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: var(--stroke-hairline) solid var(--line);
+  background: var(--paper);
+}
