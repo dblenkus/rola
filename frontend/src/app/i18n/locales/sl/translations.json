@@ -303,5 +303,17 @@
   "organizer_theme_added": "Tema {{theme}} je dodana.",
   "organizer_theme_saved": "Spremembe teme {{theme}} so shranjene.",
   "organizer_theme_deleted": "Tema {{theme}} je izbrisana.",
-  "organizer_error_photos_required": "Vpiši število fotografij."
+  "organizer_error_photos_required": "Vpiši število fotografij.",
+  "organizer_tab_texts": "Besedila",
+  "organizer_notice": "Obvestilo",
+  "organizer_notice_note": "Prikaže se na javni strani natečaja.",
+  "organizer_notice_html": "HTML obvestila",
+  "organizer_notice_preview": "Predogled obvestila",
+  "organizer_notice_empty": "Obvestila ni, zato ga stran natečaja ne prikaže.",
+  "organizer_confirmation": "Potrditev",
+  "organizer_confirmation_note": "Prikaže se avtorjem, ko oddajo svoje fotografije.",
+  "organizer_confirmation_html": "HTML potrditve",
+  "organizer_confirmation_preview": "Predogled potrditve",
+  "organizer_confirmation_empty": "Potrditve ni, zato avtorji vidijo »$t(upload_default_confirmation)«",
+  "organizer_text_cleaned": "Strežnik je HTML ob shranjevanju očistil, zato polje zdaj prikazuje HTML, kot je bil shranjen."
 }

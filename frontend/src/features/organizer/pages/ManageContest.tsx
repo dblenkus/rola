@@ -15,17 +15,18 @@ import { addNotificationSuccess } from '../../notifications';
 import { getManagedContest, updateContest } from '../api';
 import ContestForm from '../components/ContestForm';
 import ContestStage from '../components/ContestStage';
+import ContestTexts from '../components/ContestTexts';
 import ThemeList from '../components/ThemeList';
 import { contestStage } from '../stage';
 import './ManageContest.css';
 
 // The page's tabs: the details at the page's own path, every other tab at
 // the segment of its name.
-type Tab = 'details' | 'themes';
+type Tab = 'details' | 'themes' | 'texts';
 
 function tabOf(segment: string | undefined): Tab | null {
   if (segment === undefined) return 'details';
-  if (segment === 'themes') return segment;
+  if (segment === 'themes' || segment === 'texts') return segment;
   return null;
 }
 
@@ -116,7 +117,8 @@ function ContestView({
   const stage = contestStage(contest, new Date());
   const path = `/organizer/contests/${contest.id}`;
 
-  const save = async (changes: PatchedContestRequest): Promise<void> => {
+  // Resolves with the contest as the server stored it.
+  const save = async (changes: PatchedContestRequest): Promise<Contest> => {
     const { data } = await updateContest(contest.id, changes);
     onChange(() => data);
     dispatch(
@@ -124,6 +126,7 @@ function ContestView({
         t('organizer_contest_saved', { contest: data.title }),
       ),
     );
+    return data;
   };
 
   return (
@@ -142,14 +145,23 @@ function ContestView({
         tabs={[
           { to: path, label: t('organizer_tab_details') },
           { to: `${path}/themes`, label: t('organizer_tab_themes') },
+          { to: `${path}/texts`, label: t('organizer_tab_texts') },
         ]}
       />
       <div className="organizer-manage__panel">
-        {tab === 'details' ? (
-          <ContestForm contest={contest} stage={stage} onSave={save} />
-        ) : (
+        {tab === 'details' && (
+          <ContestForm
+            contest={contest}
+            stage={stage}
+            onSave={async (changes) => {
+              await save(changes);
+            }}
+          />
+        )}
+        {tab === 'themes' && (
           <ThemeList contest={contest} stage={stage} onChange={onChange} />
         )}
+        {tab === 'texts' && <ContestTexts contest={contest} onSave={save} />}
       </div>
     </Page>
   );

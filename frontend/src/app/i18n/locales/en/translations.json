@@ -285,5 +285,17 @@
   "organizer_theme_added": "{{theme}} was added.",
   "organizer_theme_saved": "Changes to {{theme}} were saved.",
   "organizer_theme_deleted": "{{theme}} was deleted.",
-  "organizer_error_photos_required": "Enter a number of photos."
+  "organizer_error_photos_required": "Enter a number of photos.",
+  "organizer_tab_texts": "Texts",
+  "organizer_notice": "Notice",
+  "organizer_notice_note": "Shown on the contest's public page.",
+  "organizer_notice_html": "Notice HTML",
+  "organizer_notice_preview": "Preview of the notice",
+  "organizer_notice_empty": "There is no notice, so the contest's page shows none.",
+  "organizer_confirmation": "Confirmation",
+  "organizer_confirmation_note": "Shown to entrants once they have submitted their photographs.",
+  "organizer_confirmation_html": "Confirmation HTML",
+  "organizer_confirmation_preview": "Preview of the confirmation",
+  "organizer_confirmation_empty": "There is no confirmation, so entrants see “$t(upload_default_confirmation)”",
+  "organizer_text_cleaned": "The server cleaned the HTML as it saved it, so the field now shows the HTML as it was saved."
 }

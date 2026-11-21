@@ -137,7 +137,7 @@ describe('organizer section', () => {
   it('is not found at a tab the contest page does not have', async () => {
     signIn();
     const adapter = serveContests({ is_organizer: true });
-    open('/organizer/contests/4/texts');
+    open('/organizer/contests/4/photographs');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
     ).toBeInTheDocument();

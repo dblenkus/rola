@@ -418,6 +418,10 @@ Interface changes
   starts. The page shows what
   its stage keeps fixed as read-only, with the reason, and a save sends only
   the changed values.
+* The contest page's Texts tab edits the notice and the confirmation as
+  HTML, in every stage, each beside a preview that shows it as the contest's
+  pages will. A save sends only the changed texts, and a field whose HTML
+  the server cleaned shows the stored HTML and says so.
 
 Deployment changes
 ------------------
