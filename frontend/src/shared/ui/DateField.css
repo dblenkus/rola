@@ -27,6 +27,12 @@
   color: var(--text);
 }
 
+/* A read-only field already sits on the well (see TextField.css), and its
+   segments still take focus, so the focused one turns back to paper. */
+.rl-field[data-readonly] .ui-datefield__segment[data-focused] {
+  background: var(--paper);
+}
+
 .rl-field__input.ui-datefield__input:has(:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);

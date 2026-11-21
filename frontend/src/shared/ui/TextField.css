@@ -9,6 +9,13 @@
   color: var(--text-muted);
 }
 
+/* A read-only field (React Aria's date-time and number fields) sits on the
+   well, so it does not look like one to type in. */
+.rl-field[data-readonly] .rl-field__input {
+  background: var(--well);
+  cursor: default;
+}
+
 /* A text area keeps the input's outline, padding and type; it grows in rows
    instead of the input's fixed 44 px and resizes vertically only. The
    vertical padding centres one 22 px line in 44 px. The input's class is

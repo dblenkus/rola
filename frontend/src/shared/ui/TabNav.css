@@ -1,0 +1,4 @@
+/* A tab's name keeps normal figures and punctuation (see app.css). */
+.ui-tabnav .rl-tabs__tab {
+  font-variant-numeric: normal;
+}
