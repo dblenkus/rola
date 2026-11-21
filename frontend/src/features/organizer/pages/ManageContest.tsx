@@ -16,7 +16,7 @@ import { getManagedContest, updateContest } from '../api';
 import ContestForm from '../components/ContestForm';
 import ContestStage from '../components/ContestStage';
 import ContestTexts from '../components/ContestTexts';
-import ThemeList from '../components/ThemeList';
+import ContestThemes from '../components/ContestThemes';
 import { contestStage } from '../stage';
 import './ManageContest.css';
 
@@ -159,7 +159,7 @@ function ContestView({
           />
         )}
         {tab === 'themes' && (
-          <ThemeList contest={contest} stage={stage} onChange={onChange} />
+          <ContestThemes contest={contest} stage={stage} onSave={save} />
         )}
         {tab === 'texts' && <ContestTexts contest={contest} onSave={save} />}
       </div>

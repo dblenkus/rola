@@ -6,8 +6,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import AriaProviders from '../../../app/AriaProviders';
 import { createAppStore } from '../../../app/store';
-import type { Contest, ContestTheme, Theme } from '../../../shared/api/types';
-import { httpError, serveApi, withStatus } from '../../../test/api';
+import type { Contest, Theme } from '../../../shared/api/types';
+import { httpError, serveApi } from '../../../test/api';
 import { contest } from '../../../test/fixtures';
 import ManageContest from './ManageContest';
 
@@ -71,17 +71,6 @@ function managed(start: number, end: number, publish: number): Contest {
   };
 }
 
-// The theme as the theme endpoints answer it.
-function stored(theme: Theme, changes: Partial<Theme> = {}): ContestTheme {
-  return {
-    ...theme,
-    is_series: theme.is_series ?? false,
-    contest: 4,
-    modified: '2026-06-01T00:00:00Z',
-    ...changes,
-  };
-}
-
 function body(config: InternalAxiosRequestConfig): unknown {
   return JSON.parse(String(config.data));
 }
@@ -97,34 +86,44 @@ function serveContest(
 const writes = (adapter: ReturnType<typeof serveApi>) =>
   adapter.mock.calls
     .filter(([config]) => config.method !== 'get')
-    .map(([config]) => [
-      `${config.method} ${config.url}`,
-      config.data === undefined ? undefined : body(config),
-    ]);
+    .map(([config]) => [`${config.method} ${config.url}`, body(config)]);
 
-const row = (name: string) => screen.getByRole('form', { name });
+const row = (name: string) => screen.getByRole('group', { name });
+
+const rowNames = () =>
+  screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'));
 
 const loaded = () =>
   screen.findByRole('heading', { level: 2, name: /^Themes · / });
 
-async function fillIn(
-  user: UserEvent,
-  form: HTMLElement,
-  title: string,
-  photos: string,
-) {
-  const titleField = within(form).getByRole('textbox', { name: 'Title' });
-  await user.clear(titleField);
-  await user.type(titleField, title);
-  const photosField = within(form).getByRole('textbox', {
-    name: 'Most photos per entrant',
-  });
-  await user.clear(photosField);
-  await user.type(photosField, photos);
+const save = (user: UserEvent) =>
+  user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+// The line above the buttons that says what is unsaved.
+const status = () =>
+  document.querySelector('.organizer-themes .rl-btn-bar__note')?.textContent ??
+  null;
+
+async function retype(user: UserEvent, field: HTMLElement, text: string) {
+  await user.clear(field);
+  await user.type(field, text);
+}
+
+const titleOf = (group: HTMLElement) =>
+  within(group).getByRole('textbox', { name: 'Title' });
+
+const photosOf = (group: HTMLElement) =>
+  within(group).getByRole('textbox', { name: 'Most photos per entrant' });
+
+// Whether the browser would ask before it leaves the page.
+function leaveAsks(): boolean {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 describe('manage contest themes', () => {
-  it('lists the themes in a row each, and a row for a new one last', async () => {
+  it('lists the themes in a row each, with one Save for them all', async () => {
     const adapter = serveContest(contests.upcoming);
     renderPage();
     await loaded();
@@ -134,37 +133,26 @@ describe('manage contest themes', () => {
       'Themes · 2',
     );
     const tabs = screen.getByRole('navigation', { name: 'Contest settings' });
-    expect(
-      within(tabs)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
-    ).toEqual([
-      ['Details', '/organizer/contests/4'],
-      ['Themes', '/organizer/contests/4/themes'],
-      ['Texts', '/organizer/contests/4/texts'],
-    ]);
     expect(within(tabs).getByRole('link', { name: 'Themes' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(
-      screen
-        .getAllByRole('form')
-        .map((form) => form.getAttribute('aria-label')),
-    ).toEqual(['Theme Nature', 'Theme Portraits', 'New theme']);
+    expect(rowNames()).toEqual(['Theme Nature', 'Theme Portraits']);
     const second = row('Theme Portraits');
-    expect(within(second).getByRole('textbox', { name: 'Title' })).toHaveValue(
-      'Portraits',
-    );
-    expect(
-      within(second).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).toHaveValue('4');
+    expect(titleOf(second)).toHaveValue('Portraits');
+    expect(photosOf(second)).toHaveValue('4');
     expect(
       within(second).getByRole('checkbox', { name: 'Series' }),
     ).toBeChecked();
     expect(
-      within(row('New theme')).getByRole('textbox', { name: 'Title' }),
-    ).toHaveValue('');
+      screen.getAllByRole('button', { name: 'Save changes' }),
+    ).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Discard' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(status()).toBeNull();
     expect(adapter.mock.calls.map(([config]) => config.url)).toEqual([
       '/contests/4',
     ]);
@@ -182,11 +170,7 @@ describe('manage contest themes', () => {
         'This contest has no themes yet. Add the first one below.',
       ),
     ).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole('form')
-        .map((form) => form.getAttribute('aria-label')),
-    ).toEqual(['New theme']);
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
   it('keeps the contest when the tab changes', async () => {
@@ -201,285 +185,155 @@ describe('manage contest themes', () => {
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 
-  it('adds a theme and empties the new row', async () => {
+  it('saves a rename, an addition and a removal with one request', async () => {
+    const wild = { ...nature, title: 'Wild nature' };
+    const night: Theme = {
+      ...nature,
+      id: 9,
+      title: 'Night',
+      is_series: true,
+      max_photos: 3,
+    };
     const adapter = serveContest(contests.upcoming, {
-      'POST /themes': () =>
-        withStatus(201, {
-          ...stored(nature),
-          id: 9,
-          // The server stores the title trimmed.
-          title: 'Night',
-          is_series: true,
-          max_photos: 3,
-        }),
+      'PATCH /contests/4': () => ({
+        ...contests.upcoming,
+        themes: [wild, night],
+      }),
     });
     const store = renderPage();
     const user = userEvent.setup();
     await loaded();
-    const form = row('New theme');
-    await fillIn(user, form, ' Night ', '3');
-    await user.click(within(form).getByRole('checkbox', { name: 'Series' }));
-    await user.click(within(form).getByRole('button', { name: 'Add theme' }));
+    await retype(user, titleOf(row('Theme Nature')), 'Wild nature ');
+    expect(status()).toBe('1 unsaved change');
+    await user.click(screen.getByRole('button', { name: 'Remove Portraits' }));
+    expect(status()).toBe('2 unsaved changes · 1 theme will be deleted');
+    await user.click(screen.getByRole('button', { name: 'Add theme' }));
+    const added = row('New theme 1');
+    await user.type(titleOf(added), 'Night');
+    await user.type(photosOf(added), '3');
+    await user.click(
+      within(row('Theme Night')).getByRole('checkbox', { name: 'Series' }),
+    );
+    expect(status()).toBe('3 unsaved changes · 1 theme will be deleted');
+    await save(user);
 
-    expect(
-      await screen.findByRole('form', { name: 'Theme Night' }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(rowNames()).toEqual(['Theme Wild nature', 'Theme Night']),
+    );
     expect(writes(adapter)).toEqual([
       [
-        'post /themes',
-        { title: ' Night ', max_photos: 3, is_series: true, contest: 4 },
+        'patch /contests/4',
+        {
+          themes: [
+            { id: 2, title: 'Wild nature ', max_photos: 2, is_series: false },
+            { title: 'Night', max_photos: 3, is_series: true },
+          ],
+        },
       ],
     ]);
+    // The rows are the stored themes now.
+    expect(titleOf(row('Theme Wild nature'))).toHaveValue('Wild nature');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Themes · 3',
+      'Themes · 2',
     );
-    expect(
-      screen
-        .getAllByRole('form')
-        .map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Theme Nature', 'Theme Portraits', 'Theme Night', 'New theme']);
-    const added = row('Theme Night');
-    expect(within(added).getByRole('textbox', { name: 'Title' })).toHaveValue(
-      'Night',
-    );
-    expect(
-      within(added).getByRole('checkbox', { name: 'Series' }),
-    ).toBeChecked();
-    const empty = row('New theme');
-    expect(within(empty).getByRole('textbox', { name: 'Title' })).toHaveValue(
-      '',
-    );
-    expect(
-      within(empty).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).toHaveValue('');
-    expect(
-      within(empty).getByRole('checkbox', { name: 'Series' }),
-    ).not.toBeChecked();
+    expect(status()).toBeNull();
     expect(store.getState().notifications).toMatchObject({
       severity: 'success',
-      message: 'Night was added.',
-    });
-  });
-
-  it('adds a theme with Enter in the number of photos', async () => {
-    const adapter = serveContest(contests.upcoming, {
-      'POST /themes': () =>
-        withStatus(201, { ...stored(nature), id: 9, title: 'Night' }),
-    });
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    await fillIn(user, row('New theme'), 'Night', '5{Enter}');
-    await screen.findByRole('form', { name: 'Theme Night' });
-    expect(writes(adapter)).toEqual([
-      [
-        'post /themes',
-        { title: 'Night', max_photos: 5, is_series: false, contest: 4 },
-      ],
-    ]);
-  });
-
-  it('keeps what is typed in the new row while a theme is being added', async () => {
-    let answer: (() => void) | undefined;
-    const adapter = serveContest(contests.upcoming, {
-      'POST /themes': () =>
-        new Promise((resolve) => {
-          answer = () =>
-            resolve(
-              withStatus(201, {
-                ...stored(nature),
-                id: 9,
-                title: 'Night',
-                max_photos: 3,
-              }),
-            );
-        }),
-    });
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const form = row('New theme');
-    await fillIn(user, form, 'Night', '3');
-    await user.click(within(form).getByRole('button', { name: 'Add theme' }));
-    await waitFor(() => expect(answer).toBeDefined());
-    // The next theme's title, typed before the answer arrives.
-    const title = within(form).getByRole('textbox', { name: 'Title' });
-    await user.clear(title);
-    await user.type(title, 'Dawn');
-    answer?.();
-
-    await screen.findByRole('form', { name: 'Theme Night' });
-    expect(row('New theme')).toBe(form);
-    expect(title).toHaveValue('Dawn');
-    expect(
-      within(form).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).toHaveValue('');
-    expect(writes(adapter)).toEqual([
-      [
-        'post /themes',
-        { title: 'Night', max_photos: 3, is_series: false, contest: 4 },
-      ],
-    ]);
-  });
-
-  it('asks for a title and a number of photos before it adds a theme', async () => {
-    const adapter = serveContest(contests.upcoming);
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const form = row('New theme');
-    await user.click(within(form).getByRole('button', { name: 'Add theme' }));
-
-    expect(
-      within(form).getByRole('textbox', { name: 'Title' }),
-    ).toHaveAccessibleDescription('Enter a title.');
-    expect(
-      within(form).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).toHaveAccessibleDescription('Enter a number of photos.');
-    expect(within(form).getByRole('alert')).toHaveTextContent(
-      'Fix the marked fields, then save again.',
-    );
-    expect(writes(adapter)).toEqual([]);
-  });
-
-  it('keeps a typed number of photos within 1 and 100', async () => {
-    serveContest(contests.upcoming);
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const photos = within(row('Theme Nature')).getByRole('textbox', {
-      name: 'Most photos per entrant',
-    });
-    await user.clear(photos);
-    await user.type(photos, '0');
-    await user.tab();
-    expect(photos).toHaveValue('1');
-    await user.clear(photos);
-    await user.type(photos, '250');
-    await user.tab();
-    expect(photos).toHaveValue('100');
-  });
-
-  it('sends only the changed fields of a theme and takes the stored theme', async () => {
-    const adapter = serveContest(contests.upcoming, {
-      'PATCH /themes/2': () =>
-        stored(nature, { title: 'Wild nature', max_photos: 6 }),
-    });
-    const store = renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const form = row('Theme Nature');
-    await fillIn(user, form, 'Wild nature ', '6');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-
-    const saved = await screen.findByRole('form', {
-      name: 'Theme Wild nature',
-    });
-    expect(writes(adapter)).toEqual([
-      ['patch /themes/2', { title: 'Wild nature ', max_photos: 6 }],
-    ]);
-    expect(within(saved).getByRole('textbox', { name: 'Title' })).toHaveValue(
-      'Wild nature',
-    );
-    expect(store.getState().notifications).toMatchObject({
-      severity: 'success',
-      message: 'Changes to Wild nature were saved.',
+      message: 'Changes to Spring photographs were saved.',
     });
 
-    // The stored theme is now the one the row compares with.
-    await user.click(within(saved).getByRole('button', { name: 'Save' }));
-    expect(within(saved).getByRole('alert')).toHaveTextContent(
+    await save(user);
+    expect(screen.getByRole('alert')).toHaveTextContent(
       'Nothing has changed, so there is nothing to save.',
     );
     expect(writes(adapter)).toHaveLength(1);
   });
 
-  it('keeps a change made to a theme while its save is under way', async () => {
-    let answer: (() => void) | undefined;
-    const adapter = serveContest(contests.upcoming, {
-      // The first save waits for the test to answer it.
-      'PATCH /themes/2': () =>
-        answer === undefined
-          ? new Promise((resolve) => {
-              answer = () => resolve(stored(nature, { title: 'Wild nature' }));
-            })
-          : stored(nature, { title: 'Wild nature', max_photos: 5 }),
-    });
+  it('takes a removal back with Undo', async () => {
+    const adapter = serveContest(contests.upcoming);
     renderPage();
     const user = userEvent.setup();
     await loaded();
-    const form = row('Theme Nature');
-    const title = within(form).getByRole('textbox', { name: 'Title' });
-    await user.clear(title);
-    await user.type(title, 'Wild nature');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(answer).toBeDefined());
-    const photos = within(form).getByRole('textbox', {
-      name: 'Most photos per entrant',
-    });
-    await user.clear(photos);
-    await user.type(photos, '5');
-    answer?.();
+    await user.click(screen.getByRole('button', { name: 'Remove Nature' }));
+    expect(
+      within(row('Theme Nature')).queryByRole('textbox'),
+    ).not.toBeInTheDocument();
+    expect(status()).toBe('1 unsaved change · 1 theme will be deleted');
+    expect(leaveAsks()).toBe(true);
 
-    await screen.findByRole('form', { name: 'Theme Wild nature' });
-    expect(title).toHaveValue('Wild nature');
-    expect(photos).toHaveValue('5');
-    // The later change is still to be saved.
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(writes(adapter)).toEqual([
-        ['patch /themes/2', { title: 'Wild nature' }],
-        ['patch /themes/2', { max_photos: 5 }],
-      ]),
-    );
-  });
-
-  it('deletes a theme once the deletion is confirmed', async () => {
-    const adapter = serveContest(contests.upcoming, {
-      'DELETE /themes/2': () => withStatus(204, ''),
-    });
-    const store = renderPage();
-    const user = userEvent.setup();
-    await loaded();
     await user.click(
-      within(row('Theme Nature')).getByRole('button', { name: 'Delete' }),
+      screen.getByRole('button', { name: 'Undo removing Nature' }),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Delete Nature?',
-    });
-    await user.click(within(dialog).getByRole('button', { name: 'No' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    expect(titleOf(row('Theme Nature'))).toHaveValue('Nature');
+    expect(status()).toBeNull();
+    expect(leaveAsks()).toBe(false);
+    await save(user);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing has changed, so there is nothing to save.',
     );
     expect(writes(adapter)).toEqual([]);
+  });
 
-    await user.click(
-      within(row('Theme Nature')).getByRole('button', { name: 'Delete' }),
-    );
-    await user.click(
-      within(
-        await screen.findByRole('dialog', { name: 'Delete Nature?' }),
-      ).getByRole('button', { name: 'Yes' }),
-    );
+  it('goes back to the stored themes with Discard', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, titleOf(row('Theme Nature')), 'Wild');
+    await user.click(screen.getByRole('button', { name: 'Remove Portraits' }));
+    await user.click(screen.getByRole('button', { name: 'Add theme' }));
+    const discard = screen.getByRole('button', { name: 'Discard' });
+    expect(discard).not.toHaveAttribute('aria-disabled');
+    await user.click(discard);
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('form', { name: 'Theme Nature' }),
-      ).not.toBeInTheDocument(),
+    expect(rowNames()).toEqual(['Theme Nature', 'Theme Portraits']);
+    expect(titleOf(row('Theme Nature'))).toHaveValue('Nature');
+    expect(titleOf(row('Theme Portraits'))).toHaveValue('Portraits');
+    expect(status()).toBeNull();
+    expect(discard).toHaveAttribute('aria-disabled', 'true');
+    expect(writes(adapter)).toEqual([]);
+  });
+
+  it('checks every kept theme before it saves', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.clear(titleOf(row('Theme Nature')));
+    await user.click(screen.getByRole('button', { name: 'Add theme' }));
+    await save(user);
+
+    expect(titleOf(row('Theme Nature'))).toHaveAccessibleDescription(
+      'Enter a title.',
     );
-    expect(writes(adapter)).toEqual([['delete /themes/2', undefined]]);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Themes · 1',
+    const added = row('New theme 1');
+    expect(titleOf(added)).toHaveAccessibleDescription('Enter a title.');
+    expect(photosOf(added)).toHaveAccessibleDescription(
+      'Enter a number of photos.',
     );
-    expect(store.getState().notifications).toMatchObject({
-      severity: 'success',
-      message: 'Nature was deleted.',
-    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Fix the marked fields, then save again.',
+    );
+    expect(writes(adapter)).toEqual([]);
+  });
+
+  it('keeps at least one theme', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Remove Nature' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Portraits' }));
+    await save(user);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Add at least one theme.',
+    );
+    expect(writes(adapter)).toEqual([]);
   });
 
   it('lets themes be added and their number of photos only rise while entries are open', async () => {
     const adapter = serveContest(contests.open, {
-      'PATCH /themes/2': () => stored(nature, { max_photos: 3 }),
+      'PATCH /contests/4': () => contests.open,
     });
     renderPage();
     const user = userEvent.setup();
@@ -490,46 +344,58 @@ describe('manage contest themes', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Delete' }),
+      screen.queryByRole('button', { name: /^Remove/ }),
     ).not.toBeInTheDocument();
-    const form = row('Theme Nature');
+    const first = row('Theme Nature');
     expect(
-      within(form).getByRole('checkbox', { name: 'Series' }),
+      within(first).getByRole('checkbox', { name: 'Series' }),
     ).toBeDisabled();
-    const photos = within(form).getByRole('textbox', {
-      name: 'Most photos per entrant',
-    });
+    const photos = photosOf(first);
     expect(photos).toHaveAccessibleDescription(
       'Entries are open, so this can only rise.',
     );
-    expect(photos).not.toHaveAttribute('readonly');
     // A lower number goes back up to the stored one.
-    await user.clear(photos);
-    await user.type(photos, '1');
+    await retype(user, photos, '1');
     await user.tab();
     expect(photos).toHaveValue('2');
     await user.click(photos);
     await user.keyboard('{ArrowUp}');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(writes(adapter)).toEqual([['patch /themes/2', { max_photos: 3 }]]),
-    );
 
     // A new theme takes any number, and may be a series.
-    const added = row('New theme');
+    await user.click(screen.getByRole('button', { name: 'Add theme' }));
+    const added = row('New theme 1');
     expect(
       within(added).getByRole('checkbox', { name: 'Series' }),
     ).toBeEnabled();
-    expect(
-      within(added).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).not.toHaveAccessibleDescription();
+    expect(photosOf(added)).not.toHaveAccessibleDescription();
+    await user.type(titleOf(added), 'Night');
+    await user.type(photosOf(added), '1');
+    await save(user);
+
+    await waitFor(() =>
+      expect(writes(adapter)).toEqual([
+        [
+          'patch /contests/4',
+          {
+            themes: [
+              { id: 2, title: 'Nature', max_photos: 3, is_series: false },
+              { id: 3, title: 'Portraits', max_photos: 4, is_series: true },
+              { title: 'Night', max_photos: 1, is_series: false },
+            ],
+          },
+        ],
+      ]),
+    );
   });
 
   it.each(['judging', 'published'] as const)(
     'lets themes only be renamed once entries close (%s)',
     async (stage) => {
       const adapter = serveContest(contests[stage], {
-        'PATCH /themes/3': () => stored(portraits, { title: 'Faces' }),
+        'PATCH /contests/4': () => ({
+          ...contests[stage],
+          themes: [nature, { ...portraits, title: 'Faces' }],
+        }),
       });
       renderPage();
       const user = userEvent.setup();
@@ -537,33 +403,37 @@ describe('manage contest themes', () => {
       expect(
         screen.getByText('Entries have closed, so themes can only be renamed.'),
       ).toBeInTheDocument();
+      expect(rowNames()).toEqual(['Theme Nature', 'Theme Portraits']);
       expect(
-        screen
-          .getAllByRole('form')
-          .map((form) => form.getAttribute('aria-label')),
-      ).toEqual(['Theme Nature', 'Theme Portraits']);
-      expect(
-        screen.queryByRole('button', { name: 'Delete' }),
+        screen.queryByRole('button', { name: 'Add theme' }),
       ).not.toBeInTheDocument();
-      const form = row('Theme Portraits');
-      const photos = within(form).getByRole('textbox', {
-        name: 'Most photos per entrant',
-      });
-      expect(photos).toHaveAttribute('readonly');
-      expect(photos).toHaveAccessibleDescription(
+      expect(
+        screen.queryByRole('button', { name: /^Remove/ }),
+      ).not.toBeInTheDocument();
+      const second = row('Theme Portraits');
+      expect(photosOf(second)).toHaveAttribute('readonly');
+      expect(photosOf(second)).toHaveAccessibleDescription(
         'Entries have closed, so this can no longer change.',
       );
       expect(
-        within(form).getByRole('checkbox', { name: 'Series' }),
+        within(second).getByRole('checkbox', { name: 'Series' }),
       ).toBeDisabled();
 
-      const title = within(form).getByRole('textbox', { name: 'Title' });
-      await user.clear(title);
-      await user.type(title, 'Faces');
-      await user.click(within(form).getByRole('button', { name: 'Save' }));
-      await screen.findByRole('form', { name: 'Theme Faces' });
+      await retype(user, titleOf(second), 'Faces');
+      await save(user);
+      await waitFor(() =>
+        expect(rowNames()).toEqual(['Theme Nature', 'Theme Faces']),
+      );
       expect(writes(adapter)).toEqual([
-        ['patch /themes/3', { title: 'Faces' }],
+        [
+          'patch /contests/4',
+          {
+            themes: [
+              { id: 2, title: 'Nature', max_photos: 2, is_series: false },
+              { id: 3, title: 'Faces', max_photos: 4, is_series: true },
+            ],
+          },
+        ],
       ]);
     },
   );
@@ -573,119 +443,155 @@ describe('manage contest themes', () => {
     renderPage();
     await loaded();
     expect(screen.getByText('This contest has no themes.')).toBeInTheDocument();
-    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
-  it("shows the server's reason for refusing to add a theme", async () => {
-    serveContest(contests.open, {
-      'POST /themes': (config) => {
-        throw httpError(config, 403, {
-          detail: 'Entries have closed, so the contest can get no new themes.',
+  it("shows the server's refusal of a theme in the row that it sent at that place", async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => {
+        throw httpError(config, 400, {
+          themes: {
+            // Nature is removed, so Portraits is the first theme sent.
+            0: {
+              max_photos: ['Ensure this value is less than or equal to 100.'],
+              is_series: [
+                'The contest has started, so whether the theme is a series can no longer change.',
+              ],
+            },
+          },
         });
       },
     });
     renderPage();
     const user = userEvent.setup();
     await loaded();
-    const form = row('New theme');
-    await fillIn(user, form, 'Night', '3');
-    await user.click(within(form).getByRole('button', { name: 'Add theme' }));
-    expect(await within(form).findByRole('alert')).toHaveTextContent(
-      'Entries have closed, so the contest can get no new themes.',
+    await user.click(screen.getByRole('button', { name: 'Remove Nature' }));
+    const second = row('Theme Portraits');
+    await user.click(within(second).getByRole('checkbox', { name: 'Series' }));
+    await save(user);
+
+    await waitFor(() =>
+      expect(photosOf(second)).toHaveAccessibleDescription(
+        'Ensure this value is less than or equal to 100.',
+      ),
     );
-    // What was typed stays to be sent again.
-    expect(within(form).getByRole('textbox', { name: 'Title' })).toHaveValue(
-      'Night',
+    expect(within(second).getByRole('alert')).toHaveTextContent(
+      'The contest has started, so whether the theme is a series can no longer change.',
     );
+    expect(within(row('Theme Nature')).queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('alert').at(-1)).toHaveTextContent(
+      'Fix the marked fields, then save again.',
+    );
+    // The changes stay to be saved again.
+    expect(status()).toBe('2 unsaved changes · 1 theme will be deleted');
+    // A field's error goes once the field changes.
+    await retype(user, photosOf(second), '5');
+    await user.tab();
+    expect(photosOf(second)).not.toHaveAccessibleDescription();
+  });
+
+  it("shows the server's refusal of the whole list above the buttons", async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => {
+        throw httpError(config, 400, {
+          themes: [
+            'The theme Nature has submissions, so it cannot be deleted.',
+          ],
+        });
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Remove Nature' }));
+    await save(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The theme Nature has submissions, so it cannot be deleted.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Undo removing Nature' }),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        within(form).getByRole('button', { name: 'Add theme' }),
+        screen.getByRole('button', { name: 'Save changes' }),
       ).not.toHaveAttribute('aria-disabled'),
     );
   });
 
-  it("shows the server's reason for refusing to delete a theme in its row", async () => {
+  it('shows why another failure stopped the save', async () => {
     serveContest(contests.upcoming, {
-      'DELETE /themes/2': (config) => {
-        throw httpError(config, 403, {
-          detail: 'The theme has submissions, so it cannot be deleted.',
-        });
-      },
-    });
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const form = row('Theme Nature');
-    await user.click(within(form).getByRole('button', { name: 'Delete' }));
-    await user.click(
-      within(
-        await screen.findByRole('dialog', { name: 'Delete Nature?' }),
-      ).getByRole('button', { name: 'Yes' }),
-    );
-    expect(await within(form).findByRole('alert')).toHaveTextContent(
-      'The theme has submissions, so it cannot be deleted.',
-    );
-    expect(row('Theme Nature')).toBe(form);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Themes · 2',
-    );
-  });
-
-  it("shows the server's refusals in the row that sent them", async () => {
-    serveContest(contests.upcoming, {
-      'PATCH /themes/3': (config) => {
-        throw httpError(config, 400, {
-          max_photos: ['Ensure this value is less than or equal to 100.'],
-          is_series: [
-            'The contest has started, so whether the theme is a series can no longer change.',
-          ],
-          contest: ['A theme cannot move to another contest.'],
-        });
-      },
-    });
-    renderPage();
-    const user = userEvent.setup();
-    await loaded();
-    const form = row('Theme Portraits');
-    await user.click(within(form).getByRole('checkbox', { name: 'Series' }));
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-
-    expect(
-      await within(form).findByText(
-        'Ensure this value is less than or equal to 100.',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(form).getByRole('textbox', { name: 'Most photos per entrant' }),
-    ).toHaveAccessibleDescription(
-      'Ensure this value is less than or equal to 100.',
-    );
-    expect(
-      within(form)
-        .getAllByRole('alert')
-        .map((alert) => alert.textContent),
-    ).toEqual([
-      'Fix the marked fields, then save again.',
-      'The contest has started, so whether the theme is a series can no longer change. A theme cannot move to another contest.',
-    ]);
-    expect(within(row('Theme Nature')).queryByRole('alert')).toBeNull();
-    expect(within(row('New theme')).queryByRole('alert')).toBeNull();
-  });
-
-  it('shows why another failure stopped a save', async () => {
-    serveContest(contests.upcoming, {
-      'PATCH /themes/2': (config) => {
+      'PATCH /contests/4': (config) => {
         throw httpError(config, 500);
       },
     });
     renderPage();
     const user = userEvent.setup();
     await loaded();
-    const form = row('Theme Nature');
-    await user.type(within(form).getByRole('textbox', { name: 'Title' }), '!');
-    await user.click(within(form).getByRole('button', { name: 'Save' }));
-    expect(await within(form).findByRole('alert')).toHaveTextContent(
+    await user.type(titleOf(row('Theme Nature')), '!');
+    await save(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Request failed. Please try again.',
     );
+    expect(titleOf(row('Theme Nature'))).toHaveValue('Nature!');
+  });
+
+  it('takes no changes to the themes while they are being saved', async () => {
+    let answer: (() => void) | undefined;
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(contests.upcoming);
+        }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const title = titleOf(row('Theme Nature'));
+    await user.type(title, '!');
+    expect(title.closest('[inert]')).toBeNull();
+    await save(user);
+    await waitFor(() => expect(title.closest('[inert]')).not.toBeNull());
+    answer?.();
+    await waitFor(() =>
+      expect(titleOf(row('Theme Nature')).closest('[inert]')).toBeNull(),
+    );
+  });
+
+  it('sends the themes once while they are being saved', async () => {
+    let answer: (() => void) | undefined;
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () =>
+        new Promise((resolve) => {
+          answer = () => resolve(contests.upcoming);
+        }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(titleOf(row('Theme Nature')), '!');
+    await save(user);
+    const button = screen.getByRole('button', { name: 'Save changes' });
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
+    await user.click(button);
+    await user.type(titleOf(row('Theme Nature')), '{Enter}');
+    expect(writes(adapter)).toHaveLength(1);
+    answer?.();
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    expect(writes(adapter)).toHaveLength(1);
+  });
+
+  it('asks before the page is left while a change is unsaved', async () => {
+    serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    expect(leaveAsks()).toBe(false);
+    await user.type(titleOf(row('Theme Nature')), '!');
+    expect(leaveAsks()).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(leaveAsks()).toBe(false);
   });
 });

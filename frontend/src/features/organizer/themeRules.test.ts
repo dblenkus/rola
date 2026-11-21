@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Theme } from '../../shared/api/types';
 import {
   changedThemeFields,
-  contestTheme,
   emptyThemeDraft,
-  keepLaterThemeChanges,
   minPhotos,
   themeDraft,
   themeRules,
@@ -101,25 +99,5 @@ describe('theme drafts', () => {
         is_series: true,
       }),
     ).toEqual(['max_photos', 'is_series']);
-  });
-
-  it('keeps what changed after a save was sent, and takes the rest as stored', () => {
-    const sent = { title: 'Wild ', max_photos: 4, is_series: false };
-    const current = { title: 'Wild ', max_photos: 6, is_series: false };
-    const stored = { title: 'Wild', max_photos: 4, is_series: false };
-    expect(keepLaterThemeChanges(stored, sent, current)).toEqual({
-      title: 'Wild',
-      max_photos: 6,
-      is_series: false,
-    });
-  });
-});
-
-describe('contestTheme', () => {
-  it('drops the contest from the theme endpoints answer', () => {
-    expect(contestTheme({ ...theme, is_series: true, contest: 4 })).toEqual({
-      ...theme,
-      is_series: true,
-    });
   });
 });
