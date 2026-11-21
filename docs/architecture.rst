@@ -80,9 +80,11 @@ active account marked as an organizer the contests linked to it. Unmarking
 an account therefore revokes its contests at once and keeps the links for
 when it is marked again. ``Contest.is_managed_by()`` checks one contest
 against the same rule. The API's ``ContestPermission`` lets anyone read
-contests and themes, an organizer or a superuser create a contest, and only
-an account that manages a contest change it or its themes. The services in
-``rola.contests.services`` then apply the rules of the contest's stage. The
+contests with their themes, an organizer or a superuser create a contest,
+and only an account that manages a contest change it. A contest's themes
+are written with the contest, as its whole list of themes. The services in
+``rola.contests.services`` then apply the rules of the contest's stage to
+the contest and its themes in one transaction. The
 contest admin and its download apply the same rule, and the jury workflow
 and participant messaging are to reuse it, so that an organizer's access is
 decided in one place.

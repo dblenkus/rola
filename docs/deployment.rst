@@ -435,7 +435,12 @@ midnight of the current day, and then its entries open at once. Then:
   starts, while no entry can exist. A theme's title changes in every stage,
   and whether it is a series until the contest starts. Its number of
   photographs, from 1 to 100, changes freely until the contest starts, only
-  rises while entries are open, and stays fixed once they close.
+  rises while entries are open, and stays fixed once they close. A write
+  that lists the themes lists 1 to 50 of them.
+
+The API writes a contest's themes together with the contest, as its whole
+list of themes, so a change that breaks one of these rules, in a field or in
+a theme, stores nothing.
 
 The Django admin does not apply these rules for superusers, apart from a
 required club or school being visible and a theme's number of photographs
@@ -635,10 +640,10 @@ nginx and Gunicorn write their access logs to the container output
 (``docker compose logs``). Both record the path without the query string and
 leave out the ``Referer``, because activation and password-reset links carry
 their token in the query. Django logs request errors to the same output,
-a line for each contest that the API creates or changes, and a line for each
-theme that it adds, changes or deletes. A line holds the ids of the account,
-the contest and the theme, and the names of the changed fields, but not
-their values.
+a line for each contest that the API creates or changes, together with its
+themes. A line holds the ids of the account and the contest, the names of
+the changed fields, and the ids of the themes added, changed and deleted,
+but not their values.
 
 PostgreSQL logs its errors to the same output. ``compose.production.yaml``
 starts it with ``log_error_verbosity=terse`` and

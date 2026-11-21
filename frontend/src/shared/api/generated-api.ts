@@ -48,16 +48,18 @@ export interface paths {
         /**
          * @description List and retrieve contests with their themes, and create and change them.
          *
-         *     Anyone reads contests. Organizers and superusers create contests, and
-         *     change the ones they manage within the rules of the contest's stage.
+         *     Anyone reads contests. Organizers and superusers create contests with
+         *     their themes, and change the ones they manage, themes included, within
+         *     the rules of the contest's stage.
          */
         get: operations["contests_list"];
         put?: never;
         /**
          * @description List and retrieve contests with their themes, and create and change them.
          *
-         *     Anyone reads contests. Organizers and superusers create contests, and
-         *     change the ones they manage within the rules of the contest's stage.
+         *     Anyone reads contests. Organizers and superusers create contests with
+         *     their themes, and change the ones they manage, themes included, within
+         *     the rules of the contest's stage.
          */
         post: operations["contests_create"];
         delete?: never;
@@ -76,8 +78,9 @@ export interface paths {
         /**
          * @description List and retrieve contests with their themes, and create and change them.
          *
-         *     Anyone reads contests. Organizers and superusers create contests, and
-         *     change the ones they manage within the rules of the contest's stage.
+         *     Anyone reads contests. Organizers and superusers create contests with
+         *     their themes, and change the ones they manage, themes included, within
+         *     the rules of the contest's stage.
          */
         get: operations["contests_retrieve"];
         put?: never;
@@ -88,8 +91,9 @@ export interface paths {
         /**
          * @description List and retrieve contests with their themes, and create and change them.
          *
-         *     Anyone reads contests. Organizers and superusers create contests, and
-         *     change the ones they manage within the rules of the contest's stage.
+         *     Anyone reads contests. Organizers and superusers create contests with
+         *     their themes, and change the ones they manage, themes included, within
+         *     the rules of the contest's stage.
          */
         patch: operations["contests_partial_update"];
         trace?: never;
@@ -395,66 +399,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/themes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * @description Retrieve a theme, and add, change and delete the themes of a contest.
-         *
-         *     Anyone reads a theme. There is no theme list: a contest lists its
-         *     themes. The accounts that manage a contest add, change and delete its
-         *     themes within the rules of the contest's stage.
-         */
-        post: operations["themes_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/themes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * @description Retrieve a theme, and add, change and delete the themes of a contest.
-         *
-         *     Anyone reads a theme. There is no theme list: a contest lists its
-         *     themes. The accounts that manage a contest add, change and delete its
-         *     themes within the rules of the contest's stage.
-         */
-        get: operations["themes_retrieve"];
-        put?: never;
-        post?: never;
-        /**
-         * @description Retrieve a theme, and add, change and delete the themes of a contest.
-         *
-         *     Anyone reads a theme. There is no theme list: a contest lists its
-         *     themes. The accounts that manage a contest add, change and delete its
-         *     themes within the rules of the contest's stage.
-         */
-        delete: operations["themes_destroy"];
-        options?: never;
-        head?: never;
-        /**
-         * @description Retrieve a theme, and add, change and delete the themes of a contest.
-         *
-         *     Anyone reads a theme. There is no theme list: a contest lists its
-         *     themes. The accounts that manage a contest add, change and delete its
-         *     themes within the rules of the contest's stage.
-         */
-        patch: operations["themes_partial_update"];
-        trace?: never;
-    };
     "/api/v1/tokens": {
         parameters: {
             query?: never;
@@ -587,7 +531,7 @@ export interface components {
             end_date: string;
             /** Format: date-time */
             publish_date: string;
-            readonly themes: components["schemas"]["Theme"][];
+            themes: components["schemas"]["Theme"][];
             /** Format: uri */
             readonly header_image: string | null;
             notice_html?: string;
@@ -608,6 +552,7 @@ export interface components {
             end_date: string;
             /** Format: date-time */
             publish_date: string;
+            themes: components["schemas"]["ThemeRequest"][];
             notice_html?: string;
             confirmation_html?: string;
             date_of_birth_required?: boolean;
@@ -615,27 +560,6 @@ export interface components {
             club_required?: boolean;
             school_visible?: boolean;
             school_required?: boolean;
-        };
-        /** @description Serialize a theme together with the contest that it belongs to. */
-        ContestTheme: {
-            readonly id: number;
-            /** Format: date-time */
-            readonly created: string;
-            /** Format: date-time */
-            readonly modified: string;
-            contest: number;
-            title: string;
-            is_series?: boolean;
-            /** Number of photos */
-            max_photos: number;
-        };
-        /** @description Serialize a theme together with the contest that it belongs to. */
-        ContestThemeRequest: {
-            contest: number;
-            title: string;
-            is_series?: boolean;
-            /** Number of photos */
-            max_photos: number;
         };
         /** @description Represent the signed-in account and the roles it holds. */
         CurrentUser: {
@@ -885,6 +809,7 @@ export interface components {
             end_date?: string;
             /** Format: date-time */
             publish_date?: string;
+            themes?: components["schemas"]["ThemeRequest"][];
             notice_html?: string;
             confirmation_html?: string;
             date_of_birth_required?: boolean;
@@ -892,14 +817,6 @@ export interface components {
             club_required?: boolean;
             school_visible?: boolean;
             school_required?: boolean;
-        };
-        /** @description Serialize a theme together with the contest that it belongs to. */
-        PatchedContestThemeRequest: {
-            contest?: number;
-            title?: string;
-            is_series?: boolean;
-            /** Number of photos */
-            max_photos?: number;
         };
         /** @description Serialize a payment, whose submission set the request path names. */
         Payment: {
@@ -999,6 +916,14 @@ export interface components {
             readonly created: string;
             /** Format: date-time */
             readonly modified: string;
+            title: string;
+            is_series?: boolean;
+            /** Number of photos */
+            max_photos: number;
+        };
+        /** @description Write a theme as an item of its contest's list of themes. */
+        ThemeRequest: {
+            id?: number;
             title: string;
             is_series?: boolean;
             /** Number of photos */
@@ -1658,98 +1583,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    themes_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContestThemeRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContestTheme"];
-                };
-            };
-        };
-    };
-    themes_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A unique integer value identifying this theme. */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContestTheme"];
-                };
-            };
-        };
-    };
-    themes_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A unique integer value identifying this theme. */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    themes_partial_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A unique integer value identifying this theme. */
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PatchedContestThemeRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContestTheme"];
-                };
             };
         };
     };

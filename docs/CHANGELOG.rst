@@ -106,24 +106,33 @@ API changes
   start date and the entrant details until the contest starts, the end
   date until entries close and the publish date until the results are
   published, keeping the dates in order. A changed end or publish date
-  must be in the future, while a changed start date may have passed. A required club or school must also be visible. A
-  value sent unchanged is not a change, so a client may send back a value
-  that can no longer change.
-* ``/api/v1/themes`` adds, changes and deletes a contest's themes for the
-  accounts that manage the contest. ``POST /api/v1/themes`` names the
-  ``contest`` and answers 201, ``PATCH /api/v1/themes/{id}`` answers 200
-  and cannot move the theme to another contest, and
-  ``DELETE /api/v1/themes/{id}`` answers 204. ``GET /api/v1/themes/{id}``
-  is open to anyone; listing and ``PUT`` answer 405. Other accounts get 403
-  and a caller without a login token 401. A theme belongs to its contest's
-  creator, whoever adds it.
-* A theme's writes follow the stage of its contest. Themes are added until
-  entries close, and deleted only until the contest starts; a refused
-  addition or deletion, or the deletion of a theme with submissions,
-  answers 403. The title changes at any time, ``is_series`` until the
-  contest starts, and ``max_photos`` freely until then, only upwards while
-  entries are open and not after they close; a refused change answers 400
-  keyed by field.
+  must be in the future, while a changed start date may have passed. A
+  required club or school must also be visible. A value sent unchanged is
+  not a change, so a client may send back a value that can no longer
+  change.
+* A contest's themes are written with the contest. ``POST /api/v1/contests``
+  takes ``themes``, a list of 1 to 50 themes with ``title``,
+  ``max_photos`` and optionally ``is_series``, and creates the contest and
+  its themes together. ``PATCH /api/v1/contests/{id}`` optionally takes
+  ``themes`` as the contest's whole list: an item with an ``id`` changes
+  that theme, an item without one adds a theme, and a theme that the list
+  leaves out is deleted. Every item states its ``title`` and ``max_photos``,
+  and a value sent unchanged is not a change. A theme belongs to its
+  contest's creator, whoever adds it, and responses list the themes as
+  before.
+* A theme's writes follow the stage of its contest and are refused with 400,
+  and then nothing of the request is stored. An item's errors are keyed by
+  its position in the list, as in ``{"themes": {"1": {"is_series": [...]}}}``:
+  an ``id`` on a new contest, an ``id`` that is not one of the contest's
+  themes or that the list repeats, and a change that the stage keeps fixed.
+  The title changes at any time, ``is_series`` until the contest starts,
+  and ``max_photos`` freely until then, only upwards while entries are open
+  and not after they close. Errors about which themes the list holds come
+  as a list, as in ``{"themes": ["..."]}``, once every item is valid: an
+  empty list, a theme added after entries close, a theme deleted after the
+  contest starts, and the deletion of a theme with submissions. A
+  ``themes`` that is not a list, or a list of more than 50, is refused as
+  ``{"themes": {"non_field_errors": ["..."]}}``.
 * Contests in ``/api/v1/contests`` and ``/api/v1/judging/contests`` carry
   their ``publish_date``. Their dates are written with an offset from UTC,
   and a date without one answers 400. Their ``notice_html`` and

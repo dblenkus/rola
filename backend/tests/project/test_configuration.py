@@ -266,7 +266,8 @@ def test_contest_changes_are_logged_to_the_console():
         handler.setStream(previous_stream)
     assert response.status_code == 200, response.data
     assert console.getvalue() == (
-        f"Account {organizer.pk} changed title of contest {contest.pk}.\n"
+        f"Account {organizer.pk} changed contest {contest.pk}: fields title; "
+        "themes added none, changed none, deleted none.\n"
     )
 
 

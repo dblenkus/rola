@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from rola.accounts.models import Email
 from rola.contests import services
-from rola.contests.models import Contest, Organizer
+from rola.contests.models import Contest, Organizer, Theme
 from tests.factories import create_user, organized_contest
 
 pytestmark = pytest.mark.django_db
@@ -53,6 +53,7 @@ def new_contest(**changes):
         "start_date": (now + timedelta(days=1)).isoformat(),
         "end_date": (now + timedelta(days=2)).isoformat(),
         "publish_date": (now + timedelta(days=3)).isoformat(),
+        "themes": [{"title": "Nature", "max_photos": 4}],
         **changes,
     }
 
@@ -77,8 +78,12 @@ def accounts(db):
 
 
 def snapshot():
-    """Return every stored contest and organizer link, to compare later."""
-    return list(Contest.objects.values()), list(Organizer.objects.values())
+    """Return every stored contest, organizer link and theme, to compare later."""
+    return (
+        list(Contest.objects.values()),
+        list(Organizer.objects.values()),
+        list(Theme.objects.values()),
+    )
 
 
 @pytest.mark.parametrize(
@@ -247,9 +252,11 @@ def test_an_organizer_creates_and_organizes_the_contest(accounts, caplog):
     assert (contest.title, contest.description) == ("New contest", "About")
     assert (contest.club_visible, contest.club_required) == (True, True)
     assert response.json() == client_of(None).get(detail(contest)).json()
+    (theme,) = contest.themes.all()
     assert [record.getMessage() for record in caplog.records] == [
         f"Account {organizer.pk} created contest {contest.pk} with club_required, "
-        "club_visible, description, end_date, publish_date, start_date, title."
+        "club_visible, description, end_date, publish_date, start_date, title, "
+        f"and themes {theme.pk}."
     ]
 
 
@@ -274,7 +281,6 @@ def test_fields_outside_the_contest_values_are_ignored(accounts):
         "user": other.pk,
         "created": "2020-01-01T00:00:00Z",
         "modified": "2020-01-01T00:00:00Z",
-        "themes": [{"title": "Nature", "max_photos": 2, "is_series": False}],
         "header_image": "https://example.org/header.jpg",
         "login_required": True,
         "confirmation_email": email.pk,
@@ -294,7 +300,7 @@ def test_fields_outside_the_contest_values_are_ignored(accounts):
     assert contest.title == "Changed"
     assert contest.user == organizer
     assert list(contest.organizers.all()) == [organizer]
-    assert not contest.themes.exists()
+    assert list(contest.themes.values_list("title", flat=True)) == ["Nature"]
     assert not contest.header_image
     assert contest.login_required is False
     assert contest.confirmation_email is None
@@ -423,7 +429,8 @@ def test_a_change_logs_the_account_the_contest_and_the_fields(accounts, caplog):
 
     assert response.status_code == 200, response.data
     assert [record.getMessage() for record in caplog.records] == [
-        f"Account {organizer.pk} changed description, title of contest {contest.pk}."
+        f"Account {organizer.pk} changed contest {contest.pk}: fields description, "
+        "title; themes added none, changed none, deleted none."
     ]
 
 
