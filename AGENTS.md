@@ -21,7 +21,9 @@ configuration:
   resets and account emails; the password change that the password reset
   and the admin share (`services.py`); the admin site (`sites.py`) and its
   password-change form (`forms.py`).
-- `contests/`: what an organizer sets up: Contest, Theme, Institution.
+- `contests/`: what an organizer sets up: Contest, Theme, Institution, and
+  Organizer, which links a contest to the accounts that manage it
+  (`Contest.objects.managed_by()`, `Contest.is_managed_by()`).
 - `entries/`: what an entrant submits: Author, SubmissionSet, Submission and
   File (a photograph), with `photos.py` (validation, metadata stripping,
   thumbnails, file names), `archive.py` (the contest download) and

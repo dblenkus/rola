@@ -95,6 +95,8 @@ jobs:
           for purpose in ("registration", "password_reset", "existing_account"):
               for name in ("email_subject.txt", "email_body.txt", "email_body.html"):
                   get_template(f"accounts/{purpose}/{name}")
+          for name in ("change_form.html", "change_list.html", "download_forms.html"):
+              get_template(f"admin/entries/contest_download/{name}")
           PY
       - name: Audit the locked runtime dependencies
         run: make backend-audit AUDIT_REQUIREMENTS="$RUNNER_TEMP/audit.txt"

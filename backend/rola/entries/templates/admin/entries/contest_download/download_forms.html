@@ -1,0 +1,7 @@
+{% comment %}
+The forms that the Download buttons submit. They sit after the page's own
+form, because a form cannot hold another one.
+{% endcomment %}
+{% for download in download_forms %}
+<form id="{{ download.id }}" method="post" action="{{ download.action }}" hidden>{% csrf_token %}</form>
+{% endfor %}

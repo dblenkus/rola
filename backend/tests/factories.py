@@ -2,6 +2,7 @@
 
 import io
 import time
+from datetime import timedelta
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -12,7 +13,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from rola.accounts.models import Token, User
-from rola.contests.models import Contest
+from rola.contests.models import Contest, Organizer
 from rola.entries.models import Author, File, Submission, SubmissionSet
 from rola.payments.models import Payment
 
@@ -25,6 +26,29 @@ def create_user(name, *, superuser=False, organizer=False):
     return create(
         f"{name}@example.org", PASSWORD, is_active=True, is_organizer=organizer
     )
+
+
+def organized_contest(*organizers, creator=None, **fields):
+    """Create a contest open for entries, organized by the given accounts.
+
+    The creator is the first organizer unless ``creator`` names another
+    account. The links are created directly, so an account need not be
+    marked as an organizer; ``fields`` override the contest's values.
+    """
+    now = timezone.now()
+    values = {
+        "title": "Organized",
+        "start_date": now - timedelta(days=1),
+        "end_date": now + timedelta(days=1),
+        "publish_date": now + timedelta(days=2),
+        **fields,
+    }
+    if creator is None and organizers:
+        creator = organizers[0]
+    contest = Contest.objects.create(user=creator, **values)
+    for organizer in organizers:
+        Organizer.objects.create(contest=contest, organizer=organizer)
+    return contest
 
 
 def client_sending(authorization):

@@ -152,8 +152,8 @@ audit of the locked runtime dependencies:
 
 The quality job also builds the wheel, installs it with the locked runtime
 dependencies into a clean environment, and checks there that Django starts,
-migrates, queries a model, finds the email templates and loads the Slovenian
-translations.
+migrates, queries a model, finds the email templates and the contest
+admin's download templates, and loads the Slovenian translations.
 
 Frontend checks:
 

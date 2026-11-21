@@ -1,7 +1,7 @@
 """Register accounts and host-managed email templates in the Django admin."""
 
 from django.contrib import admin
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 
@@ -90,6 +90,26 @@ class AccountAdmin(SuperuserOnlyAdmin):
     ) -> bool:
         """Refuse to delete accounts."""
         return False
+
+    def get_search_results(
+        self, request: HttpRequest, queryset: QuerySet[User], search_term: str
+    ) -> tuple[QuerySet[User], bool]:
+        """Offer only marked accounts to the contest admin's organizer autocomplete.
+
+        Django's autocomplete request names the model and field that it
+        fills, so this admin needs no import from the later contests app.
+        """
+        queryset, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        source = (
+            request.GET.get("app_label"),
+            request.GET.get("model_name"),
+            request.GET.get("field_name"),
+        )
+        if source == ("contests", "organizer", "organizer"):
+            queryset = queryset.filter(is_organizer=True)
+        return queryset, may_have_duplicates
 
     def save_model(
         self, request: HttpRequest, obj: User, form: ModelForm, change: bool
