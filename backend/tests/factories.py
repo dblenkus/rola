@@ -19,10 +19,12 @@ from rola.payments.models import Payment
 PASSWORD = "test-only-passphrase-A9!"
 
 
-def create_user(name, *, superuser=False):
+def create_user(name, *, superuser=False, organizer=False):
     """Create an active account with the address ``<name>@example.org``."""
     create = User.objects.create_superuser if superuser else User.objects.create_user
-    return create(f"{name}@example.org", PASSWORD, is_active=True)
+    return create(
+        f"{name}@example.org", PASSWORD, is_active=True, is_organizer=organizer
+    )
 
 
 def client_sending(authorization):

@@ -137,6 +137,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_staff = models.BooleanField(default=False)
 
+    # The database default fills the column of rows that the transfer copies
+    # from the old database, which has no such column.
+    is_organizer = models.BooleanField(default=False, db_default=False)
+
     is_superuser = models.BooleanField(default=False)
 
     is_active = models.BooleanField(default=False)

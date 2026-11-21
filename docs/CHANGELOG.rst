@@ -478,6 +478,12 @@ Deployment changes
   and stored photographs and thumbnails that no upload references, once they
   are a day old. Run it weekly, as "Maintenance" in ``docs/deployment.rst``
   describes; abandoned uploads used to stay stored indefinitely.
+* Superusers mark accounts as organizers in the Django admin's account list,
+  where every other account field is read-only and accounts cannot be added
+  or deleted or get a password, groups or permissions. Only superusers see
+  the accounts and the confirmation emails there, whatever permissions a
+  staff account has, because an email's HTML goes to entrants as it is
+  stored.
 * CI no longer publishes images; they are built on the server.
 
 Fixes

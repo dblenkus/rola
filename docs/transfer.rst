@@ -18,7 +18,7 @@ into them. The transfer writes nothing to the old buckets or media
 directory, and changes the old database only where "Check the old data"
 calls for a fix, so a rollback finds every photograph.
 
-The copied tables have the same columns in the new schema, with nine
+The copied tables have the same columns in the new schema, with ten
 differences that decide how the data is copied:
 
 * The tables have new names, because the apps have new labels (see `Old and
@@ -41,6 +41,10 @@ differences that decide how the data is copied:
   the copied sets get ``NULL``, which the unique constraint
   ``entries_submissionset_unique_upload_key`` on the account and the key
   allows in any number of rows.
+* ``accounts_user`` has a new column, ``is_organizer``, which marks the
+  accounts that organize contests. The old data has no such column, so the
+  copied accounts get the column's database default, false: no account is
+  an organizer after the copy.
 * Renaming a table keeps the names of its sequence, keys and indexes, and
   the old database names them after the old tables. The submission table
   started as ``core_photo``, so its sequence, keys and indexes are named
