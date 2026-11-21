@@ -3,8 +3,17 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InternalAxiosRequestConfig } from 'axios';
+import { onUnexpectedFailure } from '../../../shared/api/client';
 import { loadToken } from '../../../shared/api/token';
-import { blockStorage, serveApi, withStatus } from '../../../test/api';
+import type { CurrentUser } from '../../../shared/api/types';
+import {
+  blockStorage,
+  httpError,
+  serveApi,
+  withStatus,
+} from '../../../test/api';
+import { account } from '../../../test/fixtures';
 import AuthProvider, { userContext } from './AuthProvider';
 import PrivateRoute from './PrivateRoute';
 
@@ -130,7 +139,9 @@ describe('authentication flows', () => {
         stored: null,
       },
     ]);
-    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(
+      adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
+    ).toEqual(['get /users/current', 'delete /tokens/current']);
   });
 
   it.each([
@@ -162,7 +173,11 @@ describe('authentication flows', () => {
     change();
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     expect(screen.getByText('Signed out')).toBeInTheDocument();
-    expect(adapter).not.toHaveBeenCalled();
+    // A session that was valid when the app started has asked for its
+    // account; nothing else is sent.
+    expect(
+      adapter.mock.calls.filter(([config]) => config.url !== '/users/current'),
+    ).toEqual([]);
   });
 
   it('follows a logout in another tab', () => {
@@ -200,5 +215,256 @@ describe('authentication flows', () => {
     );
     expect(screen.getByText('/contest/1/upload')).toBeInTheDocument();
     expect(screen.queryByText('Private content')).not.toBeInTheDocument();
+  });
+});
+
+// What the provider holds about the signed-in account.
+function Account() {
+  const { account, accountStatus, accountError } = useContext(userContext);
+  return (
+    <>
+      <p>Status: {accountStatus}</p>
+      {account && (
+        <p>
+          Account: {account.email}
+          {account.is_organizer && ', organizer'}
+        </p>
+      )}
+      {accountError && <p>Error: {accountError}</p>}
+    </>
+  );
+}
+
+function renderAccount() {
+  render(
+    <AuthProvider>
+      <Session />
+      <Account />
+    </AuthProvider>,
+  );
+}
+
+// Signs another account in from another tab.
+function signInElsewhere(token: string, email: string) {
+  localStorage.setItem(
+    'token',
+    JSON.stringify({ token, expires: '2999-01-01T00:00:00Z', email }),
+  );
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token' }));
+  });
+}
+
+// Holds each account request until the test answers it, with the account
+// that the request's token names.
+function heldAccounts(accounts: Record<string, CurrentUser>) {
+  const held: { authorization: unknown; answer: () => void }[] = [];
+  // Answers the request with the given number, once it has been sent.
+  const answer = async (index: number) => {
+    const request = await vi.waitFor(() => {
+      const request = held[index];
+      if (!request) throw new Error(`Account request ${index} was not sent`);
+      return request;
+    });
+    await act(async () => request.answer());
+  };
+  serveApi({
+    'POST /tokens': () => withStatus(201, token),
+    'DELETE /tokens/current': () => withStatus(204, ''),
+    'GET /users/current': (config: InternalAxiosRequestConfig) =>
+      new Promise((resolve) => {
+        const authorization = config.headers.get('Authorization');
+        held.push({
+          authorization,
+          answer: () => resolve(accounts[String(authorization)]),
+        });
+      }),
+  });
+  return { held, answer };
+}
+
+describe('the signed-in account', () => {
+  it('has none without a session', () => {
+    const adapter = serveApi({});
+    renderAccount();
+    expect(screen.getByText('Status: none')).toBeInTheDocument();
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it('loads the account of a login', async () => {
+    const { held, answer } = heldAccounts({
+      'Bearer example-token': account({
+        email: 'user@example.com',
+        is_organizer: true,
+      }),
+    });
+    const user = userEvent.setup();
+    renderAccount();
+    expect(screen.getByText('Status: none')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Status: loading')).toBeInTheDocument();
+    await answer(0);
+    expect(held.map(({ authorization }) => authorization)).toEqual([
+      'Bearer example-token',
+    ]);
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(
+      screen.getByText('Account: user@example.com, organizer'),
+    ).toBeInTheDocument();
+  });
+
+  it('loads the account of a session opened in another tab', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { held, answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+      'Bearer other-token': account({ email: 'other@example.com' }),
+    });
+    renderAccount();
+    await answer(0);
+    expect(screen.getByText('Account: user@example.com')).toBeInTheDocument();
+
+    signInElsewhere('other-token', 'other@example.com');
+    expect(screen.getByText('Status: loading')).toBeInTheDocument();
+    expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
+    await answer(1);
+    expect(screen.getByText('Account: other@example.com')).toBeInTheDocument();
+    expect(held.map(({ authorization }) => authorization)).toEqual([
+      'Bearer example-token',
+      'Bearer other-token',
+    ]);
+  });
+
+  it('asks once per session', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { held, answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+    });
+    renderAccount();
+    await answer(0);
+    // Another tab changes something other than the session.
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'rola.appearance' }),
+      );
+    });
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(held).toHaveLength(1);
+  });
+
+  it('clears the account on logout', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+    });
+    const user = userEvent.setup();
+    renderAccount();
+    await answer(0);
+    expect(screen.getByText('Account: user@example.com')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(screen.getByText('Status: none')).toBeInTheDocument();
+    expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the account while a new session of it loads', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { held, answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+      'Bearer again-token': account({
+        email: 'user@example.com',
+        is_organizer: true,
+      }),
+    });
+    renderAccount();
+    await answer(0);
+    signInElsewhere('again-token', 'user@example.com');
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(screen.getByText('Account: user@example.com')).toBeInTheDocument();
+    await answer(1);
+    expect(
+      screen.getByText('Account: user@example.com, organizer'),
+    ).toBeInTheDocument();
+    expect(held.map(({ authorization }) => authorization)).toEqual([
+      'Bearer example-token',
+      'Bearer again-token',
+    ]);
+  });
+
+  it('loads the account afresh after a logout', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { held, answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+    });
+    const user = userEvent.setup();
+    renderAccount();
+    await answer(0);
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText('Status: loading')).toBeInTheDocument();
+    expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
+    await answer(1);
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(held).toHaveLength(2);
+  });
+
+  it('follows a logout in another tab and a login there', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+      'Bearer again-token': account({ email: 'user@example.com' }),
+    });
+    renderAccount();
+    await answer(0);
+    localStorage.removeItem('token');
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'token' }));
+    });
+    expect(screen.getByText('Status: none')).toBeInTheDocument();
+    signInElsewhere('again-token', 'user@example.com');
+    expect(screen.getByText('Status: loading')).toBeInTheDocument();
+    await answer(1);
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+  });
+
+  it('drops the answer for a session that has ended', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { answer } = heldAccounts({
+      'Bearer example-token': account({ email: 'user@example.com' }),
+      'Bearer other-token': account({ email: 'other@example.com' }),
+    });
+    const user = userEvent.setup();
+    renderAccount();
+    signInElsewhere('other-token', 'other@example.com');
+    // The ended session's answer arrives last.
+    await answer(1);
+    await answer(0);
+    expect(screen.getByText('Account: other@example.com')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Account: user@example.com'),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    // The login's request is answered only after the logout.
+    await answer(2);
+    expect(screen.getByText('Status: none')).toBeInTheDocument();
+    expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
+  });
+
+  it('says why the account failed to load', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const unexpected = vi.fn();
+    onUnexpectedFailure(unexpected);
+    serveApi({
+      'GET /users/current': (config) => {
+        throw httpError(config, 503);
+      },
+    });
+    renderAccount();
+    expect(
+      await screen.findByText('Error: Request failed. Please try again.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Status: failed')).toBeInTheDocument();
+    expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
+    expect(unexpected).toHaveBeenCalledTimes(1);
   });
 });

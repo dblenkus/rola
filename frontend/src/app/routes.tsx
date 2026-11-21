@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
+import OrganizerRoute from '../features/auth/components/OrganizerRoute';
 import PrivateRoute from '../features/auth/components/PrivateRoute';
 import LoadingProgress from '../shared/ui/LoadingProgress';
 
@@ -15,6 +16,9 @@ interface PageRoute {
   load: () => Promise<{ default: ComponentType }>;
   // Signed-in accounts only; anyone else goes to the login page and back.
   signedIn?: true;
+  // Organizers and superusers only. Implies signedIn; other signed-in
+  // accounts are told that the page is not for them.
+  organizer?: true;
 }
 
 // Every lazily loaded page. The routes and preloadPages both read this list,
@@ -105,11 +109,29 @@ export const pageRoutes: readonly PageRoute[] = [
   },
 ];
 
-const routes = pageRoutes.map(({ path, load, signedIn }) => ({
-  path,
-  Page: lazy(load),
-  signedIn: signedIn === true,
-}));
+type Access = 'public' | 'signedIn' | 'organizer';
+
+const routes = pageRoutes.map(({ path, load, signedIn, organizer }) => {
+  let access: Access = 'public';
+  if (organizer) access = 'organizer';
+  else if (signedIn) access = 'signedIn';
+  return { path, Page: lazy(load), access };
+});
+
+function guarded(page: ReactNode, access: Access): ReactNode {
+  switch (access) {
+    case 'public':
+      return page;
+    case 'signedIn':
+      return <PrivateRoute>{page}</PrivateRoute>;
+    case 'organizer':
+      return (
+        <PrivateRoute>
+          <OrganizerRoute>{page}</OrganizerRoute>
+        </PrivateRoute>
+      );
+  }
+}
 
 // Imports every page's module, so that later navigation needs no download.
 export function preloadPages(): Promise<{ default: ComponentType }[]> {
@@ -126,19 +148,13 @@ const AppRoutes = () => {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/contests" replace />} />
-      {routes.map(({ path, Page, signedIn }) => (
+      {routes.map(({ path, Page, access }) => (
         <Route
           key={path}
           path={path}
           element={
             <Suspense key={path} fallback={<LoadingProgress />}>
-              {signedIn ? (
-                <PrivateRoute>
-                  <Page />
-                </PrivateRoute>
-              ) : (
-                <Page />
-              )}
+              {guarded(<Page />, access)}
             </Suspense>
           }
         />

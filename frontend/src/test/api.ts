@@ -6,6 +6,7 @@ import {
 import { onTestFinished, vi } from 'vitest';
 import { apiBaseURL, apiClient } from '../shared/api/client';
 import type { PaginatedResponse } from '../shared/api/types';
+import { account } from './fixtures';
 
 type Handler = (config: InternalAxiosRequestConfig, url: URL) => unknown;
 
@@ -23,8 +24,13 @@ export function withStatus(status: number, data: unknown): StatusResponse {
 
 // Answers API requests by "METHOD /path", where the path is relative to the
 // API base and excludes the query, which handlers read from `url`. Any other
-// request fails.
-export function serveApi(handlers: Record<string, Handler>) {
+// request fails. The app asks for the signed-in account with every session,
+// so GET /users/current answers an entrant unless the test handles it.
+export function serveApi(ownHandlers: Record<string, Handler>) {
+  const handlers: Record<string, Handler> = {
+    'GET /users/current': () => account(),
+    ...ownHandlers,
+  };
   const adapter = vi.fn<AxiosAdapter>(async (config) => {
     const url = new URL(apiClient.getUri(config), window.location.origin);
     const path = url.pathname.startsWith(`${apiBaseURL}/`)

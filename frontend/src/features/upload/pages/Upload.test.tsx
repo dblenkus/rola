@@ -66,6 +66,15 @@ function uploadApi(overrides: Parameters<typeof serveApi>[0] = {}) {
   });
 }
 
+// The requests the upload form sent, without the app's request for the
+// signed-in account, which goes out before or after the page's own
+// depending on whether the page's code had loaded.
+function uploadRequests(adapter: ReturnType<typeof serveApi>): string[] {
+  return adapter.mock.calls
+    .map(([config]) => `${config.method} ${config.url}`)
+    .filter((request) => request !== 'get /users/current');
+}
+
 async function fillAuthor(user: UserEvent): Promise<void> {
   await user.type(
     await screen.findByRole('textbox', { name: /first name/i }),
@@ -153,9 +162,7 @@ describe('photograph upload', () => {
       screen.getByText(`Your photographs for ${contest.title} were uploaded.`),
     ).toBeInTheDocument();
     expect(screen.queryByText(alreadyReceived)).not.toBeInTheDocument();
-    expect(
-      adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
-    ).toEqual([
+    expect(uploadRequests(adapter)).toEqual([
       'get /contests/1',
       'post /files',
       'post /files',
@@ -1015,8 +1022,6 @@ describe('photograph upload', () => {
         description: /Please enter the date of birth\./,
       }),
     ).toBeInTheDocument();
-    expect(
-      adapter.mock.calls.map(([config]) => `${config.method} ${config.url}`),
-    ).toEqual(['get /contests/1']);
+    expect(uploadRequests(adapter)).toEqual(['get /contests/1']);
   });
 });
