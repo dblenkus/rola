@@ -1,6 +1,7 @@
 """Store contests, their themes and participating institutions."""
 
 from datetime import datetime
+from typing import Any
 
 from django.conf import settings
 from django.contrib import admin
@@ -153,7 +154,7 @@ class Contest(BaseModel):
 
     school_required = models.BooleanField(default=False)
 
-    def save(self, *args, **kwargs):
+    def save(self, *args: Any, **kwargs: Any) -> None:
         """Save Contest instance."""
         if not self.publish_date:
             self.publish_date = self.end_date

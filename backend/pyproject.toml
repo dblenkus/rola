@@ -91,6 +91,7 @@ module = [
     "rola.accounts.services",
     "rola.accounts.forms",
     "rola.accounts.api.throttling",
+    "rola.contests.services",
     "rola.entries.services",
     "rola.entries.photos",
     "rola.entries.archive",

@@ -57,6 +57,37 @@ def test_judging_contests_have_their_own_components(components):
     assert "submission_count" not in components["Theme"]["properties"]
 
 
+CONTEST_PROPERTIES = [
+    "id",
+    "created",
+    "modified",
+    "title",
+    "description",
+    "start_date",
+    "end_date",
+    "publish_date",
+    "themes",
+    "header_image",
+    "notice_html",
+    "confirmation_html",
+    "date_of_birth_required",
+    "club_visible",
+    "club_required",
+    "school_visible",
+    "school_required",
+]
+
+
+@pytest.mark.parametrize("component", ["Contest", "JudgeContest"])
+def test_contests_show_only_the_listed_fields(components, component):
+    properties = components[component]["properties"]
+
+    assert list(properties) == CONTEST_PROPERTIES
+    for name in ("start_date", "end_date", "publish_date"):
+        assert properties[name] == {"type": "string", "format": "date-time"}
+    assert properties["header_image"]["readOnly"] is True
+
+
 def test_counts_and_acceptance_are_typed(components):
     judge_theme = components["JudgeTheme"]["properties"]
     assert judge_theme["rating_count"]["type"] == "integer"

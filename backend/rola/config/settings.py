@@ -170,7 +170,12 @@ LOGGING = {
             "handlers": ["console"],
             "level": "ERROR",
             "propagate": False,
-        }
+        },
+        # The contest writes log one INFO line each, with ids and field names
+        # only, as their audit trail. The rola loggers keep propagating, so
+        # that the tests capture their records; the root logger has no
+        # handler, so nothing is printed twice.
+        "rola": {"handlers": ["console"], "level": "INFO"},
     },
 }
 

@@ -10,9 +10,11 @@ from urllib.parse import urljoin, urlsplit
 import pytest
 from django.test import Client, override_settings
 from django.utils.module_loading import import_string
+from rest_framework.test import APIClient
 
 import rola.config.settings
 from rola.config.environment import boolean
+from tests.factories import create_user, organized_contest
 
 REQUIRED_ENVIRONMENT = {
     "ROLA_SECRET_KEY": "test-only-secret-key",
@@ -241,6 +243,31 @@ def test_server_errors_are_logged_to_the_console():
     assert response.status_code == 500
     assert "Internal Server Error: /api/v1/contests" in console.getvalue()
     assert "RuntimeError: database unavailable" in console.getvalue()
+
+
+@pytest.mark.django_db
+def test_contest_changes_are_logged_to_the_console():
+    organizer = create_user("organizer", organizer=True)
+    contest = organized_contest(organizer)
+    (handler,) = [
+        handler
+        for handler in logging.getLogger("rola").handlers
+        if handler.name == "console"
+    ]
+    client = APIClient()
+    client.force_authenticate(organizer)
+    console = io.StringIO()
+    previous_stream = handler.setStream(console)
+    try:
+        response = client.patch(
+            f"/api/v1/contests/{contest.pk}", {"title": "Changed"}, format="json"
+        )
+    finally:
+        handler.setStream(previous_stream)
+    assert response.status_code == 200, response.data
+    assert console.getvalue() == (
+        f"Account {organizer.pk} changed title of contest {contest.pk}.\n"
+    )
 
 
 def test_static_and_media_urls_are_the_paths_nginx_serves(load_settings):

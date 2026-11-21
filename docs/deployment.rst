@@ -387,7 +387,7 @@ Contest content
 A contest's notice (``notice_html``) and the confirmation text that entrants
 see after an upload (``confirmation_html``) are HTML. The backend cleans both
 with `nh3 <https://nh3.readthedocs.io/>`_ when a contest is saved in the
-Django admin, and keeps only:
+Django admin or written through the API, and keeps only:
 
 * the prose elements: paragraphs, headings from ``h2`` to ``h6``, lists,
   quotes, code, tables, figures, images, links and inline emphasis. ``h1``,
@@ -422,15 +422,22 @@ spread over the rest of the page with its margins.
 
 Whoever can change a contest therefore cannot run script in entrants'
 browsers, but still decides which text, links and images those pages show:
-superusers, in the Django admin, the only place where contests are changed.
-A staff account that is not a superuser sees only the contests that it
-organizes there, and only while it is marked as an organizer. Even with the
-``contests.change_contest`` permission it changes only their header image
-and confirmation email; it cannot add or delete contests, or change their
-texts, dates, themes or organizers. Images may come from any host, which
-then sees the entrant's address. Both texts are optional: a contest without
-a notice shows none, and the page after an upload shows a default
-confirmation text when the contest has none.
+superusers, in the Django admin and through the API, and the accounts
+marked as organizers, through the API, for the contests that they organize.
+Through the API, a contest is created to start in the future, and its
+title, description and both texts change at any time. Its dates and the
+entrant details change only within the rules of its stage: the start date
+and the entrant details until the contest starts, the end date until
+entries close, and the publish date until the results are published. The
+Django admin does not apply these rules. A staff account that is not a
+superuser sees only the contests that it organizes there, and only while it
+is marked as an organizer. Even with the ``contests.change_contest``
+permission it changes only their header image and confirmation email; it
+cannot add or delete contests, or change their texts, dates, themes or
+organizers. Images may come from any host, which then sees the entrant's
+address. Both texts are optional: a contest without a notice shows none,
+and the page after an upload shows a default confirmation text when the
+contest has none.
 
 Payment buttons are not supported for now. The backend removes forms and
 scripts from a confirmation text when it is saved. In an older text, a
@@ -568,7 +575,10 @@ Logs
 nginx and Gunicorn write their access logs to the container output
 (``docker compose logs``). Both record the path without the query string and
 leave out the ``Referer``, because activation and password-reset links carry
-their token in the query. Django logs request errors to the same output.
+their token in the query. Django logs request errors to the same output,
+and a line for each contest that the API creates or changes, with the ids of
+the account and the contest and the names of the changed fields, but not
+their values.
 
 PostgreSQL logs its errors to the same output. ``compose.production.yaml``
 starts it with ``log_error_verbosity=terse`` and
