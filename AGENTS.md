@@ -98,7 +98,8 @@ fixtures in `tests/conftest.py`.
 - `shared/`: `api/` (the axios `client.ts`, `errors.ts`, `token.ts`,
   pagination, `types.ts` and the generated `generated-api.ts`), `ui/` (the
   kit on React Aria Components: `Button`, `TextField`, `DateTimeField`,
-  `NumberField`, `TabNav`, `Page`, `Table`, …), `hooks/`, `utils/`.
+  `NumberField`, `TabNav`, `StepList`, `Page`, `Table`, …), `hooks/`,
+  `utils/`.
 - `features/<feature>/`: `auth`, `contests`, `upload`, `jury`, `results`,
   `admin`, `organizer`, `notifications`. Each has an `api.ts` of named
   functions, and as needed `components/`, `pages/` and `state/`

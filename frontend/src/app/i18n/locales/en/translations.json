@@ -120,6 +120,7 @@
   "ui_pagination_previous": "Go to previous page",
   "ui_pagination_next": "Go to next page",
   "ui_close": "Close",
+  "ui_step_count": "Step {{current}} of {{total}}",
   "contests_contest": "Contest",
   "contests_entries_close": "Entries close",
   "contests_entries_closed": "Entries closed",
