@@ -24,7 +24,7 @@ function renderPage() {
             <Route path="/organizer/contests" element={<ShownPath />} />
             <Route path="/organizer/contests/new" element={<NewContest />} />
             <Route
-              path="/organizer/contests/:contestId"
+              path="/organizer/contests/:contestId/themes"
               element={<ShownPath />}
             />
           </Routes>
@@ -124,7 +124,7 @@ describe('new contest', () => {
     ).toBeInTheDocument();
   });
 
-  it('creates the contest with its moments as instants, then opens it', async () => {
+  it('creates the contest with its moments as instants, then opens its themes', async () => {
     const adapter = serveApi({
       'POST /contests': (config) =>
         withStatus(201, {
@@ -155,7 +155,7 @@ describe('new contest', () => {
     await save(user);
 
     expect(
-      await screen.findByText('At /organizer/contests/9'),
+      await screen.findByText('At /organizer/contests/9/themes'),
     ).toBeInTheDocument();
     expect(posts(adapter)).toEqual([
       {
@@ -366,7 +366,7 @@ describe('new contest', () => {
 
     await finishCreate();
     expect(
-      await screen.findByText('At /organizer/contests/9'),
+      await screen.findByText('At /organizer/contests/9/themes'),
     ).toBeInTheDocument();
     expect(posts(adapter)).toHaveLength(1);
   });

@@ -144,7 +144,7 @@ describe('manage contest', () => {
       within(tabs)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Details']);
+    ).toEqual(['Details', 'Themes']);
     expect(within(tabs).getByRole('link', { name: 'Details' })).toHaveAttribute(
       'aria-current',
       'page',
