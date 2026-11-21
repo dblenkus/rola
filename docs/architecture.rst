@@ -17,14 +17,16 @@ holds the project configuration and one Django app per domain:
    configuration and the WSGI application. It is not an app.
 ``rola.common``
    The base model and serializer, the shared permissions, the id filters, the
-   pagination, and the ``readinesscheck`` command that the container health
-   check runs.
+   pagination, the sanitizer for the HTML that organizers write, and the
+   ``readinesscheck`` command that the container health check runs.
 ``rola.accounts``
    Accounts: registration, activation, token login, password recovery and the
    account emails. It also installs the admin site, whose login and password
    change share the API login's rate limit.
 ``rola.contests``
-   What an organizer sets up: contests, themes and institutions.
+   What an organizer sets up: contests, themes and institutions, the links
+   between a contest and its organizers, and the rules of each stage of a
+   contest for changing it and its themes.
 ``rola.entries``
    What an entrant submits: authors, submission sets, submissions and their
    photographs, with the upload rules, the photograph processing and the
@@ -61,6 +63,30 @@ at once and leaves the account's other tokens valid. The token is
 stores its SHA-256 digest instead of the token, so a token cannot be read from
 the database or from a copy of it.
 
+An account has up to four roles. Every active account is an entrant, who
+enters open contests and sees its own entries. A judge is an account that a
+``Judge`` row names for a contest, and rates its submissions while the
+contest is in judging. An organizer is an account that a superuser marks with
+``is_organizer`` in the Django admin. It creates contests and manages those
+that an ``Organizer`` row links it to; a contest may have several
+organizers, and only a superuser adds or removes them. A superuser manages
+every contest, and is alone in managing accounts, organizers, submissions and
+payments. ``GET /api/v1/users/current`` tells the frontend an account's
+roles.
+
+Which contests an account manages is one rule,
+``Contest.objects.managed_by()``: every contest for a superuser, and for an
+active account marked as an organizer the contests linked to it. Unmarking
+an account therefore revokes its contests at once and keeps the links for
+when it is marked again. ``Contest.is_managed_by()`` checks one contest
+against the same rule. The API's ``ContestPermission`` lets anyone read
+contests and themes, an organizer or a superuser create a contest, and only
+an account that manages a contest change it or its themes. The services in
+``rola.contests.services`` then apply the rules of the contest's stage. The
+contest admin and its download apply the same rule, and the jury workflow
+and participant messaging are to reuse it, so that an organizer's access is
+decided in one place.
+
 PostgreSQL holds all state. The ``rola_cache`` table, created by
 ``createcachetable``, keeps the rate-limit counters, so every Gunicorn worker
 sees the same counts. Sessions, which only the Django admin uses, are stored
@@ -93,9 +119,9 @@ session that ends in another way, such as by expiry, sends no request.
    Code that knows no feature: the API client and types, the component kit,
    hooks and utilities.
 ``features``
-   ``auth``, ``contests``, ``upload``, ``jury``, ``results``, ``admin`` and
-   ``notifications``. Each holds its API calls in ``api.ts``, and its
-   components, pages and Redux Toolkit slices.
+   ``auth``, ``contests``, ``upload``, ``jury``, ``results``, ``admin``,
+   ``organizer`` and ``notifications``. Each holds its API calls in
+   ``api.ts``, and its components, pages and Redux Toolkit slices.
 ``test``
    Fixtures, API mocks and the test setup.
 ``sw.ts``
@@ -150,6 +176,20 @@ boundary, an error boundary around the routes shows a page that failed to
 render with a reload button, and an unknown address shows "Page not found".
 Each page has one ``h1`` and its own document title, and after a navigation
 focus moves to the page's ``main``.
+
+The organizer section, under ``/organizer/contests``, lists the contests an
+account manages, creates contests, and changes a contest's details, themes
+and texts on a tab each. The frontend loads the signed-in account's roles
+once per login token, shows the section's entry in the account menu to
+organizers and superusers, and shows other accounts a page that says the
+section is for organizers only. The server stays the authority: the guard
+only spares other accounts forms that the API would refuse. The section keeps
+its state in its pages instead of the Redux store. Its forms check the
+rules of the contest's stage before they send a change, with copies of the
+backend's rules in ``features/organizer`` (``stage.ts``,
+``contestRules.ts`` and ``themeRules.ts``), show the values that the stage
+keeps fixed as read-only with the reason, and send only the changed fields.
+The dates are entered and shown in the browser's time zone and sent in UTC.
 
 The service worker, built from ``src/sw.ts`` by ``vite-plugin-pwa``,
 precaches the build output: scripts, styles, fonts, icons,

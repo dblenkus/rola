@@ -381,6 +381,74 @@ site's root, such as the icons and the manifest, keep
 be cached for a year, carry a nonce as well; that does no harm, because a
 browser applies only the document's policy to the page.
 
+Organizers
+==========
+
+Organizers set up contests in the app's organizer section, under "Organize
+contests" in the account menu, at ``/organizer/contests``. There they create
+contests, and change the details, the themes, the notice and the
+confirmation text of the contests that they organize. Superusers see the
+section too, for every contest. An organizer needs neither a staff account
+nor the Django admin.
+
+A superuser marks an account as an organizer in the Django admin, at
+``/django-admin/accounts/user/``, by ticking "Is organizer" on its page; the
+list filters on the flag. The account must be active. An organizer who
+creates a contest becomes its organizer. A contest created by a superuser,
+in the app or in the Django admin, has no organizers until a superuser adds
+them.
+
+A contest may have several organizers, who all manage it alike. A superuser
+adds and removes them in the contest's Django admin page, under
+"Organizers", whose search offers only the accounts marked as organizers.
+Organizers cannot add other organizers. Each change that an organizer makes
+in the app is logged (see `Logs`_), and the contest's ``modified`` time
+records the latest.
+
+Unmarking an account, or deactivating it, takes away every contest it
+organizes at once, in the organizer section, the API and the Django admin
+alike. Its links to contests stay, and the contest admin still saves a
+contest with such a link, so marking the account again gives it back the
+same contests. To take one contest from an organizer,
+remove the organizer from that contest instead.
+
+The Django admin shows and takes the dates in UTC, the server's time zone.
+The organizer section shows and takes them in the time zone of the viewer's
+browser, and names that zone next to the dates. A contest that starts at
+10:00 in Ljubljana in summer therefore starts at 08:00 in the Django admin.
+
+In the organizer section and the API, a contest's stage decides what can
+change, so that no change moves a contest back to an earlier stage or
+breaks the rules for the entries already made. A new contest's entries
+close in the future and after they open, and its results are published no
+earlier than its entries close. Its start date may have passed, for example
+midnight of the current day, and then its entries open at once. Then:
+
+* the title, the description and both texts change in every stage;
+* the start date and what the upload form asks of entrants change until
+  the contest starts, the end date until entries close, and the publish
+  date until the results are published. The end and publish dates change
+  only to a moment in the future, the start date also to one that has
+  passed, and the three keep their order. A required club or school
+  must also be visible;
+* themes are added until entries close, and deleted only until the contest
+  starts, while no entry can exist. A theme's title changes in every stage,
+  and whether it is a series until the contest starts. Its number of
+  photographs, from 1 to 100, changes freely until the contest starts, only
+  rises while entries are open, and stays fixed once they close.
+
+The Django admin does not apply these rules for superusers, apart from a
+required club or school being visible and a theme's number of photographs
+being from 1 to 100. A superuser can change any date, the entrant details
+and the themes there in any stage, even where that breaks the rules for the
+entries already made, so change a running contest in the organizer section
+where possible. A staff account that is not a superuser sees only the
+contests that it organizes there, and only while it is marked as an
+organizer. Even with the ``contests.change_contest`` permission it changes
+only their header image and confirmation email, the two settings that the
+organizer section does not offer yet; it cannot add or delete contests, or
+change their texts, dates, themes or organizers.
+
 Contest content
 ===============
 
@@ -423,21 +491,12 @@ spread over the rest of the page with its margins.
 Whoever can change a contest therefore cannot run script in entrants'
 browsers, but still decides which text, links and images those pages show:
 superusers, in the Django admin and through the API, and the accounts
-marked as organizers, through the API, for the contests that they organize.
-Through the API, a contest is created to start in the future, and its
-title, description and both texts change at any time. Its dates and the
-entrant details change only within the rules of its stage: the start date
-and the entrant details until the contest starts, the end date until
-entries close, and the publish date until the results are published. The
-Django admin does not apply these rules. A staff account that is not a
-superuser sees only the contests that it organizes there, and only while it
-is marked as an organizer. Even with the ``contests.change_contest``
-permission it changes only their header image and confirmation email; it
-cannot add or delete contests, or change their texts, dates, themes or
-organizers. Images may come from any host, which then sees the entrant's
-address. Both texts are optional: a contest without a notice shows none,
-and the page after an upload shows a default confirmation text when the
-contest has none.
+marked as organizers, through the API, for the contests that they organize
+(see `Organizers`_). A staff account that is not a superuser cannot change
+the texts in the Django admin. Images may come from any host, which then
+sees the entrant's address. Both texts are optional: a contest without a
+notice shows none, and the page after an upload shows a default
+confirmation text when the contest has none.
 
 Payment buttons are not supported for now. The backend removes forms and
 scripts from a confirmation text when it is saved. In an older text, a
@@ -576,8 +635,9 @@ nginx and Gunicorn write their access logs to the container output
 (``docker compose logs``). Both record the path without the query string and
 leave out the ``Referer``, because activation and password-reset links carry
 their token in the query. Django logs request errors to the same output,
-and a line for each contest that the API creates or changes, with the ids of
-the account and the contest and the names of the changed fields, but not
+a line for each contest that the API creates or changes, and a line for each
+theme that it adds, changes or deletes. A line holds the ids of the account,
+the contest and the theme, and the names of the changed fields, but not
 their values.
 
 PostgreSQL logs its errors to the same output. ``compose.production.yaml``

@@ -408,7 +408,8 @@ Interface changes
   description, the three dates in the browser's time zone, and what the
   upload form asks of entrants. The form checks the dates and the entrant
   details before it sends them, and shows what the server refuses at the
-  field it names.
+  field it names. Another account that opens the section's pages is told
+  that they are for organizers only.
 * Each contest in the organizer's list opens a page with its stage, a link
   to its public page and its details, where the organizer changes the
   title, the description, the dates and the entrant details. A date can
@@ -418,6 +419,12 @@ Interface changes
   starts. The page shows what
   its stage keeps fixed as read-only, with the reason, and a save sends only
   the changed values.
+* The contest page's Themes tab adds, renames and deletes a contest's
+  themes and sets each one's number of photographs and whether it is a
+  series, one theme at a time. It offers only what the contest's stage
+  allows: everything before the contest starts, adding, renaming and a
+  higher number of photographs while entries are open, and renaming after
+  they close. Deleting a theme asks for confirmation.
 * The contest page's Texts tab edits the notice and the confirmation as
   HTML, in every stage, each beside a preview that shows it as the contest's
   pages will. A save sends only the changed texts, and a field whose HTML

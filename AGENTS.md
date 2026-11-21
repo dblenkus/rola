@@ -96,12 +96,15 @@ fixtures in `tests/conftest.py`.
   `locales/sl`), `sentry.ts`.
 - `shared/`: `api/` (the axios `client.ts`, `errors.ts`, `token.ts`,
   pagination, `types.ts` and the generated `generated-api.ts`), `ui/` (the
-  kit on React Aria Components: `Button`, `TextField`, `Page`, `Table`, …),
-  `hooks/`, `utils/`.
+  kit on React Aria Components: `Button`, `TextField`, `DateTimeField`,
+  `NumberField`, `TabNav`, `Page`, `Table`, …), `hooks/`, `utils/`.
 - `features/<feature>/`: `auth`, `contests`, `upload`, `jury`, `results`,
   `admin`, `organizer`, `notifications`. Each has an `api.ts` of named
   functions, and as needed `components/`, `pages/` and `state/`
   (`reducer.ts` holds the slice, `actions.ts` the thunks and selectors).
+  `organizer` keeps its state in its pages, and its `stage.ts`,
+  `contestRules.ts` and `themeRules.ts` copy the stage rules of
+  `contests/services.py`: change them together.
 - `test/`: fixtures, API mocks, setup and app test helpers. Tests sit next to
   the code they cover as `*.test.ts(x)`.
 - `sw.ts`: the service worker, built by `vite-plugin-pwa`.
@@ -114,12 +117,12 @@ any feature file.
 Styling: the design system's classes and tokens, no MUI or CSS-in-JS. A
 component's CSS sits beside it, with classes prefixed `ui-` in `shared/ui/`,
 `shell-` in `app/layout/`, `pwa-` in `app/pwa/`, and the feature's name in a
-feature (`upload-`, `jury-`, …). Colours are tokens, never literals, and
-every page works in both themes. The dark theme turns the swatches around
-(`--ink` is light there, `--paper` dark); what must keep the light values,
-as the judge's scoring view does, sits inside `data-theme="light"`. In code
-and in the interface the setting is the "appearance": a theme is part of a
-contest.
+feature (`upload-`, `jury-`, `organizer-`, …). Colours are tokens, never
+literals, and every page works in both themes. The dark theme turns the
+swatches around (`--ink` is light there, `--paper` dark); what must keep the
+light values, as the judge's scoring view does, sits inside
+`data-theme="light"`. In code and in the interface the setting is the
+"appearance": a theme is part of a contest.
 
 ## Where new code goes
 
@@ -128,6 +131,11 @@ contest.
   `QuerySet`.
 - Rule on writes: the app's `services.py`, called from the view. Access rule:
   the app's `api/permissions.py`.
+- Organizer access: which contests an account manages is only ever
+  `Contest.objects.managed_by()` or `Contest.is_managed_by()`, and the API
+  checks it with `ContestPermission`; reuse them instead of comparing
+  `contest.user` or the flags. An organizer-only page sets `organizer: true`
+  in `pageRoutes`, which wraps it in `OrganizerRoute`.
 - Endpoint: a viewset in the app's `api/views.py` with its serializer, and a
   line in the app's `api/routes.py`.
 - Management command: the app's `management/commands/`.

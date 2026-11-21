@@ -32,6 +32,13 @@ http://localhost:8080/django-admin/:
 
    docker compose exec backend python manage.py createsuperuser
 
+The superuser also opens the app's organizer section, "Organize contests"
+in the account menu, for every contest. To try the section as an organizer,
+register a second account in the app, activate it with the link in the
+backend log, and tick "Is organizer" on its page at
+http://localhost:8080/django-admin/accounts/user/. Its contests are the ones
+it creates and the ones whose admin page lists it under "Organizers".
+
 Account emails are printed to the backend log (``docker compose logs
 backend``). Sentry reporting stays off unless ``.env`` sets
 ``VITE_SENTRY_DSN``. Put only this variable in a development ``.env``: the
@@ -181,7 +188,11 @@ included.
 jsdom applies no stylesheet, and the DOM does not change with the viewport
 width, so no test sees the layout. Check a change to the layout by hand, in
 the browser's responsive mode, at 320, 390, 430, 768, 1024, 1280 and 1440
-pixels wide, and at 200 % zoom.
+pixels wide, and at 200 % zoom. A change to the kit's form controls or to
+the organizer section also needs its pages checked as an organizer (see
+`Development stack`_): the contest list, the new contest form, and a
+contest's Details, Themes and Texts tabs, in both appearances and before
+and after the contest's start date.
 
 The API contract job regenerates both generated files (see `API contract`_)
 and fails if either differs from the committed one; ``make api-contract``
