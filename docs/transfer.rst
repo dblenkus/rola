@@ -768,9 +768,9 @@ Copy the data
           "SELECT count(DISTINCT c.user_id) FROM contests_contest c JOIN accounts_user u ON u.internal_id = c.user_id WHERE u.is_staff AND NOT u.is_superuser"
 
    These accounts change only the header image and the confirmation email
-   of their contests in the Django admin from now on, and only superusers
-   assign organizers to contests (see "Contest content" in
-   :doc:`deployment`).
+   of their contests in the Django admin from now on, and their details,
+   themes and texts in the app's organizer section. Only superusers assign
+   organizers to contests (see "Organizers" in :doc:`deployment`).
 
 #. If the photographs were on disk, store them in the new stack's media
    storage: the media bucket with ``ROLA_USE_S3`` on, the ``media`` volume
