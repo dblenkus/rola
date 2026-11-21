@@ -1,0 +1,175 @@
+import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import Button from '../../../shared/ui/Button';
+import type { ThemeRequest } from '../../../shared/api/types';
+import SanitizedHtml from '../../../shared/ui/SanitizedHtml';
+import { formatDateTime } from '../../../shared/utils/formatDate';
+import { dateFields, type ContestDraft } from '../contestRules';
+import { textFields, textKeys, type TextsDraft } from './TextFields';
+import './ContestReview.css';
+
+// The part of a new contest that a section of the review shows, and the
+// step that edits it.
+export type ReviewPart = 'details' | 'themes' | 'texts';
+
+interface ContestReviewProps {
+  contest: ContestDraft;
+  // The themes as the request sends them.
+  themes: readonly ThemeRequest[];
+  texts: TextsDraft;
+  onEdit: (part: ReviewPart) => void;
+}
+
+// What the entrants are asked for a detail that can be required.
+function detailKey(visible: boolean, required: boolean): string {
+  if (required) return 'organizer_review_required';
+  return visible ? 'organizer_review_optional' : 'organizer_review_not_asked';
+}
+
+// A new contest as it will be created, a section for each step that edits
+// a part of it, each with an Edit button that goes back to that step. The
+// dates are in the browser's time zone and the interface's language.
+export default function ContestReview({
+  contest,
+  themes,
+  texts,
+  onEdit,
+}: ContestReviewProps) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'sl' ? 'sl' : 'en';
+  const none = (
+    <span className="organizer-review__none">{t('organizer_review_none')}</span>
+  );
+
+  return (
+    <div className="organizer-review">
+      <ReviewSection
+        title={t('organizer_tab_details')}
+        editLabel={t('organizer_review_edit_details')}
+        onEdit={() => onEdit('details')}
+      >
+        <dl className="organizer-review__list">
+          <Item term={t('organizer_title')}>{contest.title}</Item>
+          <Item term={t('organizer_description')}>
+            {contest.description.trim() ? (
+              <span className="organizer-review__text">
+                {contest.description}
+              </span>
+            ) : (
+              none
+            )}
+          </Item>
+          {dateFields.map((field) => {
+            const value = contest[field];
+            return (
+              <Item key={field} term={t(`organizer_${field}`)}>
+                {value === null ? none : formatDateTime(value, language)}
+              </Item>
+            );
+          })}
+          <Item term={t('organizer_review_date_of_birth')}>
+            {t(
+              contest.date_of_birth_required
+                ? 'organizer_review_required'
+                : 'organizer_review_optional',
+            )}
+          </Item>
+          <Item term={t('organizer_review_club')}>
+            {t(detailKey(contest.club_visible, contest.club_required))}
+          </Item>
+          <Item term={t('organizer_review_school')}>
+            {t(detailKey(contest.school_visible, contest.school_required))}
+          </Item>
+        </dl>
+      </ReviewSection>
+
+      <ReviewSection
+        title={t('organizer_tab_themes')}
+        editLabel={t('organizer_review_edit_themes')}
+        onEdit={() => onEdit('themes')}
+      >
+        <ul className="organizer-review__themes">
+          {themes.map((theme, index) => (
+            <li key={index} className="organizer-review__theme">
+              <span className="organizer-review__theme-title body">
+                {theme.title}
+              </span>
+              <span className="organizer-review__theme-facts small">
+                {[
+                  t('organizer_review_photos', { count: theme.max_photos }),
+                  ...(theme.is_series === true
+                    ? [t('organizer_theme_series')]
+                    : []),
+                ].join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </ReviewSection>
+
+      <ReviewSection
+        title={t('organizer_tab_texts')}
+        editLabel={t('organizer_review_edit_texts')}
+        onEdit={() => onEdit('texts')}
+      >
+        <dl className="organizer-review__list">
+          {textFields.map((field) => (
+            <Item key={field} term={t(textKeys[field].heading)}>
+              {texts[field].trim() ? (
+                <div className="organizer-review__html">
+                  <SanitizedHtml html={texts[field]} />
+                </div>
+              ) : (
+                none
+              )}
+            </Item>
+          ))}
+        </dl>
+      </ReviewSection>
+    </div>
+  );
+}
+
+function ReviewSection({
+  title,
+  editLabel,
+  onEdit,
+  children,
+}: {
+  title: string;
+  // Names the Edit button for assistive technology by what it edits.
+  editLabel: string;
+  onEdit: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <section className="organizer-review__section" aria-labelledby={id}>
+      <div className="rl-section-head">
+        <h3 id={id} className="rl-section-head__title h4">
+          {title}
+        </h3>
+        <Button
+          variant="quiet"
+          size="small"
+          aria-label={editLabel}
+          onPress={onEdit}
+        >
+          {t('organizer_review_edit')}
+        </Button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Item({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="organizer-review__item">
+      <dt className="organizer-review__term small">{term}</dt>
+      <dd className="organizer-review__value body">{children}</dd>
+    </div>
+  );
+}

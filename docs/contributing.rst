@@ -190,7 +190,7 @@ width, so no test sees the layout. Check a change to the layout by hand, in
 the browser's responsive mode, at 320, 390, 430, 768, 1024, 1280 and 1440
 pixels wide, and at 200 % zoom. A change to the kit's form controls or to
 the organizer section also needs its pages checked as an organizer (see
-`Development stack`_): the contest list, the new contest form, and a
+`Development stack`_): the contest list, each step of a new contest, and a
 contest's Details, Themes and Texts tabs, in both appearances and before
 and after the contest's start date.
 

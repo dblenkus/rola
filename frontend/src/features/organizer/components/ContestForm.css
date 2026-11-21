@@ -1,39 +1,9 @@
 /*
- * The contest form: its sections one under another in a column of at most
- * 720 px, each under a section head, with the fields at most 480 px wide.
+ * The contest form: its sections (ContestFields) in a column of at most
+ * 720 px, its messages and the Save bar under them.
  */
 .organizer-form {
   max-width: 720px;
-}
-
-.organizer-form__section + .organizer-form__section {
-  margin-top: var(--space-8);
-}
-
-.organizer-form__note {
-  margin: var(--space-3) 0 0;
-  color: var(--text-muted);
-}
-
-.organizer-form__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: 480px;
-  margin-top: var(--space-4);
-}
-
-.organizer-form__choices {
-  display: flex;
-  flex-direction: column;
-  margin-top: var(--space-2);
-}
-
-/* Whether a detail is asked for, and beside it whether it is required. */
-.organizer-form__pair {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-6);
 }
 
 .organizer-form__message {
