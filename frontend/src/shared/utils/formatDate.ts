@@ -38,12 +38,18 @@ export function formatDate(date: Date, language: DateLanguage): string {
   return [day, englishMonth.format(date), year].join(NBSP);
 }
 
-// The date and the time as Rola writes them, in the browser's time zone:
-// the date as formatDate writes it, a comma, and the 24-hour time without a
-// leading zero on the hour, "20. 11. 2026, 18:18" and "20 Nov 2026, 18:18".
-export function formatDateTime(date: Date, language: DateLanguage): string {
+// The time as Rola writes it in both languages, in the browser's time zone:
+// 24-hour, without a leading zero on the hour, "18:18" and "7:04".
+export function formatTime(date: Date): string {
   const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${formatDate(date, language)},${NBSP}${date.getHours()}:${minutes}`;
+  return `${date.getHours()}:${minutes}`;
+}
+
+// The date and the time as Rola writes them, in the browser's time zone:
+// the date as formatDate writes it, a comma, and the time as formatTime
+// writes it, "20. 11. 2026, 18:18" and "20 Nov 2026, 18:18".
+export function formatDateTime(date: Date, language: DateLanguage): string {
+  return `${formatDate(date, language)},${NBSP}${formatTime(date)}`;
 }
 
 // Whole calendar days from `now` to `date` in the browser's time zone: 0 on

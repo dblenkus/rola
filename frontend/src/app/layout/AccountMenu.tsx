@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
-import { userContext } from '../../features/auth';
+import { useCanOrganize, userContext } from '../../features/auth';
 import { uploadReset } from '../../features/upload/state/actions';
 import Icon, { type IconName } from '../../shared/ui/Icon';
 import Menu, { type MenuEntry } from '../../shared/ui/Menu';
@@ -17,8 +17,8 @@ const appearanceIcons: Record<Appearance, IconName> = {
 };
 
 // The account button: registration and login when signed out; the account's
-// initial, its email on wide screens, and logout when signed in. Both offer
-// the appearance.
+// initial, its email on wide screens, the organizer section for organizers,
+// and logout when signed in. Both offer the appearance.
 export default function AccountMenu() {
   const user = useContext(userContext);
   const dispatch = useAppDispatch();
@@ -26,6 +26,7 @@ export default function AccountMenu() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [appearance, setAppearance] = useAppearance();
+  const canOrganize = useCanOrganize();
   const email = user.isLoggedIn() ? user.user?.email : undefined;
 
   const items: MenuEntry[] =
@@ -41,6 +42,17 @@ export default function AccountMenu() {
           },
         ]
       : [
+          // The organizer section has no place in the main navigation,
+          // whose phone tab bar has room for three entries only.
+          ...(canOrganize
+            ? [
+                {
+                  id: 'organizer',
+                  label: t('organizer_menu'),
+                  href: '/organizer/contests',
+                },
+              ]
+            : []),
           { id: 'profile', label: t('profile') },
           {
             id: 'logout',

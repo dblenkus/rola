@@ -1,0 +1,110 @@
+/*
+ * The organizer's contest list, after the design system's ContestRow: four
+ * columns on wide screens (the contest, its stage, the theme count and the
+ * key date at the right), aligned on the first baselines. Narrower screens
+ * stack the cells in two columns, and phones in one; the DOM is the same at
+ * every width.
+ */
+.organizer-contest-list__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organizer-contest-row {
+  grid-template-areas: 'contest stage facts date';
+}
+
+.organizer-contest-row__title {
+  grid-area: contest;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+/* The name link is as tall as the title's 24 px line, a full pointer
+   target; an inline link would be only as tall as its glyphs. */
+.organizer-contest-row__title .rl-contest-row__name {
+  display: inline-block;
+}
+
+.organizer-contest-row__stage {
+  grid-area: stage;
+}
+
+.organizer-contest-row__stage .rl-contest-row__stage-name {
+  margin: 0;
+}
+
+.organizer-contest-row__facts {
+  grid-area: facts;
+  margin: 0;
+}
+
+/* The label over the date over the time, right-aligned. */
+.organizer-contest-row__date {
+  grid-area: date;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+}
+
+/* compact: the contest and its key date over the stage and the themes. */
+@media (width < 64rem) {
+  .organizer-contest-list {
+    --rl-contest-columns: minmax(0, 1fr) auto;
+  }
+
+  .organizer-contest-row {
+    grid-template-areas:
+      'contest date'
+      'stage facts';
+    row-gap: var(--space-3);
+  }
+
+  .organizer-contest-row__facts {
+    text-align: right;
+  }
+}
+
+/* phone: one column, every cell from the left. */
+@media (width < 40rem) {
+  .organizer-contest-list {
+    --rl-contest-columns: minmax(0, 1fr);
+  }
+
+  /* The page margin already sets the row in from the screen's edge. */
+  .organizer-contest-row,
+  .organizer-contest-list .rl-contest-list__section {
+    padding-inline: 0;
+  }
+
+  .organizer-contest-row {
+    grid-template-areas:
+      'contest'
+      'stage'
+      'facts'
+      'date';
+    row-gap: var(--space-2);
+  }
+
+  /* The name's 24 px line grows to the 44 px tap target without moving. */
+  .organizer-contest-row__title .rl-contest-row__name {
+    padding-block: calc((var(--touch-target) - 24px) / 2);
+    margin-block: calc((var(--touch-target) - 24px) / -2);
+  }
+
+  .organizer-contest-row__facts {
+    text-align: left;
+  }
+
+  /* One line: label, date, time. */
+  .organizer-contest-row__date {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+    text-align: left;
+  }
+}

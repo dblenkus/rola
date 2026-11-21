@@ -21,6 +21,7 @@ export type SubmissionSet = Schemas['SubmissionSet'];
 export type Theme = Schemas['Theme'];
 export type JuryTheme = Schemas['JudgeTheme'];
 export type Contest = Schemas['Contest'];
+export type ContestRequest = Schemas['ContestRequest'];
 export type JuryContest = Schemas['JudgeContest'];
 export type JurySubmission = Schemas['JudgeSubmission'];
 export type Payment = Schemas['Payment'];
