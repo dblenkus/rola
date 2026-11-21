@@ -2,12 +2,17 @@
 
 from datetime import datetime
 
+from django.conf import settings
 from django.contrib import admin
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Count
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from rola.accounts.models import User
 from rola.common.models import BaseModel
 
 
@@ -43,6 +48,22 @@ class ContestQuerySet(models.QuerySet):
     def results_published(self):
         """Return contests whose results are published."""
         return self.filter(publish_date__lte=timezone.now())
+
+    def managed_by(self, user: User | AnonymousUser) -> ContestQuerySet:
+        """Return the contests that the account may manage.
+
+        A superuser manages every contest. Any other account manages the
+        contests it is an organizer of, and only while it is active and
+        marked as an organizer, so unmarking an account revokes its contests
+        without removing the links.
+        """
+        if isinstance(user, AnonymousUser) or not user.is_active:
+            return self.none()
+        if user.is_superuser:
+            return self.all()
+        if not user.is_organizer:
+            return self.none()
+        return self.filter(organizers=user)
 
 
 class Contest(BaseModel):
@@ -114,6 +135,14 @@ class Contest(BaseModel):
         "accounts.Email", null=True, blank=True, on_delete=models.SET_NULL
     )
 
+    #: accounts that manage the contest, besides superusers
+    organizers = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        through="Organizer",
+        related_name="organized_contests",
+        blank=True,
+    )
+
     date_of_birth_required = models.BooleanField(default=False)
 
     club_visible = models.BooleanField(default=False)
@@ -152,6 +181,36 @@ class Contest(BaseModel):
             now = timezone.now()
         return self.start_date <= now <= self.end_date and now < self.publish_date
 
+    def has_started(self, now: datetime | None = None) -> bool:
+        """Check whether the contest has reached its start date.
+
+        :param now: The moment to check, the current time by default.
+        """
+        if now is None:
+            now = timezone.now()
+        return self.start_date <= now
+
+    def has_closed(self, now: datetime | None = None) -> bool:
+        """Check whether entries have closed for good.
+
+        Entries close after the end date, or at the publish date if the
+        results are published first, the same instants at which
+        :meth:`accepts_entries` stops accepting them.
+
+        :param now: The moment to check, the current time by default.
+        """
+        if now is None:
+            now = timezone.now()
+        return now > self.end_date or now >= self.publish_date
+
+    def is_managed_by(self, user: User | AnonymousUser) -> bool:
+        """Check whether the account may manage the contest.
+
+        :param user: The account to check, as :meth:`ContestQuerySet.managed_by`
+            decides.
+        """
+        return type(self).objects.managed_by(user).filter(pk=self.pk).exists()
+
     def results_published(self):
         """Check whether the contest's results are published."""
         return self.publish_date <= timezone.now()
@@ -160,6 +219,67 @@ class Contest(BaseModel):
     def number_of_photos(self):
         """Return number of photos submitted to the current contest."""
         return self.themes.aggregate(count=Count("submission"))["count"]
+
+
+class Organizer(models.Model):
+    """Link a contest to an account that manages it.
+
+    Not a :class:`~rola.common.models.BaseModel`: its ``user`` would delete
+    the link together with the account that added it.
+    """
+
+    class Meta:
+        """Organizer Meta options."""
+
+        verbose_name = _("organizer")
+        verbose_name_plural = _("organizers")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contest", "organizer"],
+                name="contests_unique_contest_organizer",
+                violation_error_message=(
+                    "This account is already an organizer of this contest."
+                ),
+            ),
+        ]
+
+    contest = models.ForeignKey(
+        Contest, on_delete=models.CASCADE, related_name="organizer_links"
+    )
+
+    organizer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    #: date when the account became an organizer of the contest
+    created = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        """Return the organizer's email address."""
+        return str(self.organizer)
+
+    def clean(self) -> None:
+        """Refuse to link a contest to an account that is not marked as an organizer.
+
+        The check applies to a new link and to a link moved to another
+        account. A link that keeps its account stays valid after the account
+        is unmarked, so that the contest can still be saved; the account
+        manages nothing until it is marked again.
+        """
+        super().clean()
+        if self.organizer_id is None:
+            return
+        if not self._state.adding:
+            stored = (
+                Organizer.objects.filter(pk=self.pk)
+                .values_list("organizer_id", flat=True)
+                .first()
+            )
+            if stored == self.organizer_id:
+                return
+        if not User.objects.filter(pk=self.organizer_id, is_organizer=True).exists():
+            message = "Only an account marked as an organizer can organize a contest."
+            raise ValidationError({"organizer": message})
 
 
 class Theme(BaseModel):
@@ -184,7 +304,10 @@ class Theme(BaseModel):
     is_series = models.BooleanField(default=False)
 
     #: number of photos that can be submited to theme
-    max_photos = models.IntegerField(_("Number of photos"))
+    max_photos = models.IntegerField(
+        _("Number of photos"),
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
 
     def save(self, *args, **kwargs):
         """Save Theme instance."""

@@ -2,19 +2,69 @@
 
 The contest download needs the entries, so :mod:`rola.entries.admin`
 registers Contest with a subclass of :class:`ContestAdmin` that adds it.
+
+Superusers manage every contest and its organizers. A staff account that is
+not a superuser sees only the contests it manages and changes only the
+header image and the confirmation email, the settings that the app does not
+offer organizers yet.
 """
 
 from django.contrib import admin
+from django.contrib.admin.utils import flatten_fieldsets
 
-from rola.contests.models import Theme
+from rola.contests.models import Organizer, Theme
+
+#: The contest fields that a staff account which is not a superuser may change.
+STAFF_EDITABLE_FIELDS = ("header_image", "confirmation_email")
+
+
+class OrganizerInline(admin.TabularInline):
+    """The accounts that organize the contest, which only superusers see and set.
+
+    The autocomplete offers only accounts marked as organizers, through
+    :meth:`rola.accounts.admin.AccountAdmin.get_search_results`.
+    """
+
+    model = Organizer
+    fields = ("organizer",)
+    autocomplete_fields = ("organizer",)
+    extra = 0
+
+    def has_view_permission(self, request, obj=None):
+        """Show the organizers to superusers only."""
+        return request.user.is_superuser
+
+    def has_add_permission(self, request, obj=None):
+        """Let superusers only add an organizer."""
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        """Let superusers only change an organizer."""
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        """Let superusers only remove an organizer."""
+        return request.user.is_superuser
 
 
 class ThemeInline(admin.TabularInline):
-    """Inline Theme tabular used in `ContestAdmin`."""
+    """Inline Theme tabular used in `ContestAdmin`, read-only for non-superusers."""
 
     model = Theme
     fields = ("title", "max_photos", "is_series")
     extra = 1
+
+    def has_add_permission(self, request, obj=None):
+        """Let superusers only add a theme."""
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        """Let superusers only change a theme."""
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        """Let superusers only delete a theme."""
+        return request.user.is_superuser
 
 
 class ContestAdmin(admin.ModelAdmin):
@@ -53,7 +103,7 @@ class ContestAdmin(admin.ModelAdmin):
         ),
     ]
 
-    inlines = [ThemeInline]
+    inlines = [OrganizerInline, ThemeInline]
 
     list_display: tuple[str, ...] = (
         "title",
@@ -64,6 +114,30 @@ class ContestAdmin(admin.ModelAdmin):
     )
     list_filter = ["start_date", "end_date", "publish_date"]
     search_fields = ["title"]
+
+    def get_queryset(self, request):
+        """Return the contests that the signed-in account manages."""
+        return super().get_queryset(request).managed_by(request.user)
+
+    def has_add_permission(self, request):
+        """Let superusers only add a contest."""
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        """Let superusers only delete a contest, which also hides the bulk delete."""
+        return request.user.is_superuser
+
+    def get_readonly_fields(self, request, obj=None):
+        """Leave non-superusers only the fields in :data:`STAFF_EDITABLE_FIELDS`."""
+        readonly = tuple(super().get_readonly_fields(request, obj))
+        if request.user.is_superuser:
+            return readonly
+        shown = flatten_fieldsets(self.get_fieldsets(request, obj))
+        return readonly + tuple(
+            field
+            for field in shown
+            if field not in STAFF_EDITABLE_FIELDS and field not in readonly
+        )
 
     def save_model(self, request, obj, form, change):
         """Add current user to the model and save it."""

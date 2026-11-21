@@ -77,7 +77,7 @@ API changes
 * Contests are read-only in the API: ``POST /api/v1/contests`` and ``PUT``,
   ``PATCH`` and ``DELETE`` on ``/api/v1/contests/{id}`` answer 405 to every
   account, and 401 without one. Superusers used to create, change and delete
-  contests there; organizers set up contests and their themes in the Django
+  contests there; they now set up contests and their themes in the Django
   admin. The contest admin now also sets ``club_visible`` and
   ``school_visible``, which decide whether the upload form shows the club and
   school inputs and whether results show them; they used to be settable only
@@ -158,8 +158,10 @@ API changes
   ``file`` links to no longer carries the upload's identifying metadata.
 * The contest download moves from ``/core/contest/{id}/download`` into the
   Django admin, at ``/django-admin/contests/contest/{id}/download/``, so it
-  needs a staff login, and it answers 403 to anyone but the contest's
-  organizer and superusers. Its archive holds every photograph of each
+  needs a staff login. It builds the archive on POST only, with the admin's
+  CSRF token, redirects a GET to the contest's admin page, and answers 403
+  to anyone but superusers and the contest's organizers; creating
+  the contest no longer suffices. Its archive holds every photograph of each
   submission, read through the configured storage.
 * Payments move to ``/api/v1/payments``, still for superusers only.
   ``GET /api/v1/payments`` lists them, filtered only by the comma-separated
@@ -280,6 +282,9 @@ API changes
   ``submission_set``, and the filter ``?submissionset__in=`` to
   ``?submission_set__in=``.
 * The API sends no CORS headers; the frontend calls it from the same origin.
+* A theme's ``max_photos`` is from 1 to 100, which the contest admin
+  checks and ``backend/openapi.yaml`` declares for the themes in
+  ``/api/v1/contests`` and ``/api/v1/judging/contests``.
 * ``backend/openapi.yaml`` describes the API, generated with the PostgreSQL
   backend's integer bounds; the backend serves no schema at runtime. Its
   security scheme ``tokenAuth`` is the HTTP ``bearer`` scheme.
@@ -484,6 +489,13 @@ Deployment changes
   the accounts and the confirmation emails there, whatever permissions a
   staff account has, because an email's HTML goes to entrants as it is
   stored.
+* Superusers assign organizers to a contest in its Django admin page, from
+  the accounts marked as organizers. A staff account that is not a superuser
+  sees only the contests it organizes there, while it is marked, and changes
+  only their header image and confirmation email; it can no longer add or
+  delete contests, or change their other fields or themes, and only
+  superusers see the submissions and photographs there. The transfer marks
+  the staff accounts that created contests as their organizers.
 * CI no longer publishes images; they are built on the server.
 
 Fixes
@@ -597,7 +609,8 @@ Fixes
   form for a new contest does not offer the confirmation text, so a new
   contest could not be saved again until an organizer wrote one.
 * The contest download sends a logged-out organizer to the Django admin
-  login and back, instead of to a page that does not exist.
+  login, instead of to a page that does not exist. After logging in, the
+  organizer lands on the contest's admin page and presses Download again.
 * A login with the old password that overlaps a password change or reset is
   refused. It used to receive a token that outlived the change, and an
   account whose stored hash the login upgraded got its old password back.

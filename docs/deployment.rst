@@ -390,11 +390,14 @@ before it shows them. It removes scripts, event-handler attributes, iframes
 and embedded objects, and keeps formatting, links, images, forms and styles.
 Whoever can change a contest therefore cannot run script in entrants'
 browsers, but still decides which text, links and images those pages show:
-superusers and staff accounts with the ``contests.change_contest``
-permission, in the Django admin, the only place where contests are changed.
-Styles apply to the whole page, so they can restyle or cover the rest of it,
-and images and stylesheets may come from any host, which then sees the
-entrant's address. Both texts are optional: a contest without a notice shows
+superusers, in the Django admin, the only place where contests are changed.
+A staff account that is not a superuser sees only the contests that it
+organizes there, and only while it is marked as an organizer. Even with the
+``contests.change_contest`` permission it changes only their header image
+and confirmation email; it cannot add or delete contests, or change their
+texts, dates, themes or organizers. Styles apply to the whole page, so they
+can restyle or cover the rest of it, and images and stylesheets may come
+from any host, which then sees the entrant's address. Both texts are optional: a contest without a notice shows
 none, and the page after an upload shows a default confirmation text when
 the contest has none.
 
@@ -431,13 +434,17 @@ Contest downloads
 =================
 
 The contest download is the Download button of a contest in the Django
-admin, at ``/django-admin/contests/contest/<id>/download/``. It needs a staff
-account that organizes the contest, or a superuser. It is the longest
-request: the 120-second limits of Gunicorn, nginx and the TLS terminator are
-set for it. The zip archive is not compressed, so it is as large as the
-contest's photographs together. A backend worker reads every photograph from storage
-and writes the archive to a temporary file in the backend container, so its
-memory does not grow with the contest, but the server needs as much free
+admin, which posts to ``/django-admin/contests/contest/<id>/download/``. It
+needs a superuser, or a staff account that is marked as an organizer and is
+one of the contest's organizers; creating the contest is not enough. The
+URL builds the archive on POST only, with the admin's CSRF token, so a
+link or image elsewhere cannot start a download; a GET redirects to the
+contest's admin page. It is the longest request: the 120-second
+limits of Gunicorn, nginx and the TLS terminator are set for it. The zip
+archive is not compressed, so it is as large as the contest's photographs
+together. A backend worker reads every photograph from storage and writes
+the archive to a temporary file in the backend container, so its memory
+does not grow with the contest, but the server needs as much free
 disk as the archive while the download runs. For 300 photographs of 3 MB,
 the archive was 901 MB, and the worker's peak memory grew by 4 MiB with the
 photographs on disk and by 35 MiB with them in S3. Gunicorn sends the file

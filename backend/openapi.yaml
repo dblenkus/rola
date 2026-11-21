@@ -1068,8 +1068,8 @@ components:
           type: boolean
         max_photos:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 100
+          minimum: 1
           title: Number of photos
         submission_count:
           type: integer
@@ -1597,8 +1597,8 @@ components:
           type: boolean
         max_photos:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 100
+          minimum: 1
           title: Number of photos
       required:
       - created

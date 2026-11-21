@@ -18,7 +18,7 @@ into them. The transfer writes nothing to the old buckets or media
 directory, and changes the old database only where "Check the old data"
 calls for a fix, so a rollback finds every photograph.
 
-The copied tables have the same columns in the new schema, with ten
+The copied tables have the same columns in the new schema, with eleven
 differences that decide how the data is copied:
 
 * The tables have new names, because the apps have new labels (see `Old and
@@ -45,6 +45,11 @@ differences that decide how the data is copied:
   accounts that organize contests. The old data has no such column, so the
   copied accounts get the column's database default, false: no account is
   an organizer after the copy.
+* ``contests_organizer`` is a new table, which links each contest to the
+  accounts that organize it. The old database has no such table; a staff
+  account that created a contest was its organizer. The copy leaves the
+  table empty, and `Grant the organizer role`_ fills it from the contests'
+  creators.
 * Renaming a table keeps the names of its sequence, keys and indexes, and
   the old database names them after the old tables. The submission table
   started as ``core_photo``, so its sequence, keys and indexes are named
@@ -451,6 +456,20 @@ If it prints any, stop. The jury view has only ever sent scores from 1 to
 contest for the correct score, set it or delete the rating in the old
 database as for the duplicates, and start again from the dump.
 
+Look for themes whose number of photographs is outside 1 to 100, which the
+new contest admin refuses. This must print no rows:
+
+.. code-block:: shell
+
+   docker compose exec -T db psql -U rola -d rola_old -c \
+       "SELECT id, contest_id, title, n_photos FROM core_theme WHERE n_photos NOT BETWEEN 1 AND 100 ORDER BY id"
+
+If it prints any, stop. The new schema has no constraint on the number, so
+the copy would succeed, but the contest admin could not save such a theme's
+contest at all until the number is changed. Ask the organizer of its contest
+for a number from 1 to 100, set ``n_photos`` to it in the old database as for
+the duplicates, and start again from the dump.
+
 Look for contests that require the club or the school without showing it,
 which the new schema refuses. ``club`` and ``school`` say which of the two is
 required but hidden, and ``entries_closed`` whether the contest has stopped
@@ -712,6 +731,47 @@ Copy the data
           python manage.py sqlsequencereset auth admin contenttypes accounts contests entries payments judging \
           | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U rola -d rola
 
+#. _`Grant the organizer role`: mark the staff accounts that created a
+   contest as organizers, and make each of them an organizer of the
+   contests it created. The previous deployment let such an account
+   download its contests' entries, and the new stack lets only organizers
+   do that. Superusers need neither, and an account that is not staff never
+   organized a contest:
+
+   .. code-block:: shell
+
+      docker compose exec -T db psql -v ON_ERROR_STOP=1 -U rola -d rola <<'SQL'
+      BEGIN;
+      UPDATE accounts_user u SET is_organizer = true
+          WHERE u.is_staff AND NOT u.is_superuser
+          AND EXISTS (SELECT 1 FROM contests_contest c WHERE c.user_id = u.internal_id);
+      INSERT INTO contests_organizer (contest_id, organizer_id, created)
+          SELECT c.id, c.user_id, now() FROM contests_contest c
+          JOIN accounts_user u ON u.internal_id = c.user_id
+          WHERE u.is_staff AND NOT u.is_superuser;
+      SELECT
+          (SELECT count(*) FROM accounts_user WHERE is_organizer) AS organizers,
+          (SELECT count(DISTINCT organizer_id) FROM contests_organizer) AS linked_organizers,
+          (SELECT count(*) FROM contests_organizer) AS links,
+          (SELECT count(*) FROM contests_contest c JOIN accounts_user u ON u.internal_id = c.user_id
+              WHERE u.is_staff AND NOT u.is_superuser) AS staff_contests;
+      COMMIT;
+      SQL
+
+   ``organizers`` and ``linked_organizers`` must be equal, and so must
+   ``links`` and ``staff_contests``. Compare ``organizers`` with the old
+   database, where it must be the same number:
+
+   .. code-block:: shell
+
+      docker compose exec -T db psql -U rola -d rola_old -At -c \
+          "SELECT count(DISTINCT c.user_id) FROM contests_contest c JOIN accounts_user u ON u.internal_id = c.user_id WHERE u.is_staff AND NOT u.is_superuser"
+
+   These accounts change only the header image and the confirmation email
+   of their contests in the Django admin from now on, and only superusers
+   assign organizers to contests (see "Contest content" in
+   :doc:`deployment`).
+
 #. If the photographs were on disk, store them in the new stack's media
    storage: the media bucket with ``ROLA_USE_S3`` on, the ``media`` volume
    otherwise. The command stores each file of the archive under its path,
@@ -798,10 +858,11 @@ Verify and switch
 
    Only the tables that are not copied may differ: ``django_admin_log``,
    ``django_migrations``, ``django_session`` and ``accounts_token``, the
-   new ``rola_cache``, and ``backup_filebackup`` if the old database has
-   it. ``auth_permission`` and ``django_content_type`` may differ by the
-   permissions and models that no longer exist, and the two permission
-   tables by the rows that the remapping listed.
+   new ``rola_cache`` and ``contests_organizer``, and ``backup_filebackup``
+   if the old database has it. ``auth_permission`` and
+   ``django_content_type`` may differ by the permissions and models that no
+   longer exist, and the two permission tables by the rows that the
+   remapping listed.
 
 #. Delete the postal addresses that no account uses. The previous deployment
    kept an account's address when the account was deleted, and nothing in the
