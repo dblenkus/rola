@@ -5,6 +5,12 @@ Reference
 The modules of the domain apps, in their dependency order
 (:doc:`architecture`).
 
+Common
+======
+
+.. automodule:: rola.common.html
+   :members:
+
 Accounts
 ========
 

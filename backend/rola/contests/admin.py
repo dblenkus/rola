@@ -7,12 +7,16 @@ Superusers manage every contest and its organizers. A staff account that is
 not a superuser sees only the contests it manages and changes only the
 header image and the confirmation email, the settings that the app does not
 offer organizers yet.
+
+The notice and the confirmation text are sanitized when they are saved.
 """
 
+from django import forms
 from django.contrib import admin
 from django.contrib.admin.utils import flatten_fieldsets
 
-from rola.contests.models import Organizer, Theme
+from rola.common.html import sanitize_html
+from rola.contests.models import Contest, Organizer, Theme
 
 #: The contest fields that a staff account which is not a superuser may change.
 STAFF_EDITABLE_FIELDS = ("header_image", "confirmation_email")
@@ -67,9 +71,28 @@ class ThemeInline(admin.TabularInline):
         return request.user.is_superuser
 
 
+class ContestAdminForm(forms.ModelForm):
+    """The contest form, which stores the notice and confirmation text sanitized."""
+
+    class Meta:
+        """Form configuration; the admin's fieldsets choose the fields shown."""
+
+        model = Contest
+        fields = "__all__"
+
+    def clean_notice_html(self):
+        """Return the notice with only the allowed markup."""
+        return sanitize_html(self.cleaned_data["notice_html"])
+
+    def clean_confirmation_html(self):
+        """Return the confirmation text with only the allowed markup."""
+        return sanitize_html(self.cleaned_data["confirmation_html"])
+
+
 class ContestAdmin(admin.ModelAdmin):
     """Contest configuration."""
 
+    form = ContestAdminForm
     fieldsets_new = [
         (None, {"fields": ("title", "description")}),
         ("Dates", {"fields": ("start_date", "end_date", "publish_date")}),
