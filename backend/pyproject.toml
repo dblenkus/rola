@@ -97,6 +97,7 @@ module = [
     "rola.entries.archive",
     "rola.payments.services",
     "rola.judging.services",
+    "rola.reports.statistics",
 ]
 disallow_any_generics = true
 disallow_subclassing_any = true

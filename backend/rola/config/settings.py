@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rola.entries",
     "rola.payments",
     "rola.judging",
+    "rola.reports",
     "rola.accounts",
     "storages",
     "rola.common",

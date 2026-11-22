@@ -11,6 +11,7 @@ from rola.contests.api import routes as contests_routes
 from rola.entries.api import routes as entries_routes
 from rola.judging.api import routes as judging_routes
 from rola.payments.api import routes as payments_routes
+from rola.reports.api import routes as reports_routes
 
 router = SimpleRouter(trailing_slash=False)
 accounts_routes.register(router)
@@ -18,6 +19,7 @@ entries_routes.register(router)
 contests_routes.register(router)
 payments_routes.register(router)
 judging_routes.register(router)
+reports_routes.register(router)
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path("django-admin/", admin.site.urls),

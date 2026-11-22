@@ -36,12 +36,16 @@ holds the project configuration and one Django app per domain:
    use.
 ``rola.judging``
    Juries, ratings, theme results and rewards.
+``rola.reports``
+   What a contest's organizers read about its entries: the counts of
+   photographs, submissions, authors, payments and ratings, and the list of
+   authors with their entries. It has no models.
 
 The apps depend on each other in one direction. Each imports only from the
 apps before it in the order ``common``, ``accounts``, ``contests``,
-``entries``, ``payments``, ``judging``, and ``config`` composes them. Where an
-earlier app needs a rule of a later one, the later app adds it: ``entries``
-registers the contest admin with the contest download.
+``entries``, ``payments``, ``judging``, ``reports``, and ``config`` composes
+them. Where an earlier app needs a rule of a later one, the later app adds
+it: ``entries`` registers the contest admin with the contest download.
 
 Each app has the same shape. ``models.py`` holds the models and a query set
 whose methods name the rules about which rows qualify, such as the contests

@@ -391,6 +391,13 @@ confirmation text of the contests that they organize. Superusers see the
 section too, for every contest. An organizer needs neither a staff account
 nor the Django admin.
 
+Organizers also see what was entered in the contests that they organize:
+the counts of photographs, submissions, authors, entrant accounts and
+payments, in total and per theme, the jury's progress, the entries per day,
+and the list of authors with their name, club, school, photographs per
+theme and whether they paid. Authors' email addresses and dates of birth,
+and the entrant accounts behind them, stay visible only to superusers.
+
 A superuser marks an account as an organizer in the Django admin, at
 ``/django-admin/accounts/user/``, by ticking "Is organizer" on its page; the
 list filters on the flag. The account must be active. An organizer who
