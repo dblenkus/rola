@@ -98,6 +98,22 @@ API changes
   longer declares ``?kind=``, ``?name=`` or its ``name`` lookups; such
   parameters are ignored, as is ``?is_active=`` on
   ``/api/v1/judging/contests``.
+* ``GET /api/v1/contest-statistics/{id}`` counts a contest's photographs,
+  submissions, authors, entrant accounts, submission sets and the paid ones,
+  in total and per theme, its judges and their ratings of paid submissions
+  against those expected, and its submissions per day in the server's time
+  zone. A submission counts as paid once, however many paid sets hold it,
+  and a set whose submissions were all deleted, a withdrawn upload, counts
+  neither as a set nor towards an account or an author's payment.
+* ``GET /api/v1/contest-authors?contest={id}`` lists, page by page, the
+  authors with an entry in a contest, ordered by last and first name: their
+  name, club and school, their photographs and submissions per theme and in
+  total, and whether ``all``, ``some`` or ``none`` of their submission sets
+  in the contest are paid. Without ``?contest=`` it answers 400.
+* Both report endpoints answer only the contest's organizers and superusers,
+  404 to other accounts, also for an unknown contest, and 401 without a
+  login token. They never send an author's email, date of birth, mentor or
+  distinction.
 * A contest's writes follow the rules of its stage and answer 400 with the
   errors keyed by field. A new contest ends in the future and may start in
   the past, which opens its entries at once; its end date comes after its

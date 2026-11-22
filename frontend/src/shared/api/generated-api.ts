@@ -38,6 +38,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contest-authors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description List the authors of a contest that the caller manages, with their entries.
+         *
+         *     The ``contest`` filter is required. A contest that the caller does not
+         *     manage answers 404, as an unknown one does, and a caller without a valid
+         *     login token gets 401.
+         */
+        get: operations["contest_authors_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contest-statistics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Count the contest's entries, payments and ratings. */
+        get: operations["contest_statistics_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contests": {
         parameters: {
             query?: never;
@@ -516,6 +556,12 @@ export interface components {
             /** @description Return the optional country supplied by the host user model. */
             readonly country: string | null;
         };
+        /** @description Serialize an author's entries in one theme. */
+        AuthorThemeEntries: {
+            theme: number;
+            photos: number;
+            submissions: number;
+        };
         /** @description Serializer for Contest objects. */
         Contest: {
             readonly id: number;
@@ -542,6 +588,25 @@ export interface components {
             school_visible?: boolean;
             school_required?: boolean;
         };
+        /**
+         * @description Serialize an author's entries in a contest, without private details.
+         *
+         *     The instance is an author that
+         *     :func:`~rola.reports.statistics.contest_authors` selects.
+         */
+        ContestAuthor: {
+            readonly id: number;
+            first_name: string;
+            last_name: string;
+            club?: string | null;
+            school?: string | null;
+            readonly themes: components["schemas"]["AuthorThemeEntries"][];
+            /** @description Count the author's photos in the contest. */
+            readonly photos: number;
+            /** @description Count the author's submissions in the contest. */
+            readonly submissions: number;
+            readonly paid: components["schemas"]["PaidEnum"];
+        };
         /** @description Serializer for Contest objects. */
         ContestRequest: {
             title: string;
@@ -561,6 +626,20 @@ export interface components {
             school_visible?: boolean;
             school_required?: boolean;
         };
+        /**
+         * @description Serialize a contest's statistics.
+         *
+         *     The instance is what :func:`~rola.reports.statistics.contest_statistics`
+         *     returns.
+         */
+        ContestStatistics: {
+            totals: components["schemas"]["StatisticsTotals"];
+            /** @description Every theme of the contest, in the theme order. */
+            themes: components["schemas"]["ThemeStatistics"][];
+            jury: components["schemas"]["JuryStatistics"];
+            /** @description The days with submissions, in order; days without any are left out. */
+            daily: components["schemas"]["DailySubmissions"][];
+        };
         /** @description Represent the signed-in account and the roles it holds. */
         CurrentUser: {
             /** Format: uuid */
@@ -571,6 +650,15 @@ export interface components {
             readonly last_name: string | null;
             readonly is_organizer: boolean;
             readonly is_superuser: boolean;
+        };
+        /** @description Serialize the submissions entered on one day. */
+        DailySubmissions: {
+            /**
+             * Format: date
+             * @description A day in the server's time zone.
+             */
+            date: string;
+            submissions: number;
         };
         /** @description Serializer for File objects. */
         File: {
@@ -653,11 +741,34 @@ export interface components {
             /** @description Count ratings submitted by the requesting judge. */
             readonly rating_count: number;
         };
+        /** @description Serialize the progress of a contest's jury. */
+        JuryStatistics: {
+            judges: number;
+            /** @description The ratings that the judges gave to paid submissions. */
+            ratings: number;
+            /** @description One rating from each judge for each paid submission. */
+            expected_ratings: number;
+        };
         /** @description Authenticate an active account. */
         LoginRequest: {
             /** Format: email */
             email: string;
             password: string;
+        };
+        PaginatedContestAuthorList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ContestAuthor"][];
         };
         PaginatedContestList: {
             /** @example 123 */
@@ -794,6 +905,13 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["SubmissionSet"][];
         };
+        /**
+         * @description * `all` - all
+         *     * `some` - some
+         *     * `none` - none
+         * @enum {string}
+         */
+        PaidEnum: "all" | "some" | "none";
         /** @description Validate a signed recovery token and replacement password. */
         PasswordResetRequest: {
             token: string;
@@ -850,6 +968,19 @@ export interface components {
         RequestPasswordResetRequest: {
             /** Format: email */
             email: string;
+        };
+        /** @description Serialize the counts of a whole contest. */
+        StatisticsTotals: {
+            photos: number;
+            submissions: number;
+            authors: number;
+            /** @description The entrant accounts that uploaded a submission set. */
+            accounts: number;
+            submission_sets: number;
+            paid_submission_sets: number;
+            /** @description The submissions in at least one paid submission set. */
+            paid_submissions: number;
+            paid_photos: number;
         };
         /** @description Represent a submission with its author and photographs. */
         Submission: {
@@ -929,6 +1060,16 @@ export interface components {
             /** Number of photos */
             max_photos: number;
         };
+        /** @description Serialize the counts of one theme. */
+        ThemeStatistics: {
+            id: number;
+            title: string;
+            photos: number;
+            submissions: number;
+            authors: number;
+            paid_submissions: number;
+            paid_photos: number;
+        };
         /** @description Represent a newly issued token and its expiration. */
         Token: {
             readonly token: string;
@@ -997,6 +1138,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Author"];
+                };
+            };
+        };
+    };
+    contest_authors_list: {
+        parameters: {
+            query: {
+                /** @description The contest whose authors to list. Answers 404 unless the caller organizes the contest or is a superuser. */
+                contest: number;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedContestAuthorList"];
+                };
+            };
+        };
+    };
+    contest_statistics_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id of the contest. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestStatistics"];
                 };
             };
         };

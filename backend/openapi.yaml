@@ -42,6 +42,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/Author'
           description: ''
+  /api/v1/contest-authors:
+    get:
+      operationId: contest_authors_list
+      description: |-
+        List the authors of a contest that the caller manages, with their entries.
+
+        The ``contest`` filter is required. A contest that the caller does not
+        manage answers 404, as an unknown one does, and a caller without a valid
+        login token gets 401.
+      parameters:
+      - in: query
+        name: contest
+        schema:
+          type: integer
+        description: The contest whose authors to list. Answers 404 unless the caller
+          organizes the contest or is a superuser.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - contest-authors
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedContestAuthorList'
+          description: ''
+  /api/v1/contest-statistics/{id}:
+    get:
+      operationId: contest_statistics_retrieve
+      description: Count the contest's entries, payments and ratings.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: The id of the contest.
+        required: true
+      tags:
+      - contest-statistics
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContestStatistics'
+          description: ''
   /api/v1/contests:
     get:
       operationId: contests_list
@@ -923,6 +985,20 @@ components:
       - last_name
       - reward
       - reward_theme
+    AuthorThemeEntries:
+      type: object
+      description: Serialize an author's entries in one theme.
+      properties:
+        theme:
+          type: integer
+        photos:
+          type: integer
+        submissions:
+          type: integer
+      required:
+      - photos
+      - submissions
+      - theme
     Contest:
       type: object
       description: Serializer for Contest objects.
@@ -989,6 +1065,56 @@ components:
       - start_date
       - themes
       - title
+    ContestAuthor:
+      type: object
+      description: |-
+        Serialize an author's entries in a contest, without private details.
+
+        The instance is an author that
+        :func:`~rola.reports.statistics.contest_authors` selects.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        first_name:
+          type: string
+          maxLength: 30
+        last_name:
+          type: string
+          maxLength: 30
+        club:
+          type: string
+          nullable: true
+          maxLength: 100
+        school:
+          type: string
+          nullable: true
+          maxLength: 100
+        themes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthorThemeEntries'
+          readOnly: true
+        photos:
+          type: integer
+          description: Count the author's photos in the contest.
+          readOnly: true
+        submissions:
+          type: integer
+          description: Count the author's submissions in the contest.
+          readOnly: true
+        paid:
+          allOf:
+          - $ref: '#/components/schemas/PaidEnum'
+          readOnly: true
+      required:
+      - first_name
+      - id
+      - last_name
+      - paid
+      - photos
+      - submissions
+      - themes
     ContestRequest:
       type: object
       description: Serializer for Contest objects.
@@ -1038,6 +1164,34 @@ components:
       - start_date
       - themes
       - title
+    ContestStatistics:
+      type: object
+      description: |-
+        Serialize a contest's statistics.
+
+        The instance is what :func:`~rola.reports.statistics.contest_statistics`
+        returns.
+      properties:
+        totals:
+          $ref: '#/components/schemas/StatisticsTotals'
+        themes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemeStatistics'
+          description: Every theme of the contest, in the theme order.
+        jury:
+          $ref: '#/components/schemas/JuryStatistics'
+        daily:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailySubmissions'
+          description: The days with submissions, in order; days without any are left
+            out.
+      required:
+      - daily
+      - jury
+      - themes
+      - totals
     CurrentUser:
       type: object
       description: Represent the signed-in account and the roles it holds.
@@ -1071,6 +1225,19 @@ components:
       - is_organizer
       - is_superuser
       - last_name
+    DailySubmissions:
+      type: object
+      description: Serialize the submissions entered on one day.
+      properties:
+        date:
+          type: string
+          format: date
+          description: A day in the server's time zone.
+        submissions:
+          type: integer
+      required:
+      - date
+      - submissions
     File:
       type: object
       description: Serializer for File objects.
@@ -1279,6 +1446,22 @@ components:
       - rating_count
       - submission_count
       - title
+    JuryStatistics:
+      type: object
+      description: Serialize the progress of a contest's jury.
+      properties:
+        judges:
+          type: integer
+        ratings:
+          type: integer
+          description: The ratings that the judges gave to paid submissions.
+        expected_ratings:
+          type: integer
+          description: One rating from each judge for each paid submission.
+      required:
+      - expected_ratings
+      - judges
+      - ratings
     LoginRequest:
       type: object
       description: Authenticate an active account.
@@ -1294,6 +1477,29 @@ components:
       required:
       - email
       - password
+    PaginatedContestAuthorList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContestAuthor'
     PaginatedContestList:
       type: object
       required:
@@ -1501,6 +1707,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SubmissionSet'
+    PaidEnum:
+      enum:
+      - all
+      - some
+      - none
+      type: string
+      description: |-
+        * `all` - all
+        * `some` - some
+        * `none` - none
     PasswordResetRequest:
       type: object
       description: Validate a signed recovery token and replacement password.
@@ -1641,6 +1857,37 @@ components:
           minLength: 1
       required:
       - email
+    StatisticsTotals:
+      type: object
+      description: Serialize the counts of a whole contest.
+      properties:
+        photos:
+          type: integer
+        submissions:
+          type: integer
+        authors:
+          type: integer
+        accounts:
+          type: integer
+          description: The entrant accounts that uploaded a submission set.
+        submission_sets:
+          type: integer
+        paid_submission_sets:
+          type: integer
+        paid_submissions:
+          type: integer
+          description: The submissions in at least one paid submission set.
+        paid_photos:
+          type: integer
+      required:
+      - accounts
+      - authors
+      - paid_photos
+      - paid_submission_sets
+      - paid_submissions
+      - photos
+      - submission_sets
+      - submissions
     Submission:
       type: object
       description: Represent a submission with its author and photographs.
@@ -1860,6 +2107,32 @@ components:
           title: Number of photos
       required:
       - max_photos
+      - title
+    ThemeStatistics:
+      type: object
+      description: Serialize the counts of one theme.
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        photos:
+          type: integer
+        submissions:
+          type: integer
+        authors:
+          type: integer
+        paid_submissions:
+          type: integer
+        paid_photos:
+          type: integer
+      required:
+      - authors
+      - id
+      - paid_photos
+      - paid_submissions
+      - photos
+      - submissions
       - title
     Token:
       type: object

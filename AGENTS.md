@@ -37,10 +37,15 @@ configuration:
   filter, and `services.py` (setting a payment).
 - `judging/`: judges, ratings, theme results and rewards, with `services.py`
   (the rating rules).
+- `reports/`: what a contest's managers read about its entries, with no
+  models: `statistics.py` (the counts of entries, payments and ratings, and
+  the authors with theirs) and the `contest-statistics` and
+  `contest-authors` endpoints.
 - `locale/`: the Slovenian catalogue.
 
 Each app imports only from the apps before it in this order:
-`common` → `accounts` → `contests` → `entries` → `payments` → `judging`.
+`common` → `accounts` → `contests` → `entries` → `payments` → `judging` →
+`reports`.
 `config` composes them. Where an earlier app's feature needs a later app, the
 later app adds it: `entries/admin.py` adds the contest download to the
 contest admin.
@@ -62,9 +67,9 @@ Inside an app:
 - `admin.py`, `management/commands/`, `migrations/0001_schema.py`.
 
 Tests live in `backend/tests/<app>/` (`accounts`, `contests`, `entries`,
-`payments`, `judging`, and `project/` for settings, schema, migrations and
-query counts), with factories and shared helpers in `tests/factories.py` and
-fixtures in `tests/conftest.py`.
+`payments`, `judging`, `reports`, and `project/` for settings, schema,
+migrations and query counts), with factories and shared helpers in
+`tests/factories.py` and fixtures in `tests/conftest.py`.
 
 ## Frontend layout
 

@@ -97,3 +97,15 @@ Judging
 
 .. automodule:: rola.judging.api.permissions
    :members:
+
+Reports
+=======
+
+.. automodule:: rola.reports.statistics
+   :members:
+
+.. automodule:: rola.reports.api.views
+   :members:
+
+.. automodule:: rola.reports.api.filters
+   :members:

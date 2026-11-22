@@ -1,4 +1,4 @@
-"""Describe the contest, judging and result endpoints in the API contract."""
+"""Describe the contest, judging, result and report endpoints in the API contract."""
 
 import io
 
@@ -202,3 +202,75 @@ def test_photograph_upload_takes_a_jpeg_body(schema, world):
         headers={"Content-Disposition": 'attachment; filename="photo.jpg"'},
     )
     assert named.status_code == 201
+
+
+def test_contest_statistics_have_their_own_components(schema, components):
+    operation = schema["paths"]["/api/v1/contest-statistics/{id}"]
+    assert list(operation) == ["get"]
+    assert json_schema(operation["get"]["responses"]["200"]) == ref("ContestStatistics")
+    statistics = components["ContestStatistics"]["properties"]
+    assert list(statistics) == ["totals", "themes", "jury", "daily"]
+    assert statistics["totals"] == ref("StatisticsTotals")
+    assert statistics["themes"]["items"] == ref("ThemeStatistics")
+    assert statistics["jury"] == ref("JuryStatistics")
+    assert statistics["daily"]["items"] == ref("DailySubmissions")
+    assert list(components["StatisticsTotals"]["properties"]) == [
+        "photos",
+        "submissions",
+        "authors",
+        "accounts",
+        "submission_sets",
+        "paid_submission_sets",
+        "paid_submissions",
+        "paid_photos",
+    ]
+    assert list(components["ThemeStatistics"]["properties"]) == [
+        "id",
+        "title",
+        "photos",
+        "submissions",
+        "authors",
+        "paid_submissions",
+        "paid_photos",
+    ]
+    assert list(components["JuryStatistics"]["properties"]) == [
+        "judges",
+        "ratings",
+        "expected_ratings",
+    ]
+    daily = components["DailySubmissions"]["properties"]
+    assert list(daily) == ["date", "submissions"]
+    assert (daily["date"]["type"], daily["date"]["format"]) == ("string", "date")
+
+
+def test_contest_authors_have_only_public_fields(schema, components):
+    operation = schema["paths"]["/api/v1/contest-authors"]
+    assert list(operation) == ["get"]
+    [contest] = [
+        item for item in operation["get"]["parameters"] if item["name"] == "contest"
+    ]
+    assert (contest["in"], contest["required"]) == ("query", True)
+    assert contest["schema"] == {"type": "integer"}
+    assert json_schema(operation["get"]["responses"]["200"]) == ref(
+        "PaginatedContestAuthorList"
+    )
+    author = components["ContestAuthor"]["properties"]
+    assert list(author) == [
+        "id",
+        "first_name",
+        "last_name",
+        "club",
+        "school",
+        "themes",
+        "photos",
+        "submissions",
+        "paid",
+    ]
+    assert author["themes"]["items"] == ref("AuthorThemeEntries")
+    assert author["paid"]["allOf"] == [ref("PaidEnum")]
+    assert components["PaidEnum"]["enum"] == ["all", "some", "none"]
+    assert list(components["AuthorThemeEntries"]["properties"]) == [
+        "theme",
+        "photos",
+        "submissions",
+    ]
