@@ -115,6 +115,19 @@ const glyphs = {
     size: 16,
     shape: <path d="M4 4l8 8M12 4l-8 8" />,
   },
+  // App addition, not drawn by the design system: a calendar page with its
+  // two rings and the line under its head, on the 16 px grid.
+  calendar: {
+    grid: 16,
+    stroke: 1.5,
+    size: 16,
+    shape: (
+      <>
+        <rect x="2.5" y="3.5" width="11" height="10" rx="1" />
+        <path d="M2.5 7h11M5.5 2v3M10.5 2v3" />
+      </>
+    ),
+  },
   // App additions, not drawn by the design system: the appearance's
   // following the device, light and dark, on the 16 px grid.
   monitor: {

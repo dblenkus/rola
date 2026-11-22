@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { I18nProvider } from 'react-aria-components';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import DateTimeField, { type DateTimeChange } from './DateTimeField';
 
 // The tests run in whatever time zone the machine has, so every expectation
@@ -51,6 +51,24 @@ function segmentTypes(): (string | null)[] {
 
 function segmentTexts(): (string | null)[] {
   return segments().map((segment) => segment.textContent);
+}
+
+function calendarButton(): HTMLElement {
+  return screen.getByRole('button', { name: 'Choose a date Entries open' });
+}
+
+// The day of the shown month that the calendar names in Slovenian, such as
+// "20. marec 2031".
+function day(name: string): HTMLElement {
+  return within(screen.getByRole('grid')).getByRole('button', {
+    name: new RegExp(`, ${name}`),
+  });
+}
+
+function weekdays(): (string | null)[] {
+  return within(screen.getByRole('grid', { hidden: true }))
+    .getAllByRole('columnheader', { hidden: true })
+    .map((header) => header.textContent);
 }
 
 function segment(type: string): HTMLElement {
@@ -208,5 +226,114 @@ describe('date-time field', () => {
     for (const element of segments()) {
       expect(element).not.toHaveAttribute('aria-invalid');
     }
+  });
+
+  describe('calendar', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('opens a calendar of the shown month in the language', async () => {
+      renderStored({ initial: new Date(2031, 2, 4, 9, 5) });
+      const user = userEvent.setup();
+      await user.click(calendarButton());
+      const dialog = screen.getByRole('dialog', { name: /Entries open/ });
+      expect(within(dialog).getByRole('grid')).toHaveAccessibleName(
+        'marec 2031',
+      );
+      // A Slovenian week starts on Monday.
+      expect(weekdays()).toEqual([
+        'pon.',
+        'tor.',
+        'sre.',
+        'čet.',
+        'pet.',
+        'sob.',
+        'ned.',
+      ]);
+      expect(day('4. marec 2031')).toHaveAttribute('data-selected', 'true');
+      expect(day('4. marec 2031')).toHaveFocus();
+      // The days of February before the 1st are shown, but not chosen.
+      expect(day('28. februar 2031')).toHaveAttribute('aria-disabled', 'true');
+      expect(
+        within(dialog).getByRole('button', { name: 'Next month' }),
+      ).toBeInTheDocument();
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Previous month' }),
+      );
+      expect(screen.getByRole('grid')).toHaveAccessibleName('februar 2031');
+    });
+
+    it('starts the week on Sunday in American English', async () => {
+      renderStored({ locale: 'en-US' });
+      await userEvent.setup().click(calendarButton());
+      expect(weekdays()[0]).toBe('Sun');
+    });
+
+    it('keeps the time and seconds when a day is chosen', async () => {
+      const { onChange } = renderStored({
+        initial: new Date(2031, 2, 4, 9, 5, 42),
+      });
+      const user = userEvent.setup();
+      await user.click(calendarButton());
+      await user.click(day('20. marec 2031'));
+      expect(onChange).toHaveBeenLastCalledWith({
+        name: 'start_date',
+        value: new Date(2031, 2, 20, 9, 5, 42),
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(segmentTexts()).toEqual(['20', '3', '2031', '9', '05']);
+      // React Aria returns the focus once the popover has gone, which may
+      // take a frame.
+      await waitFor(() => expect(calendarButton()).toHaveFocus());
+    });
+
+    it('opens on today and gives a chosen day midnight without a time', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2031, 2, 10, 15, 30));
+      const { onChange } = renderStored();
+      const user = userEvent.setup();
+      await user.click(calendarButton());
+      expect(day('10. marec 2031')).toHaveAttribute('data-today', 'true');
+      await user.click(day('12. marec 2031'));
+      expect(onChange).toHaveBeenLastCalledWith({
+        name: 'start_date',
+        value: new Date(2031, 2, 12, 0, 0),
+      });
+      expect(segmentTexts()).toEqual(['12', '3', '2031', '0', '00']);
+    });
+
+    it('is chosen from with the keyboard and closes on Escape', async () => {
+      const { onChange } = renderStored({
+        initial: new Date(2031, 2, 4, 9, 5),
+      });
+      const user = userEvent.setup();
+      calendarButton().focus();
+      await user.keyboard('{Enter}');
+      expect(day('4. marec 2031')).toHaveFocus();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await waitFor(() => expect(calendarButton()).toHaveFocus());
+      expect(onChange).not.toHaveBeenCalled();
+
+      await user.keyboard('{Enter}');
+      await user.keyboard('{ArrowDown}{Enter}');
+      expect(onChange).toHaveBeenLastCalledWith({
+        name: 'start_date',
+        value: new Date(2031, 2, 11, 9, 5),
+      });
+      await waitFor(() => expect(calendarButton()).toHaveFocus());
+    });
+
+    it('does not open for a read-only moment', async () => {
+      renderStored({
+        initial: new Date(2031, 2, 4, 9, 5),
+        readOnly: true,
+      });
+      const user = userEvent.setup();
+      expect(calendarButton()).toBeDisabled();
+      await user.click(calendarButton());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 });
