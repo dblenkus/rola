@@ -1,0 +1,10 @@
+/* The arrow follows the text on its line, as wide as the gap after a word. */
+.ui-external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ui-external-link__icon {
+  flex: none;
+}

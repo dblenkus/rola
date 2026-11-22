@@ -1,12 +1,13 @@
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import NotFound from '../../../app/NotFound';
 import { useAppDispatch } from '../../../app/store';
 import { requestError } from '../../../shared/api/errors';
 import type { Contest, PatchedContestRequest } from '../../../shared/api/types';
+import ExternalLink from '../../../shared/ui/ExternalLink';
 import LoadingProgress from '../../../shared/ui/LoadingProgress';
 import Message from '../../../shared/ui/Message';
 import Page from '../../../shared/ui/Page';
@@ -135,9 +136,12 @@ function ContestView({
         <h1 className="organizer-manage__title h2">{contest.title}</h1>
         <div className="organizer-manage__meta">
           <ContestStage stage={stage} />
-          <Link className="small" to={`/contest/${contest.id}/details`}>
+          <ExternalLink
+            className="small"
+            href={`/contest/${contest.id}/details`}
+          >
             {t('organizer_public_page')}
-          </Link>
+          </ExternalLink>
         </div>
       </div>
       <TabNav
