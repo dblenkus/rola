@@ -1,12 +1,8 @@
 /*
  * The new contest's steps: the step list, then the current step under its
- * heading in a column of at most 720 px, as the contest form's, and the
+ * heading, as wide as the page's column like the contest form, and the
  * Back and Next bar under it.
  */
-.organizer-new {
-  max-width: 720px;
-}
-
 .organizer-new__steps {
   margin-bottom: var(--space-8);
 }
@@ -31,6 +27,9 @@
   z-index: 1;
   bottom: var(--shell-tabbar-space);
   margin-top: var(--space-8);
+  /* The bar spans the form, so its buttons start at the fields' left edge
+     instead of the design system's 16 px inset. */
+  padding-inline: 0;
   padding-bottom: calc(
     var(--space-6) + max(0px, var(--safe-bottom) - var(--shell-tabbar-space))
   );

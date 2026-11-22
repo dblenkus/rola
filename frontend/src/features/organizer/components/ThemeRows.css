@@ -1,11 +1,12 @@
 /*
- * A list of themes saved as a whole: one row per theme, divided by
- * hairlines, and Add theme under them. On wide screens a row puts its
- * title, its number of photographs, the series box and its Remove button
- * side by side, aligned at the top so that a field's error under it moves
- * nothing else; narrower screens stack them. A theme to be deleted shows
- * only its title, struck through and text-muted, a note and Undo. The DOM
- * is the same at every width.
+ * A list of themes saved as a whole: one row per theme, as wide as the
+ * form, divided by hairlines, and Add theme under them. On wide screens a
+ * row puts its title, its number of photographs, the series box and its
+ * Remove button side by side, aligned at the top so that a field's error
+ * under it moves nothing else; between the breakpoints the title and the
+ * number share a line, and phones stack everything. A theme to be deleted
+ * shows only its title, struck through and text-muted, a note and Undo.
+ * The DOM is the same at every width.
  */
 .organizer-rows__list {
   margin: 0;
@@ -36,7 +37,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 480px;
 }
 
 .organizer-row__message {
@@ -66,7 +66,21 @@
   margin-top: var(--space-4);
 }
 
-/* desktop: the fields in one line, the title taking what the others leave,
+/* compact and wide: the number of photographs beside the title, and the
+   series box under both. */
+@media (width >= 40rem) {
+  .organizer-row__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-items: start;
+  }
+
+  .organizer-row__series {
+    grid-column: 1 / -1;
+  }
+}
+
+/* wide: the fields in one line, the title taking what the others leave,
    and the action at the end; the series box and the action sit level with
    the inputs, below their labels. */
 @media (width >= 64rem) {
@@ -82,10 +96,11 @@
   }
 
   .organizer-row__fields {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) 12rem auto;
-    align-items: start;
-    max-width: none;
+  }
+
+  .organizer-row__series {
+    grid-column: auto;
   }
 
   .organizer-row__series,

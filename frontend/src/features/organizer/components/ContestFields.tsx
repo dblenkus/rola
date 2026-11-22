@@ -72,9 +72,9 @@ export default function ContestFields({
     .filter((message) => message !== null);
 
   return (
-    <>
+    <div className="organizer-fields">
       <section
-        className="organizer-fields__section"
+        className="organizer-fields__section organizer-fields__section--basics"
         aria-labelledby={`${id}-basics`}
       >
         <div className="rl-section-head">
@@ -103,7 +103,7 @@ export default function ContestFields({
       </section>
 
       <section
-        className="organizer-fields__section"
+        className="organizer-fields__section organizer-fields__section--dates"
         aria-labelledby={`${id}-dates`}
       >
         <div className="rl-section-head">
@@ -134,7 +134,7 @@ export default function ContestFields({
       </section>
 
       <section
-        className="organizer-fields__section"
+        className="organizer-fields__section organizer-fields__section--entrants"
         aria-labelledby={`${id}-entrants`}
       >
         <div className="rl-section-head">
@@ -148,15 +148,17 @@ export default function ContestFields({
           </p>
         )}
         <div className="organizer-fields__choices">
-          <Checkbox
-            label={t('organizer_date_of_birth_required')}
-            isSelected={draft.date_of_birth_required}
-            isDisabled={entrantsFrozen}
-            onChange={(selected) =>
-              onChange({ date_of_birth_required: selected })
-            }
-          />
-          <div className="organizer-fields__pair">
+          <div className="organizer-fields__choice">
+            <Checkbox
+              label={t('organizer_date_of_birth_required')}
+              isSelected={draft.date_of_birth_required}
+              isDisabled={entrantsFrozen}
+              onChange={(selected) =>
+                onChange({ date_of_birth_required: selected })
+              }
+            />
+          </div>
+          <div className="organizer-fields__choice organizer-fields__pair">
             <Checkbox
               label={t('organizer_club_visible')}
               isSelected={draft.club_visible}
@@ -170,7 +172,7 @@ export default function ContestFields({
               onChange={(selected) => onChange({ club_required: selected })}
             />
           </div>
-          <div className="organizer-fields__pair">
+          <div className="organizer-fields__choice organizer-fields__pair">
             <Checkbox
               label={t('organizer_school_visible')}
               isSelected={draft.school_visible}
@@ -193,6 +195,6 @@ export default function ContestFields({
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }

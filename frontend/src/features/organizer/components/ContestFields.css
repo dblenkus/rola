@@ -1,9 +1,16 @@
 /*
- * A contest's sections one under another, each under a section head, with
- * the fields at most 480 px wide.
+ * A contest's sections, each under a section head, with the fields as wide
+ * as their section, so a head's rule and its widest field end together.
+ * Phones stack everything. Between the breakpoints the dates and the
+ * entrant details sit side by side as far as they fit. Wide screens put the
+ * basics beside the dates, the entrant details across both under them, and
+ * those details in three columns. The DOM is the same at every width.
  */
-.organizer-fields__section + .organizer-fields__section {
-  margin-top: var(--space-8);
+.organizer-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--space-8);
 }
 
 .organizer-fields__note {
@@ -15,7 +22,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 480px;
   margin-top: var(--space-4);
 }
 
@@ -34,4 +40,45 @@
 
 .organizer-fields__message {
   margin-top: var(--space-4);
+}
+
+/* compact and wide: each detail in its own column, whether it is required
+   under whether it is asked for. */
+@media (width >= 40rem) {
+  .organizer-fields__choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    column-gap: var(--space-6);
+  }
+
+  .organizer-fields__pair {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* compact: the dates side by side as far as they fit. */
+@media (width >= 40rem) and (width < 64rem) {
+  .organizer-fields__section--dates .organizer-fields__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    align-items: start;
+  }
+}
+
+/* wide: the basics beside the dates, the entrant details under both. */
+@media (width >= 64rem) {
+  .organizer-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
+
+  .organizer-fields__section--entrants {
+    grid-column: 1 / -1;
+  }
+
+  .organizer-fields__choices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-8);
+  }
 }

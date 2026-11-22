@@ -45,6 +45,7 @@ export default function ContestReview({
   return (
     <div className="organizer-review">
       <ReviewSection
+        part="details"
         title={t('organizer_tab_details')}
         editLabel={t('organizer_review_edit_details')}
         onEdit={() => onEdit('details')}
@@ -85,6 +86,7 @@ export default function ContestReview({
       </ReviewSection>
 
       <ReviewSection
+        part="themes"
         title={t('organizer_tab_themes')}
         editLabel={t('organizer_review_edit_themes')}
         onEdit={() => onEdit('themes')}
@@ -109,6 +111,7 @@ export default function ContestReview({
       </ReviewSection>
 
       <ReviewSection
+        part="texts"
         title={t('organizer_tab_texts')}
         editLabel={t('organizer_review_edit_texts')}
         onEdit={() => onEdit('texts')}
@@ -132,11 +135,14 @@ export default function ContestReview({
 }
 
 function ReviewSection({
+  part,
   title,
   editLabel,
   onEdit,
   children,
 }: {
+  // The part the section shows, which places it in the layout.
+  part: ReviewPart;
   title: string;
   // Names the Edit button for assistive technology by what it edits.
   editLabel: string;
@@ -146,7 +152,10 @@ function ReviewSection({
   const { t } = useTranslation();
   const id = useId();
   return (
-    <section className="organizer-review__section" aria-labelledby={id}>
+    <section
+      className={`organizer-review__section organizer-review__section--${part}`}
+      aria-labelledby={id}
+    >
       <div className="rl-section-head">
         <h3 id={id} className="rl-section-head__title h4">
           {title}

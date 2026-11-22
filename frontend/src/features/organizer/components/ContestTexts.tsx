@@ -137,13 +137,7 @@ export default function ContestTexts({ contest, onSave }: ContestTextsProps) {
         </div>
       )}
       <ButtonBar>
-        <Button
-          type="submit"
-          variant="primary"
-          size="large"
-          block
-          inert={saving}
-        >
+        <Button type="submit" variant="primary" size="large" inert={saving}>
           {t('organizer_save')}
         </Button>
       </ButtonBar>
