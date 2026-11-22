@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Contest } from '../../../shared/api/types';
 import Message from '../../../shared/ui/Message';
 import SanitizedHtml from '../../../shared/ui/SanitizedHtml';
 import TextField from '../../../shared/ui/TextField';
@@ -15,6 +16,14 @@ export const emptyTexts: TextsDraft = {
   notice_html: '',
   confirmation_html: '',
 };
+
+// The contest's texts as stored; a contest without one has an empty one.
+export function storedTexts(contest: Contest): TextsDraft {
+  return {
+    notice_html: contest.notice_html ?? '',
+    confirmation_html: contest.confirmation_html ?? '',
+  };
+}
 
 // The translation keys of each text: its section heading, what it is for,
 // the label of its HTML, the name of its preview, and what the preview says

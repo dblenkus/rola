@@ -2,7 +2,9 @@ import { AxiosPromise } from 'axios';
 
 import {
   Contest,
+  ContestAuthor,
   ContestRequest,
+  ContestStatistics,
   PaginatedResponse,
   PatchedContestRequest,
 } from '../../shared/api/types';
@@ -34,4 +36,24 @@ export function updateContest(
   changes: PatchedContestRequest,
 ): AxiosPromise<Contest> {
   return apiClient.patch(`/contests/${id}`, changes);
+}
+
+// The counts of a contest's entries, payments and ratings; 404 for a contest
+// that the signed-in account does not manage.
+export function getContestStatistics(
+  id: number,
+): AxiosPromise<ContestStatistics> {
+  return apiClient.get(`/contest-statistics/${id}`);
+}
+
+// A page of the authors with an entry in a contest that the signed-in
+// account manages, by last and then first name.
+export function getContestAuthors(
+  id: number,
+  page: number,
+  pageSize: number,
+): AxiosPromise<PaginatedResponse<ContestAuthor>> {
+  return apiClient.get('/contest-authors', {
+    params: { contest: id, page, page_size: pageSize },
+  });
 }

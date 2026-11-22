@@ -437,21 +437,33 @@ Interface changes
   button that goes back to its step. Next checks a step before the next
   one, Back keeps every value, and nothing is sent until "Create contest"
   on the review creates the contest and its themes with one request and
-  opens the contest's page. What the server refuses is shown at the field
+  opens the contest's overview. What the server refuses is shown at the field
   or theme it names, on the first step that has one. The browser asks
   before it leaves the page while anything is entered. Another account
   that opens the section's pages is told that they are for organizers
   only.
-* Each contest in the organizer's list opens a page with its stage, a link
-  that opens its public page in a new tab, and its details, where the organizer changes the
-  title, the description, the dates and the entrant details. A date can
-  change until it is reached; the end and publish dates only to a moment in
-  the future, the start date also to one that has passed, which opens
-  entries at once. The entrant details can change until the contest
-  starts. The page shows what
-  its stage keeps fixed as read-only, with the reason, and a save sends only
+* Each contest in the organizer's list opens its overview, which shows the
+  contest read-only: its stage and next key date, a link that opens its
+  public page in a new tab, the totals of photographs, submissions,
+  authors, with the accounts that entered them when the two differ, and
+  paid submission sets, the entries per theme when the contest has more
+  than one, the submissions per day from
+  the start as a bar chart that can also be read as a table, the judges
+  and their ratings against those expected once judging starts, the
+  authors page by page with their club or school, their photographs per
+  theme when there is more than one, and whether they paid, and the
+  contest's details, themes and texts. "Edit contest" opens the contest's
+  edit page, whose heading reads "Edit:" before the title and which links
+  back to the overview. The overview and the new contest page link back to
+  the organizer's list of contests.
+* The edit page's Details tab changes the title, the description, the
+  dates and the entrant details. A date can change until it is reached;
+  the end and publish dates only to a moment in the future, the start date
+  also to one that has passed, which opens entries at once. The entrant
+  details can change until the contest starts. The page shows what its
+  stage keeps fixed as read-only, with the reason, and a save sends only
   the changed values.
-* The contest page's Themes tab adds, renames and removes a contest's
+* The edit page's Themes tab adds, renames and removes a contest's
   themes and sets each one's number of photographs and whether it is a
   series, and saves every change at once: "Save changes" sends the whole
   list with one request, and Discard goes back to the stored themes. A
@@ -463,7 +475,7 @@ Interface changes
   after they close. What the server refuses is shown at the theme it
   names, and the browser asks before it leaves the page while a change is
   unsaved.
-* The contest page's Texts tab edits the notice and the confirmation as
+* The edit page's Texts tab edits the notice and the confirmation as
   HTML, in every stage, each beside a preview that shows it as the contest's
   pages will. A save sends only the changed texts, and a field whose HTML
   the server cleaned shows the stored HTML and says so.

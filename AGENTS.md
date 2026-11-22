@@ -109,7 +109,9 @@ migrations and query counts), with factories and shared helpers in
   `admin`, `organizer`, `notifications`. Each has an `api.ts` of named
   functions, and as needed `components/`, `pages/` and `state/`
   (`reducer.ts` holds the slice, `actions.ts` the thunks and selectors).
-  `organizer` keeps its state in its pages, and its `stage.ts`,
+  `organizer` keeps its state in its pages (`ContestOverview`, the
+  read-only overview at `/organizer/contests/:contestId`, and
+  `ManageContest`, its edit tabs under `…/edit`), and its `stage.ts`,
   `contestRules.ts` and `themeRules.ts` copy the stage rules of
   `contests/services.py`: change them together.
 - `test/`: fixtures, API mocks, setup and app test helpers. Tests sit next to

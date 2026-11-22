@@ -14,6 +14,7 @@ import Page from '../../../shared/ui/Page';
 import TabNav from '../../../shared/ui/TabNav';
 import { addNotificationSuccess } from '../../notifications';
 import { getManagedContest, updateContest } from '../api';
+import BackLink from '../components/BackLink';
 import ContestForm from '../components/ContestForm';
 import ContestStage from '../components/ContestStage';
 import ContestTexts from '../components/ContestTexts';
@@ -21,8 +22,8 @@ import ContestThemes from '../components/ContestThemes';
 import { contestStage } from '../stage';
 import './ManageContest.css';
 
-// The page's tabs: the details at the page's own path, every other tab at
-// the segment of its name.
+// The page's tabs, under the contest's overview at /edit: the details at
+// /edit itself, every other tab at the segment of its name.
 type Tab = 'details' | 'themes' | 'texts';
 
 function tabOf(segment: string | undefined): Tab | null {
@@ -31,8 +32,9 @@ function tabOf(segment: string | undefined): Tab | null {
   return null;
 }
 
-// One contest that the signed-in account manages, with a tab for each part
-// of it that the organizer can change.
+// The editing of one contest that the signed-in account manages, with a tab
+// for each part of it that the organizer can change, and the way back to
+// the contest's overview.
 export default function ManageContest() {
   const { contestId, tab: segment } = useParams();
   if (!contestId) {
@@ -116,7 +118,9 @@ function ContestView({
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const stage = contestStage(contest, new Date());
-  const path = `/organizer/contests/${contest.id}`;
+  const overview = `/organizer/contests/${contest.id}`;
+  const path = `${overview}/edit`;
+  const title = t('organizer_edit_title', { contest: contest.title });
 
   // Resolves with the contest as the server stored it.
   const save = async (changes: PatchedContestRequest): Promise<Contest> => {
@@ -131,9 +135,10 @@ function ContestView({
   };
 
   return (
-    <Page title={contest.title} ownHeading>
+    <Page title={title} ownHeading>
       <div className="organizer-manage__head">
-        <h1 className="organizer-manage__title h2">{contest.title}</h1>
+        <BackLink to={overview}>{t('organizer_overview_back')}</BackLink>
+        <h1 className="organizer-manage__title h2">{title}</h1>
         <div className="organizer-manage__meta">
           <ContestStage stage={stage} />
           <ExternalLink
@@ -152,8 +157,11 @@ function ContestView({
           { to: `${path}/texts`, label: t('organizer_tab_texts') },
         ]}
       />
+      {/* Every tab's form stays mounted, the other tabs' hidden, so that
+          what is typed in one survives a change of tab and a save in
+          another. */}
       <div className="organizer-manage__panel">
-        {tab === 'details' && (
+        <div hidden={tab !== 'details'}>
           <ContestForm
             contest={contest}
             stage={stage}
@@ -161,11 +169,13 @@ function ContestView({
               await save(changes);
             }}
           />
-        )}
-        {tab === 'themes' && (
+        </div>
+        <div hidden={tab !== 'themes'}>
           <ContestThemes contest={contest} stage={stage} onSave={save} />
-        )}
-        {tab === 'texts' && <ContestTexts contest={contest} onSave={save} />}
+        </div>
+        <div hidden={tab !== 'texts'}>
+          <ContestTexts contest={contest} onSave={save} />
+        </div>
       </div>
     </Page>
   );

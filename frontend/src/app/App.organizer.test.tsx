@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import './i18n/config';
 import store from './store';
 import { deleteMessage } from '../features/notifications/state/actions';
-import type { Contest } from '../shared/api/types';
+import type { Contest, ContestStatistics } from '../shared/api/types';
 import { page, serveApi, signIn } from '../test/api';
 import { open } from '../test/app';
 import { account, contest } from '../test/fixtures';
@@ -29,6 +29,23 @@ const managed: Contest = {
   publish_date: new Date(Date.now() + 50 * day).toISOString(),
 };
 
+// The statistics of the managed contest, which has no entries yet.
+const statistics: ContestStatistics = {
+  totals: {
+    photos: 0,
+    submissions: 0,
+    authors: 0,
+    accounts: 0,
+    submission_sets: 0,
+    paid_submission_sets: 0,
+    paid_submissions: 0,
+    paid_photos: 0,
+  },
+  themes: [],
+  jury: { judges: 0, ratings: 0, expected_ratings: 0 },
+  daily: [],
+};
+
 // The contests list answers the entrant's active contests and, with
 // ?managed=true, the organizer's own.
 function serveContests(roles: Parameters<typeof account>[0]) {
@@ -37,6 +54,8 @@ function serveContests(roles: Parameters<typeof account>[0]) {
     'GET /contests': (_config, url) =>
       page(url.searchParams.get('managed') === 'true' ? [managed] : [contest]),
     'GET /contests/4': () => managed,
+    'GET /contest-statistics/4': () => statistics,
+    'GET /contest-authors': () => page([]),
   });
 }
 
@@ -51,6 +70,7 @@ describe('organizer section', () => {
     '/organizer/contests',
     '/organizer/contests/new',
     '/organizer/contests/4',
+    '/organizer/contests/4/edit',
   ])('refuses %s to an entrant', async (path) => {
     signIn();
     const adapter = serveApi({});
@@ -111,7 +131,7 @@ describe('organizer section', () => {
     expect(window.location.pathname).toBe('/organizer/contests/new');
   });
 
-  it('opens a contest it manages from the list', async () => {
+  it('opens the overview of a contest it manages from the list', async () => {
     signIn();
     const adapter = serveContests({ is_organizer: true });
     const user = userEvent.setup();
@@ -123,10 +143,12 @@ describe('organizer section', () => {
       await screen.findByRole('heading', { level: 1, name: 'Managed contest' }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/organizer/contests/4');
-    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Jury',
+      }),
+    ).toBeInTheDocument();
     expect(
       adapter.mock.calls
         .filter(([config]) => config.url === '/contests/4')
@@ -134,10 +156,62 @@ describe('organizer section', () => {
     ).toEqual([{ managed: true }]);
   });
 
-  it('is not found at a tab the contest page does not have', async () => {
+  it.each(['/organizer/contests/4', '/organizer/contests/new'])(
+    'goes back to the contest list from %s',
+    async (path) => {
+      signIn();
+      serveContests({ is_organizer: true });
+      const user = userEvent.setup();
+      open(path);
+      await user.click(
+        await screen.findByRole('link', { name: 'Back to your contests' }),
+      );
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Your contests' }),
+      ).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/organizer/contests');
+    },
+  );
+
+  it('edits a contest from its overview and goes back to it', async () => {
+    signIn();
+    serveContests({ is_organizer: true });
+    const user = userEvent.setup();
+    open('/organizer/contests/4');
+    await user.click(await screen.findByRole('link', { name: 'Edit contest' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Edit: Managed contest',
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/organizer/contests/4/edit');
+    expect(screen.getByRole('link', { name: 'Details' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Themes' }));
+    expect(window.location.pathname).toBe('/organizer/contests/4/edit/themes');
+    expect(screen.getByRole('link', { name: 'Themes' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    await user.click(screen.getByRole('link', { name: 'Back to overview' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Managed contest' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/organizer/contests/4');
+  });
+
+  it.each([
+    '/organizer/contests/4/photographs',
+    '/organizer/contests/4/edit/photographs',
+  ])('is not found at %s', async (path) => {
     signIn();
     const adapter = serveContests({ is_organizer: true });
-    open('/organizer/contests/4/photographs');
+    open(path);
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
     ).toBeInTheDocument();

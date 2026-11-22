@@ -22,3 +22,32 @@ export function contestStage(
   if (time <= parseApiDate(contest.end_date).getTime()) return 'open';
   return 'judging';
 }
+
+// The translation key that names a stage's key date.
+export const keyDateLabels: Record<Stage, string> = {
+  upcoming: 'organizer_key_date_upcoming',
+  open: 'organizer_key_date_open',
+  judging: 'organizer_key_date_judging',
+  published: 'organizer_key_date_published',
+};
+
+// The next date that matters in the contest's stage, or for a published
+// contest the day its results came out.
+export function keyDate(
+  contest: Pick<Contest, 'start_date' | 'end_date' | 'publish_date'>,
+  stage: Stage,
+): Date {
+  if (stage === 'upcoming') return parseApiDate(contest.start_date);
+  if (stage === 'open') return entriesClose(contest);
+  return parseApiDate(contest.publish_date);
+}
+
+// When the contest's entries close: at the end date, or when the results
+// come out first.
+export function entriesClose(
+  contest: Pick<Contest, 'end_date' | 'publish_date'>,
+): Date {
+  const end = parseApiDate(contest.end_date);
+  const publish = parseApiDate(contest.publish_date);
+  return end.getTime() < publish.getTime() ? end : publish;
+}

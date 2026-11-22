@@ -1,0 +1,128 @@
+/*
+ * A contest's overview: the way back to the contest list, then its title
+ * over its stage and key date, with the public page and Edit at the right
+ * on wider screens and under them on phones; then the key figures, the entries per theme beside the jury on
+ * wide screens, the submissions per day, the authors and the settings,
+ * each under its section head. The DOM is the same at every width.
+ */
+.organizer-overview__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'back back'
+    'title actions'
+    'meta actions';
+  align-items: end;
+  column-gap: var(--space-6);
+  margin-bottom: var(--space-8);
+}
+
+.organizer-overview__back {
+  grid-area: back;
+}
+
+.organizer-overview__title {
+  grid-area: title;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.organizer-overview__meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.organizer-overview__key-date {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.organizer-overview__key-date-value {
+  color: var(--text);
+}
+
+.organizer-overview__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+}
+
+.organizer-overview__section {
+  margin-top: var(--space-12);
+}
+
+.organizer-overview__section > .rl-section-head {
+  margin-bottom: var(--space-2);
+}
+
+.organizer-overview__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.organizer-overview__note {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-overview__chart {
+  margin-top: var(--space-6);
+}
+
+.organizer-overview__settings {
+  margin-top: var(--space-6);
+}
+
+.organizer-overview__failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* wide: the entries per theme beside the jury, the days under both. */
+@media (width >= 64rem) {
+  .organizer-overview__grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: var(--space-12);
+  }
+
+  .organizer-overview__daily,
+  .organizer-overview__jury:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* phone */
+@media (width < 40rem) {
+  .organizer-overview__head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'back'
+      'title'
+      'meta'
+      'actions';
+    margin-bottom: var(--space-6);
+  }
+
+  .organizer-overview__title {
+    font-size: 20px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+  }
+
+  .organizer-overview__actions {
+    margin-top: var(--space-4);
+  }
+
+  .organizer-overview__section {
+    margin-top: var(--space-8);
+  }
+}

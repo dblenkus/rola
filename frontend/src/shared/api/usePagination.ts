@@ -1,7 +1,7 @@
 import axios, { AxiosPromise } from 'axios';
 import { useEffect, useState } from 'react';
 
-import { BaseResource, PaginatedResponse } from './types';
+import { PaginatedResponse } from './types';
 import { requestError } from './errors';
 
 interface PaginationProps<R> {
@@ -25,7 +25,7 @@ interface PaginationReturn<R> {
   changePageSize: (newPageSize: number) => void;
 }
 
-function usePagination<R extends BaseResource>({
+function usePagination<R>({
   source,
   reloadKey,
 }: PaginationProps<R>): PaginationReturn<R> {

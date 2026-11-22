@@ -10,7 +10,7 @@ import { httpError, serveApi } from '../../../test/api';
 import { contest } from '../../../test/fixtures';
 import ManageContest from './ManageContest';
 
-function renderPage(path = '/organizer/contests/4/texts') {
+function renderPage(path = '/organizer/contests/4/edit/texts') {
   const store = createAppStore();
   render(
     <Provider store={store}>
@@ -18,7 +18,7 @@ function renderPage(path = '/organizer/contests/4/texts') {
         <AriaProviders>
           <Routes>
             <Route
-              path="/organizer/contests/:contestId/:tab?"
+              path="/organizer/contests/:contestId/edit/:tab?"
               element={<ManageContest />}
             />
           </Routes>
@@ -83,6 +83,13 @@ async function replaceText(user: UserEvent, name: string, html: string) {
 
 const save = (user: UserEvent) =>
   user.click(screen.getByRole('button', { name: 'Save' }));
+
+// Whether the browser would ask before it leaves the page.
+function leaveAsks(): boolean {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 const cleanedNote =
   'The server cleaned the HTML as it saved it, so the field now shows the HTML as it was saved.';
@@ -376,5 +383,40 @@ describe('manage contest texts', () => {
       `${confirmation}<p>More</p>`,
     );
     expect(field('Confirmation HTML')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('keeps an unsaved text across tabs', async () => {
+    serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await replaceText(user, 'Notice HTML', '<p>Bring a tripod.</p>');
+
+    await user.click(screen.getByRole('link', { name: 'Details' }));
+    expect(
+      screen.queryByRole('textbox', { name: 'Notice HTML' }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Texts' }));
+    expect(field('Notice HTML')).toHaveValue('<p>Bring a tripod.</p>');
+    expect(preview('Preview of the notice')).toHaveTextContent(
+      'Bring a tripod.',
+    );
+  });
+
+  it('asks before the page is left while a text is unsaved', async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': () => ({
+        ...contests.upcoming,
+        notice_html: '<p>Bring a tripod.</p>',
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    expect(leaveAsks()).toBe(false);
+    await replaceText(user, 'Notice HTML', '<p>Bring a tripod.</p>');
+    expect(leaveAsks()).toBe(true);
+    await save(user);
+    await waitFor(() => expect(leaveAsks()).toBe(false));
   });
 });

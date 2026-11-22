@@ -47,7 +47,7 @@ interface ContestThemesProps {
 // theme first, in the interface's language, and then shows what the server
 // still refuses: an item's at its row, and about the list as a whole, or
 // any other failure, above the buttons. The stored themes that the answer
-// brings replace the rows.
+// to the form's save brings replace the rows.
 export default function ContestThemes({
   contest,
   stage,
@@ -66,14 +66,23 @@ export default function ContestThemes({
   // about anything else.
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // Whether a save was sent and its answer has not yet arrived as new
+  // themes or failed. The answer clears it rather than the end of the save,
+  // because both can reach the form in the same render.
+  const [awaitingAnswer, setAwaitingAnswer] = useState(false);
   // A Save with nothing changed sends nothing and says so.
   const [nothingToSave, setNothingToSave] = useState(false);
   if (themes !== shownThemes) {
     setShownThemes(themes);
-    setRows(storedThemeRows(themes));
-    setListError(null);
-    setServerErrors([]);
-    setNothingToSave(false);
+    // Only this form's save changes the themes. The answer to another
+    // tab's save brings them as they were, and the rows keep their changes.
+    if (awaitingAnswer) {
+      setAwaitingAnswer(false);
+      setRows(storedThemeRows(themes));
+      setListError(null);
+      setServerErrors([]);
+      setNothingToSave(false);
+    }
   }
 
   const changes = rows.filter(rowChanged).length;
@@ -111,10 +120,12 @@ export default function ContestThemes({
     setListError(empty ? 'organizer_error_themes_required' : null);
     if (!checked.valid || empty) return;
     setSaving(true);
+    setAwaitingAnswer(true);
     try {
       // The answer replaces the rows with the stored themes.
       await onSave({ themes: themeRequests(sent) });
     } catch (error) {
+      setAwaitingAnswer(false);
       if (axios.isAxiosError(error) && error.response?.status === 400) {
         const { fields, themes: refused } = contestWriteErrors(error);
         setRows((current) => withItemErrors(current, sent, refused.items));

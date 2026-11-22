@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { formErrors, requestError } from '../../../shared/api/errors';
 import type { Contest, PatchedContestRequest } from '../../../shared/api/types';
+import useLeaveWarning from '../../../shared/hooks/useLeaveWarning';
 import Button, { ButtonBar } from '../../../shared/ui/Button';
 import Message from '../../../shared/ui/Message';
 import {
@@ -68,8 +69,10 @@ interface ContestFormProps {
 // changing, and sends only the fields that changed. The form checks the
 // server's rules first, in the interface's language, and then shows what
 // the server still refuses: a refused value (400) at its field and any
-// other failure above the Save button. A new contest replaces the form's
-// values, except those changed after the save was sent.
+// other failure above the Save button. The answer to the form's save
+// replaces its values, except those changed after the save was sent; a new
+// contest from another tab's save leaves every changed value as it is. The
+// browser asks before it leaves the page while a value is unsaved.
 export default function ContestForm({
   contest,
   stage,
@@ -96,17 +99,29 @@ export default function ContestForm({
   const [nothingToSave, setNothingToSave] = useState(false);
   if (contest !== shownContest) {
     setShownContest(contest);
-    const stored = contestDraft(contest);
-    setDraft(
-      sentDraft === null ? stored : keepLaterChanges(stored, sentDraft, draft),
-    );
-    setSentDraft(null);
-    setClientErrors({});
-    setServerErrors({});
-    setNothingToSave(false);
+    if (sentDraft === null) {
+      // Another tab's save: the fields changed here keep their changes,
+      // and their messages still apply.
+      setDraft(
+        keepLaterChanges(
+          contestDraft(contest),
+          contestDraft(shownContest),
+          draft,
+        ),
+      );
+    } else {
+      setDraft(keepLaterChanges(contestDraft(contest), sentDraft, draft));
+      setSentDraft(null);
+      setClientErrors({});
+      setServerErrors({});
+      setNothingToSave(false);
+    }
   }
 
   const editable = editableContestFields(stage);
+  useLeaveWarning(
+    changedContestFields(contestDraft(contest), draft).length > 0,
+  );
 
   const fieldError = (field: ContestDraftField): string | null => {
     const key = clientErrors[field];

@@ -13,6 +13,7 @@ import Page from '../../../shared/ui/Page';
 import StepList from '../../../shared/ui/StepList';
 import { addNotificationSuccess } from '../../notifications';
 import { createContest } from '../api';
+import BackLink from '../components/BackLink';
 import ContestFields from '../components/ContestFields';
 import ContestReview, { type ReviewPart } from '../components/ContestReview';
 import TextFields, {
@@ -277,7 +278,14 @@ export default function NewContest() {
   const otherErrors = serverErrors.non_field_errors ?? [];
 
   return (
-    <Page title={t('organizer_new_contest')}>
+    <Page
+      title={t('organizer_new_contest')}
+      before={
+        <BackLink to="/organizer/contests">
+          {t('organizer_contests_back')}
+        </BackLink>
+      }
+    >
       <form className="organizer-new" onSubmit={handleSubmit} noValidate>
         <div className="organizer-new__steps">
           <StepList
