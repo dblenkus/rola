@@ -18,7 +18,9 @@ interface ContestReviewProps {
   // The themes as the request sends them.
   themes: readonly ThemeRequest[];
   texts: TextsDraft;
-  onEdit: (part: ReviewPart) => void;
+  // Adds an Edit button to each section, called with the part it edits.
+  // Without it the summary is read-only.
+  onEdit?: (part: ReviewPart) => void;
 }
 
 // What the entrants are asked for a detail that can be required.
@@ -27,8 +29,9 @@ function detailKey(visible: boolean, required: boolean): string {
   return visible ? 'organizer_review_optional' : 'organizer_review_not_asked';
 }
 
-// A new contest as it will be created, a section for each step that edits
-// a part of it, each with an Edit button that goes back to that step. The
+// A contest's details, themes and texts, a section for each: the wizard's
+// review of a new contest, with an Edit button that goes back to the step
+// of each part, and the read-only summary on a contest's overview. The
 // dates are in the browser's time zone and the interface's language.
 export default function ContestReview({
   contest,
@@ -48,7 +51,7 @@ export default function ContestReview({
         part="details"
         title={t('organizer_tab_details')}
         editLabel={t('organizer_review_edit_details')}
-        onEdit={() => onEdit('details')}
+        onEdit={onEdit && (() => onEdit('details'))}
       >
         <dl className="organizer-review__list">
           <Item term={t('organizer_title')}>{contest.title}</Item>
@@ -89,7 +92,7 @@ export default function ContestReview({
         part="themes"
         title={t('organizer_tab_themes')}
         editLabel={t('organizer_review_edit_themes')}
-        onEdit={() => onEdit('themes')}
+        onEdit={onEdit && (() => onEdit('themes'))}
       >
         <ul className="organizer-review__themes">
           {themes.map((theme, index) => (
@@ -114,7 +117,7 @@ export default function ContestReview({
         part="texts"
         title={t('organizer_tab_texts')}
         editLabel={t('organizer_review_edit_texts')}
-        onEdit={() => onEdit('texts')}
+        onEdit={onEdit && (() => onEdit('texts'))}
       >
         <dl className="organizer-review__list">
           {textFields.map((field) => (
@@ -146,7 +149,8 @@ function ReviewSection({
   title: string;
   // Names the Edit button for assistive technology by what it edits.
   editLabel: string;
-  onEdit: () => void;
+  // Without it the section has no Edit button.
+  onEdit: (() => void) | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -160,14 +164,16 @@ function ReviewSection({
         <h3 id={id} className="rl-section-head__title h4">
           {title}
         </h3>
-        <Button
-          variant="quiet"
-          size="small"
-          aria-label={editLabel}
-          onPress={onEdit}
-        >
-          {t('organizer_review_edit')}
-        </Button>
+        {onEdit && (
+          <Button
+            variant="quiet"
+            size="small"
+            aria-label={editLabel}
+            onPress={onEdit}
+          >
+            {t('organizer_review_edit')}
+          </Button>
+        )}
       </div>
       {children}
     </section>

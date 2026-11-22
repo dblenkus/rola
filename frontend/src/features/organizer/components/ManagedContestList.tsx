@@ -7,10 +7,15 @@ import Strip from '../../../shared/ui/Strip';
 import {
   formatDate,
   formatTime,
-  parseApiDate,
   type DateLanguage,
 } from '../../../shared/utils/formatDate';
-import { contestStage, stages, type Stage } from '../stage';
+import {
+  contestStage,
+  keyDate,
+  keyDateLabels,
+  stages,
+  type Stage,
+} from '../stage';
 import './ManagedContestList.css';
 
 interface ManagedContest {
@@ -21,29 +26,9 @@ interface ManagedContest {
   keyDate: Date;
 }
 
-const keyDateLabels: Record<Stage, string> = {
-  upcoming: 'organizer_key_date_upcoming',
-  open: 'organizer_key_date_open',
-  judging: 'organizer_key_date_judging',
-  published: 'organizer_key_date_published',
-};
-
 function managed(contest: Contest, now: Date): ManagedContest {
   const stage = contestStage(contest, now);
-  const publish = parseApiDate(contest.publish_date);
-  if (stage === 'upcoming') {
-    return { contest, stage, keyDate: parseApiDate(contest.start_date) };
-  }
-  if (stage === 'open') {
-    // Entries close at the end date, or when the results come out first.
-    const end = parseApiDate(contest.end_date);
-    return {
-      contest,
-      stage,
-      keyDate: end.getTime() < publish.getTime() ? end : publish,
-    };
-  }
-  return { contest, stage, keyDate: publish };
+  return { contest, stage, keyDate: keyDate(contest, stage) };
 }
 
 // The contests an organizer manages, after the design system's ContestRow:

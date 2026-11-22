@@ -1,7 +1,8 @@
 /*
- * One managed contest: its name in the type of a panel title (h2, and
- * h2-mobile on phones), its stage and the link to its public page under it,
- * then the tabs and the open tab's panel.
+ * The editing of a managed contest: the way back to its overview, its name
+ * in the type of a panel title (h2, and h2-mobile on phones), its stage and
+ * the link to its public page under it, then the tabs and the open tab's
+ * panel.
  */
 .organizer-manage__head {
   margin-bottom: var(--space-6);

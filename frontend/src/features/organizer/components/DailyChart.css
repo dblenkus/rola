@@ -1,0 +1,78 @@
+/*
+ * The submissions per day: the axis's two figures in a column at the left,
+ * the days in equal columns beside it, between a hairline at the axis's top
+ * and the baseline. A day's bar rises from the baseline in ink, at most
+ * 24 px wide and centred in its column, two pixels clear of the next one
+ * (one on a long contest). A pointer on a day greys its bar. The first and
+ * the last day sit under the ends of the baseline.
+ */
+.organizer-chart__plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 160px auto;
+  gap: var(--space-2);
+}
+
+.organizer-chart__axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  /* The figures centre on the lines they name. */
+  margin-block: -8px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.organizer-chart__bars {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  column-gap: 2px;
+  border-top: var(--stroke-hairline) solid var(--line);
+  border-bottom: var(--stroke-hairline) solid var(--text-muted);
+}
+
+.organizer-chart__bars--dense {
+  column-gap: 1px;
+}
+
+.organizer-chart__day {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+}
+
+.organizer-chart__bar {
+  display: block;
+  width: 100%;
+  max-width: 24px;
+  /* A single submission stays visible on a tall axis. */
+  min-height: 2px;
+  background: var(--ink);
+}
+
+.organizer-chart__day:hover .organizer-chart__bar {
+  background: var(--text-muted);
+}
+
+/* Under the bars, past the axis column. */
+.organizer-chart__dates {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--text-muted);
+}
+
+.organizer-chart__toggle {
+  margin-top: var(--space-2);
+}
+
+/* wide */
+@media (width >= 64rem) {
+  .organizer-chart__plot {
+    grid-template-rows: 200px auto;
+  }
+}

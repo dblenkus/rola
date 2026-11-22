@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contestStage } from './stage';
+import { contestStage, keyDate } from './stage';
 
 const start = '2031-03-01T08:00:00Z';
 const end = '2031-03-31T21:59:59Z';
@@ -41,4 +41,26 @@ describe('contestStage', () => {
     expect(contestStage(offset, at('2031-03-01T07:59:59Z'))).toBe('upcoming');
     expect(contestStage(offset, at('2031-03-01T08:00:00Z'))).toBe('open');
   });
+});
+
+describe('keyDate', () => {
+  it('is the start date before the contest starts', () => {
+    expect(keyDate(dates, 'upcoming')).toEqual(at(start));
+  });
+
+  it('is the end date while entries are open', () => {
+    expect(keyDate(dates, 'open')).toEqual(at(end));
+  });
+
+  it('is the publish date while entries are open when it comes first', () => {
+    const early = { ...dates, publish_date: '2031-03-20T10:00:00Z' };
+    expect(keyDate(early, 'open')).toEqual(at('2031-03-20T10:00:00Z'));
+  });
+
+  it.each(['judging', 'published'] as const)(
+    'is the publish date in %s',
+    (stage) => {
+      expect(keyDate(dates, stage)).toEqual(at(publish));
+    },
+  );
 });

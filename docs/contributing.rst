@@ -190,10 +190,14 @@ width, so no test sees the layout. Check a change to the layout by hand, in
 the browser's responsive mode, at 320, 390, 430, 768, 1024, 1280 and 1440
 pixels wide, and at 200 % zoom. A change to the kit's form controls or to
 the organizer section also needs its pages checked as an organizer (see
-`Development stack`_): the contest list, each step of a new contest, and a
-contest's Details, Themes and Texts tabs, in both appearances and before
-and after the contest's start date. From 1024 pixels the contest's details
-and the review lay out in two columns, and the bar's buttons must line up
+`Development stack`_): the contest list, each step of a new contest, a
+contest's overview, and its Details, Themes and Texts tabs, in both
+appearances and before and after the contest's start date. Check the
+overview of a contest with entries too: its figures stand two to a row on
+phones and five from 1024 pixels, where the entries per theme sit beside
+the jury, and the bars of the submissions per day must not overflow at
+320 pixels. From 1024 pixels the contest's details and the review lay out
+in two columns, and the bar's buttons must line up
 with the fields' left edge at every width. Open a date field's calendar
 there too: its popover must stay inside the screen at 320 pixels and at
 200 % zoom.

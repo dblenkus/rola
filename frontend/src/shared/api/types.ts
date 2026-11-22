@@ -7,10 +7,6 @@ export interface PaginatedResponse<R> {
   next: string | null;
   previous: string | null;
 }
-export type BaseResource = Pick<
-  Schemas['Author'],
-  'id' | 'created' | 'modified'
->;
 export type Image = Schemas['File'];
 export type Institution = Schemas['Institution'];
 export type Author = Schemas['Author'];
@@ -29,3 +25,6 @@ export type JurySubmission = Schemas['JudgeSubmission'];
 export type Payment = Schemas['Payment'];
 export type Rating = Schemas['Rating'];
 export type CurrentUser = Schemas['CurrentUser'];
+export type ContestStatistics = Schemas['ContestStatistics'];
+export type DailySubmissions = Schemas['DailySubmissions'];
+export type ContestAuthor = Schemas['ContestAuthor'];

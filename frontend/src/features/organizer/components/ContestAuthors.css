@@ -1,0 +1,27 @@
+/* What is missing or unpaid is in text-muted; a fully paid author carries
+   the check, so the state never rests on the shade alone. */
+.organizer-authors__none,
+.organizer-authors__paid--some,
+.organizer-authors__paid--none {
+  color: var(--text-muted);
+}
+
+.organizer-authors__paid {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.organizer-authors__empty {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-authors__failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}

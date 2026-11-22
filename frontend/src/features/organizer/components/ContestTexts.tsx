@@ -4,22 +4,17 @@ import { useTranslation } from 'react-i18next';
 
 import { formErrors, requestError } from '../../../shared/api/errors';
 import type { Contest, PatchedContestRequest } from '../../../shared/api/types';
+import useLeaveWarning from '../../../shared/hooks/useLeaveWarning';
 import Button, { ButtonBar } from '../../../shared/ui/Button';
 import Message from '../../../shared/ui/Message';
 import { splitFormErrors, type SplitFormErrors } from '../formErrors';
 import TextFields, {
+  storedTexts,
   textFields,
   type TextName,
   type TextsDraft,
 } from './TextFields';
 import './ContestTexts.css';
-
-function storedTexts(contest: Contest): TextsDraft {
-  return {
-    notice_html: contest.notice_html ?? '',
-    confirmation_html: contest.confirmation_html ?? '',
-  };
-}
 
 interface ContestTextsProps {
   contest: Contest;
@@ -32,7 +27,8 @@ interface ContestTextsProps {
 // that is sanitized as the pages that show the text sanitize it. The texts
 // can change in every stage. The server cleans the HTML too, with a
 // stricter allow-list, so after a save each field shows what the server
-// stored, and says so where that differs from what was sent.
+// stored, and says so where that differs from what was sent. The browser
+// asks before it leaves the page while a text is unsaved.
 export default function ContestTexts({ contest, onSave }: ContestTextsProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => storedTexts(contest));
@@ -50,6 +46,9 @@ export default function ContestTexts({ contest, onSave }: ContestTextsProps) {
   // A Save with nothing changed sends nothing and says so.
   const [nothingToSave, setNothingToSave] = useState(false);
 
+  const stored = storedTexts(contest);
+  useLeaveWarning(textFields.some((field) => draft[field] !== stored[field]));
+
   const change = (field: TextName, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }));
     setNothingToSave(false);
@@ -58,7 +57,6 @@ export default function ContestTexts({ contest, onSave }: ContestTextsProps) {
   const handleSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     if (saving) return;
-    const stored = storedTexts(contest);
     const sent = draft;
     const changed = textFields.filter((field) => sent[field] !== stored[field]);
     setServerErrors({});

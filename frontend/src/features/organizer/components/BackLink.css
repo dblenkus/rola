@@ -1,0 +1,11 @@
+/* The chevron before the words, on a full tap target that takes only the
+   18 px line of its text from the layout, a step above the title. */
+.organizer-back {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-target);
+  margin-top: calc((var(--touch-target) - 18px) / -2);
+  margin-bottom: calc(var(--space-2) - (var(--touch-target) - 18px) / 2);
+}

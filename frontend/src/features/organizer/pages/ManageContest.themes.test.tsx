@@ -11,7 +11,7 @@ import { httpError, serveApi } from '../../../test/api';
 import { contest } from '../../../test/fixtures';
 import ManageContest from './ManageContest';
 
-function renderPage(path = '/organizer/contests/4/themes') {
+function renderPage(path = '/organizer/contests/4/edit/themes') {
   const store = createAppStore();
   render(
     <Provider store={store}>
@@ -19,7 +19,7 @@ function renderPage(path = '/organizer/contests/4/themes') {
         <AriaProviders>
           <Routes>
             <Route
-              path="/organizer/contests/:contestId/:tab?"
+              path="/organizer/contests/:contestId/edit/:tab?"
               element={<ManageContest />}
             />
           </Routes>
@@ -176,7 +176,7 @@ describe('manage contest themes', () => {
   it('keeps the contest when the tab changes', async () => {
     const adapter = serveContest(contests.upcoming);
     const user = userEvent.setup();
-    renderPage('/organizer/contests/4');
+    renderPage('/organizer/contests/4/edit');
     await screen.findByRole('heading', { level: 2, name: 'Basics' });
     await user.click(screen.getByRole('link', { name: 'Themes' }));
     await loaded();
@@ -593,5 +593,67 @@ describe('manage contest themes', () => {
     expect(leaveAsks()).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(leaveAsks()).toBe(false);
+  });
+
+  it('keeps unsaved rows across tabs', async () => {
+    serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(titleOf(row('Theme Nature')), '!');
+    await user.click(screen.getByRole('button', { name: 'Add theme' }));
+    await user.type(titleOf(row('New theme 1')), 'Night');
+
+    await user.click(screen.getByRole('link', { name: 'Details' }));
+    expect(screen.queryByRole('group', { name: 'Theme Nature' })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Themes' }));
+    expect(titleOf(row('Theme Nature'))).toHaveValue('Nature!');
+    expect(titleOf(row('Theme Night'))).toHaveValue('Night');
+    expect(status()).toBe('2 unsaved changes');
+  });
+
+  it("keeps unsaved rows through another tab's save", async () => {
+    const adapter = serveContest(contests.upcoming, {
+      // The server answers with new theme objects, as a real answer does.
+      'PATCH /contests/4': () => ({
+        ...structuredClone(contests.upcoming),
+        title: 'Summer photographs',
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(titleOf(row('Theme Nature')), '!');
+
+    await user.click(screen.getByRole('link', { name: 'Details' }));
+    await retype(
+      user,
+      screen.getByRole('textbox', { name: 'Title' }),
+      'Summer photographs',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Edit: Summer photographs',
+    });
+
+    await user.click(screen.getByRole('link', { name: 'Themes' }));
+    expect(titleOf(row('Theme Nature'))).toHaveValue('Nature!');
+    expect(status()).toBe('1 unsaved change');
+    await save(user);
+    await waitFor(() =>
+      expect(writes(adapter)).toEqual([
+        ['patch /contests/4', { title: 'Summer photographs' }],
+        [
+          'patch /contests/4',
+          {
+            themes: [
+              { id: 2, title: 'Nature!', max_photos: 2, is_series: false },
+              { id: 3, title: 'Portraits', max_photos: 4, is_series: true },
+            ],
+          },
+        ],
+      ]),
+    );
   });
 });

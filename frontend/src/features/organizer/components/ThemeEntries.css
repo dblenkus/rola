@@ -1,0 +1,17 @@
+/* The total row sits under a rule as heavy as the strips' bar, its figures
+   at the weight of its head. */
+.organizer-theme-entries__total .ui-table__cell {
+  border-top: var(--stroke-strip) solid var(--ink);
+  font-weight: 500;
+}
+
+/* phone: the rows are blocks, so the rule tops the block. */
+@media (width < 40rem) {
+  .organizer-theme-entries__total .ui-table__cell {
+    border-top: 0;
+  }
+
+  .ui-table__body .organizer-theme-entries__total {
+    border-top: var(--stroke-strip) solid var(--ink);
+  }
+}

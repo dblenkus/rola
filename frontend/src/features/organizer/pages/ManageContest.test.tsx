@@ -14,7 +14,7 @@ import ManageContest from './ManageContest';
 
 // `beside` renders next to the page, inside the router, such as a link to
 // another contest.
-function renderPage(path = '/organizer/contests/4', beside?: ReactNode) {
+function renderPage(path = '/organizer/contests/4/edit', beside?: ReactNode) {
   const store = createAppStore();
   render(
     <Provider store={store}>
@@ -23,7 +23,7 @@ function renderPage(path = '/organizer/contests/4', beside?: ReactNode) {
           {beside}
           <Routes>
             <Route
-              path="/organizer/contests/:contestId/:tab?"
+              path="/organizer/contests/:contestId/edit/:tab?"
               element={<ManageContest />}
             />
           </Routes>
@@ -122,16 +122,26 @@ const patches = (adapter: ReturnType<typeof serveApi>) =>
     .map(([config]): unknown => JSON.parse(String(config.data)));
 
 const loaded = () =>
-  screen.findByRole('heading', { level: 1, name: 'Spring photographs' });
+  screen.findByRole('heading', { level: 1, name: 'Edit: Spring photographs' });
+
+const openTab = (user: UserEvent, name: string) =>
+  user.click(screen.getByRole('link', { name }));
+
+// Whether the browser would ask before it leaves the page.
+function leaveAsks(): boolean {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 describe('manage contest', () => {
-  it('loads the managed contest with its stage, public page and details', async () => {
+  it('loads the managed contest with its stage, links and details', async () => {
     const adapter = serveContest(contests.open);
     renderPage();
     await loaded();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(document.title).toBe('Spring photographs · Rola');
+    expect(document.title).toBe('Edit: Spring photographs · Rola');
     expect(
       adapter.mock.calls.map(([config]) => [config.url, config.params]),
     ).toEqual([['/contests/4', { managed: true }]]);
@@ -141,12 +151,19 @@ describe('manage contest', () => {
     });
     expect(publicPage).toHaveAttribute('href', '/contest/4/details');
     expect(publicPage).toHaveAttribute('target', '_blank');
+    expect(
+      screen.getByRole('link', { name: 'Back to overview' }),
+    ).toHaveAttribute('href', '/organizer/contests/4');
     const tabs = screen.getByRole('navigation', { name: 'Contest settings' });
     expect(
       within(tabs)
         .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Details', 'Themes', 'Texts']);
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Details', '/organizer/contests/4/edit'],
+      ['Themes', '/organizer/contests/4/edit/themes'],
+      ['Texts', '/organizer/contests/4/edit/texts'],
+    ]);
     expect(within(tabs).getByRole('link', { name: 'Details' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -214,8 +231,8 @@ describe('manage contest', () => {
       }),
     });
     renderPage(
-      '/organizer/contests/4',
-      <Link to="/organizer/contests/5">Next contest</Link>,
+      '/organizer/contests/4/edit',
+      <Link to="/organizer/contests/5/edit">Next contest</Link>,
     );
     const user = userEvent.setup();
     await loaded();
@@ -225,7 +242,7 @@ describe('manage contest', () => {
     // Nothing of the first contest stays while the second loads.
     expect(await screen.findByRole('progressbar')).toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { name: 'Spring photographs' }),
+      screen.queryByRole('heading', { name: 'Edit: Spring photographs' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('textbox', { name: 'Title' }),
@@ -234,7 +251,7 @@ describe('manage contest', () => {
     answerSecond({ ...contests.upcoming, id: 5, title: 'Autumn photographs' });
     await screen.findByRole('heading', {
       level: 1,
-      name: 'Autumn photographs',
+      name: 'Edit: Autumn photographs',
     });
     const title = screen.getByRole('textbox', { name: 'Title' });
     expect(title).toHaveValue('Autumn photographs');
@@ -242,7 +259,7 @@ describe('manage contest', () => {
     await save(user);
     await screen.findByRole('heading', {
       level: 1,
-      name: 'Autumn photographs!',
+      name: 'Edit: Autumn photographs!',
     });
     expect(
       adapter.mock.calls
@@ -253,7 +270,7 @@ describe('manage contest', () => {
 
   it('is not found at a tab it does not have', () => {
     const adapter = serveApi({});
-    renderPage('/organizer/contests/4/details');
+    renderPage('/organizer/contests/4/edit/details');
     const headings = screen.getAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent('Page not found');
@@ -284,7 +301,7 @@ describe('manage contest', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Summer photographs',
+        name: 'Edit: Summer photographs',
       }),
     ).toBeInTheDocument();
     expect(patches(adapter)).toEqual([
@@ -296,7 +313,7 @@ describe('manage contest', () => {
       message: 'Changes to Summer photographs were saved.',
     });
     await waitFor(() =>
-      expect(document.title).toBe('Summer photographs · Rola'),
+      expect(document.title).toBe('Edit: Summer photographs · Rola'),
     );
     expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute(
       'aria-disabled',
@@ -340,7 +357,7 @@ describe('manage contest', () => {
     answer({ ...contests.upcoming, title: 'Spring photographs!' });
     await screen.findByRole('heading', {
       level: 1,
-      name: 'Spring photographs!',
+      name: 'Edit: Spring photographs!',
     });
     expect(title).toHaveValue('Spring photographs!');
     expect(description).toHaveValue(`${contest.description} More.`);
@@ -386,7 +403,7 @@ describe('manage contest', () => {
       title: 'Summer',
       description: `${contest.description} More, sanitized.`,
     });
-    await screen.findByRole('heading', { level: 1, name: 'Summer' });
+    await screen.findByRole('heading', { level: 1, name: 'Edit: Summer' });
     expect(title).toHaveValue('Summer');
     expect(description).toHaveValue(`${contest.description} More, sanitized.`);
   });
@@ -614,7 +631,7 @@ describe('manage contest', () => {
     ).toHaveLength(1);
     // The page keeps the contest as it was stored.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Spring photographs',
+      'Edit: Spring photographs',
     );
   });
 
@@ -637,5 +654,98 @@ describe('manage contest', () => {
         'aria-disabled',
       ),
     );
+  });
+
+  it('shows only the open tab and keeps an unsaved change across tabs', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+
+    await openTab(user, 'Themes');
+    expect(
+      screen.getByRole('heading', { level: 2, name: /^Themes · / }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 2, name: 'Basics' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Description' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    // The hidden tabs take no focus either.
+    for (let step = 0; step < 30; step += 1) {
+      await user.tab();
+      expect(document.activeElement?.closest('[hidden]')).toBeNull();
+    }
+
+    await openTab(user, 'Details');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
+      'Spring photographs!',
+    );
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an unsaved change through another tab's save", async () => {
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () => ({
+        ...contests.upcoming,
+        notice_html: '<p>Bring a tripod.</p>',
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    await user.type(description, ' More.');
+
+    await openTab(user, 'Texts');
+    const notice = screen.getByRole('textbox', { name: 'Notice HTML' });
+    await user.clear(notice);
+    await user.click(notice);
+    await user.paste('<p>Bring a tripod.</p>');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { notice_html: '<p>Bring a tripod.</p>' },
+      ]),
+    );
+    await waitFor(() => expect(notice).toHaveValue('<p>Bring a tripod.</p>'));
+
+    await openTab(user, 'Details');
+    expect(description).toHaveValue(`${contest.description} More.`);
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { notice_html: '<p>Bring a tripod.</p>' },
+        { description: `${contest.description} More.` },
+      ]),
+    );
+  });
+
+  it('asks before the page is left while a change is unsaved', async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': () => ({
+        ...contests.upcoming,
+        title: 'Spring photographs!',
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    expect(leaveAsks()).toBe(false);
+    await user.type(screen.getByRole('textbox', { name: 'Title' }), '!');
+    expect(leaveAsks()).toBe(true);
+    // Also from another tab.
+    await openTab(user, 'Themes');
+    expect(leaveAsks()).toBe(true);
+    await openTab(user, 'Details');
+    await save(user);
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Edit: Spring photographs!',
+    });
+    expect(leaveAsks()).toBe(false);
   });
 });
