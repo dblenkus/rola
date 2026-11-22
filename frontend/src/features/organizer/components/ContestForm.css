@@ -1,11 +1,7 @@
 /*
- * The contest form: its sections (ContestFields) in a column of at most
- * 720 px, its messages and the Save bar under them.
+ * The contest form: its sections (ContestFields) as wide as the page's
+ * column, its messages and the Save bar under them.
  */
-.organizer-form {
-  max-width: 720px;
-}
-
 .organizer-form__message {
   margin-top: var(--space-4);
 }
@@ -16,6 +12,9 @@
   z-index: 1;
   bottom: var(--shell-tabbar-space);
   margin-top: var(--space-8);
+  /* The bar spans the form, so its button starts at the fields' left edge
+     instead of the design system's 16 px inset. */
+  padding-inline: 0;
   padding-bottom: calc(
     var(--space-6) + max(0px, var(--safe-bottom) - var(--shell-tabbar-space))
   );
