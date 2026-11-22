@@ -192,7 +192,8 @@ pixels wide, and at 200 % zoom. A change to the kit's form controls or to
 the organizer section also needs its pages checked as an organizer (see
 `Development stack`_): the contest list, each step of a new contest, and a
 contest's Details, Themes and Texts tabs, in both appearances and before
-and after the contest's start date.
+and after the contest's start date. Open a date field's calendar there too:
+its popover must stay inside the screen at 320 pixels and at 200 % zoom.
 
 The API contract job regenerates both generated files (see `API contract`_)
 and fails if either differs from the committed one; ``make api-contract``
