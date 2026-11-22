@@ -136,9 +136,11 @@ describe('manage contest', () => {
       adapter.mock.calls.map(([config]) => [config.url, config.params]),
     ).toEqual([['/contests/4', { managed: true }]]);
     expect(screen.getByText('Open for entries')).toHaveClass('rl-stage-chip');
-    expect(
-      screen.getByRole('link', { name: 'View the public page' }),
-    ).toHaveAttribute('href', '/contest/4/details');
+    const publicPage = screen.getByRole('link', {
+      name: 'View the public page (opens in a new tab)',
+    });
+    expect(publicPage).toHaveAttribute('href', '/contest/4/details');
+    expect(publicPage).toHaveAttribute('target', '_blank');
     const tabs = screen.getByRole('navigation', { name: 'Contest settings' });
     expect(
       within(tabs)

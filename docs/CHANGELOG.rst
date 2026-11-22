@@ -443,7 +443,7 @@ Interface changes
   that opens the section's pages is told that they are for organizers
   only.
 * Each contest in the organizer's list opens a page with its stage, a link
-  to its public page and its details, where the organizer changes the
+  that opens its public page in a new tab, and its details, where the organizer changes the
   title, the description, the dates and the entrant details. A date can
   change until it is reached; the end and publish dates only to a moment in
   the future, the start date also to one that has passed, which opens
