@@ -5,7 +5,8 @@ import { PaginatedResponse } from './types';
 import { requestError } from './errors';
 
 interface PaginationProps<R> {
-  // Must keep its identity between renders; a new function reloads the page.
+  // Must keep its identity between renders; a new function, such as one with
+  // other filters, loads its first page.
   source: (
     page: number,
     pageSize: number,
@@ -44,7 +45,9 @@ function usePagination<R>({
     page,
     pageSize,
   });
-  if (
+  if (requested.source !== source && page !== 1) {
+    setPage(1);
+  } else if (
     requested.source !== source ||
     requested.reloadKey !== reloadKey ||
     requested.page !== page ||

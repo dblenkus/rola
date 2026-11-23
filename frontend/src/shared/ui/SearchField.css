@@ -1,0 +1,57 @@
+/* Text in a field keeps normal figures and punctuation (see app.css). */
+.rl-field__input {
+  font-variant-numeric: normal;
+}
+
+/*
+ * The clear button is a 44 px square at the input's right end, inside its
+ * outline, so the input keeps that much padding on the right. The input's
+ * class is repeated so these rules win whatever order the style sheets load
+ * in.
+ */
+.ui-search__box {
+  position: relative;
+}
+
+.rl-field__input.ui-search__input {
+  padding-right: var(--touch-target);
+}
+
+/* The browser's own clear button and search decoration would double ours. */
+.ui-search__input::-webkit-search-cancel-button,
+.ui-search__input::-webkit-search-decoration {
+  appearance: none;
+}
+
+.ui-search__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ui-search__clear[data-hovered],
+.ui-search__clear[data-pressed] {
+  color: var(--text);
+}
+
+.ui-search__clear[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+/* Nothing to clear. */
+.ui-search[data-empty] .ui-search__clear {
+  display: none;
+}

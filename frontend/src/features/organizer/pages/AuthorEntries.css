@@ -1,0 +1,143 @@
+/*
+ * An author's entries in a contest: the way back to the overview over the
+ * author's name, their club, school and mentor, and the count of their
+ * photographs; then a section for each theme they entered, each submission
+ * under a hairline with its title, series and description over its
+ * photographs, beside them from 64rem; then their uploads. The DOM is the
+ * same at every width.
+ */
+.organizer-author__head {
+  margin-bottom: var(--space-8);
+}
+
+.organizer-author__title {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.organizer-author__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-3) 0 0;
+}
+
+.organizer-author__detail {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.organizer-author__term {
+  color: var(--text-muted);
+}
+
+.organizer-author__value {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.organizer-author__summary {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.organizer-author__section {
+  margin-top: var(--space-12);
+}
+
+.organizer-author__section > .rl-section-head {
+  margin-bottom: var(--space-2);
+}
+
+.organizer-author__entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organizer-author__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-3);
+  padding-block: var(--space-6);
+  border-bottom: var(--stroke-hairline) solid var(--line);
+}
+
+.organizer-author__entry-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.organizer-author__entry-title {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.organizer-author__series {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.organizer-author__description {
+  margin: var(--space-1) 0 0;
+  color: var(--text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.organizer-author__photo {
+  display: block;
+  min-width: 0;
+}
+
+/* Not paid and no payment are in text-muted; a paid upload carries the
+   check, so the state never rests on the shade alone. */
+.organizer-author__paid {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.organizer-author__paid--unpaid,
+.organizer-author__paid--missing {
+  color: var(--text-muted);
+}
+
+.organizer-author__failure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* wide: the words beside the photographs. */
+@media (width >= 64rem) {
+  .organizer-author__entry {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: var(--space-8);
+  }
+}
+
+/* phone */
+@media (width < 40rem) {
+  .organizer-author__head {
+    margin-bottom: var(--space-6);
+  }
+
+  .organizer-author__title {
+    font-size: 20px;
+    line-height: 28px;
+    letter-spacing: -0.01em;
+  }
+
+  .organizer-author__section {
+    margin-top: var(--space-8);
+  }
+}

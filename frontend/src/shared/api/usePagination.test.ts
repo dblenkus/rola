@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type { InternalAxiosRequestConfig } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { httpError, page, serveApi } from '../../test/api';
 import { author } from '../../test/fixtures';
@@ -60,5 +61,30 @@ describe('paginated lists', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.page).toBe(2);
     expect(requests).toEqual(['page 1', 'page 2', 'page 2']);
+  });
+
+  it('starts a new source from its first page', async () => {
+    const requests: string[] = [];
+    const answer = (path: string) => (config: InternalAxiosRequestConfig) => {
+      requests.push(`${path} page ${config.params.page}`);
+      return { ...page([{ ...author, id: config.params.page }]), count: 40 };
+    };
+    serveApi({ 'GET /a': answer('a'), 'GET /b': answer('b') });
+    const { result, rerender } = renderHook(usePagination<Author>, {
+      initialProps: { source: listA, reloadKey: 0 },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.changePageSize(10));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.changePage(3));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    rerender({ source: listB, reloadKey: 0 });
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.page).toBe(1);
+    expect(result.current.pageSize).toBe(10);
+    expect(result.current.data.map(({ id }) => id)).toEqual([1]);
+    expect(requests).toEqual(['a page 1', 'a page 1', 'a page 3', 'b page 1']);
   });
 });

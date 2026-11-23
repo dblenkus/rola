@@ -103,15 +103,18 @@ migrations and query counts), with factories and shared helpers in
 - `shared/`: `api/` (the axios `client.ts`, `errors.ts`, `token.ts`,
   pagination, `types.ts` and the generated `generated-api.ts`), `ui/` (the
   kit on React Aria Components: `Button`, `TextField`, `DateTimeField`,
-  `NumberField`, `TabNav`, `StepList`, `Page`, `Table`, `ExternalLink`
-  for a link that opens a new tab, …), `hooks/`, `utils/`.
+  `NumberField`, `SearchField`, `SelectField`, `TabNav`, `StepList`,
+  `Page`, `Table`, `ExternalLink` for a link that opens a new tab, …),
+  `hooks/`, `utils/`.
 - `features/<feature>/`: `auth`, `contests`, `upload`, `jury`, `results`,
   `admin`, `organizer`, `notifications`. Each has an `api.ts` of named
   functions, and as needed `components/`, `pages/` and `state/`
   (`reducer.ts` holds the slice, `actions.ts` the thunks and selectors).
   `organizer` keeps its state in its pages (`ContestOverview`, the
-  read-only overview at `/organizer/contests/:contestId`, and
-  `ManageContest`, its edit tabs under `…/edit`), and its `stage.ts`,
+  read-only overview at `/organizer/contests/:contestId`, whose author
+  filters live in its URL, `AuthorEntries`, an author's entries under
+  `…/authors/:authorId`, and `ManageContest`, its edit tabs under
+  `…/edit`), and its `stage.ts`,
   `contestRules.ts` and `themeRules.ts` copy the stage rules of
   `contests/services.py`: change them together.
 - `test/`: fixtures, API mocks, setup and app test helpers. Tests sit next to

@@ -479,6 +479,15 @@ Interface changes
   edit page, whose heading reads "Edit:" before the title and which links
   back to the overview. The overview and the new contest page link back to
   the organizer's list of contests.
+* The overview's authors can be searched by name, club or school and
+  filtered by payment. The filters stay in the overview's address, so the
+  way back from an author restores them, and "Clear filters" shows every
+  author again when none match. Each author's name opens their entries in
+  the contest, read-only: their club, school and mentor, their submissions
+  under each theme in the contest's order with the title, the description
+  and the photographs, which open in a new tab, a series together, and
+  their uploads with the time each came in, its photographs and whether it
+  is paid, not paid or has no payment.
 * The edit page's Details tab changes the title, the description, the
   dates and the entrant details. A date can change until it is reached;
   the end and publish dates only to a moment in the future, the start date

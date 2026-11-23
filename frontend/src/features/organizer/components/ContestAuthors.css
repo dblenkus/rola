@@ -25,3 +25,44 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+/* The search beside the payment filter, both on one line from 40rem, the
+   search taking what the filter leaves; on phones the filter goes under
+   the search, both the column's width. */
+.organizer-authors__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.organizer-authors__search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.organizer-authors__paid-filter {
+  flex: 0 0 12rem;
+}
+
+.organizer-authors__no-match {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* The filters' margin already sets the message off. */
+.organizer-authors__no-match .organizer-authors__empty {
+  margin-top: 0;
+}
+
+/* phone */
+@media (width < 40rem) {
+  .organizer-authors__search,
+  .organizer-authors__paid-filter {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}
