@@ -60,6 +60,7 @@ ID_FILTERS = [
     ("/api/v1/judging/submissions", "theme"),
     ("/api/v1/results/submissions", "theme"),
     ("/api/v1/submission-sets", "contest"),
+    ("/api/v1/submission-sets", "author"),
     ("/api/v1/judging/ratings", "theme"),
     ("/api/v1/judging/ratings", "submission"),
 ]

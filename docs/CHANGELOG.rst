@@ -113,7 +113,29 @@ API changes
 * Both report endpoints answer only the contest's organizers and superusers,
   404 to other accounts, also for an unknown contest, and 401 without a
   login token. They never send an author's email, date of birth, mentor or
-  distinction.
+  distinction; organizers read an author's mentor and distinction on the
+  author's submission sets.
+* ``GET /api/v1/contest-authors`` takes ``?search=``, words separated by
+  spaces, each of which an author's first name, last name, club or school
+  must contain, ignoring case, and ``?paid=``, one of ``all``, ``some`` and
+  ``none``, which keeps the authors with that payment state. An author
+  whose sets have no payment counts as ``none``. Another ``?paid=`` value
+  answers 400, and the page's ``count`` counts the authors that the filters
+  keep.
+* A contest's organizers list and retrieve its submission sets in
+  ``GET /api/v1/submission-sets`` and ``GET /api/v1/submission-sets/{id}``,
+  with their submissions, titles and photographs and the author's club,
+  school, mentor and distinction, also those of other accounts and before
+  the results are published. They still delete only
+  their own sets: deleting another account's set answers 404. The list
+  takes ``?author=``, an author's id.
+* ``GET /api/v1/payments`` answers active organizers too, with the payments
+  of the contests that they organize, and an organizer of no contest gets
+  an empty list. Other accounts that are not superusers still get 403, and
+  ``PUT /api/v1/payments/{submission_set}`` stays for superusers only.
+* An author's ``date_of_birth`` in the entries endpoints is ``null`` except
+  for superusers and the author's own account, as ``email`` is ``null``
+  except for superusers.
 * A contest's writes follow the rules of its stage and answer 400 with the
   errors keyed by field. A new contest ends in the future and may start in
   the past, which opens its entries at once; its end date comes after its
@@ -234,7 +256,7 @@ API changes
   to anyone but superusers and the contest's organizers; creating
   the contest no longer suffices. Its archive holds every photograph of each
   submission, read through the configured storage.
-* Payments move to ``/api/v1/payments``, still for superusers only.
+* Payments move to ``/api/v1/payments``, where only superusers set them.
   ``GET /api/v1/payments`` lists them, filtered only by the comma-separated
   ``?submission_set__in=``. ``PUT /api/v1/payments/{submission_set}``, with
   the submission set's id in the path and a body of ``{"paid": …}`` alone,
@@ -333,7 +355,8 @@ API changes
   The lists used to sort by any of their fields, and the submission results
   by ``?ordering=rating_sum``.
 * The id filters take integers: ``?contest=`` on ``/api/v1/submissions`` and
-  ``/api/v1/submission-sets``, ``?theme=`` on ``/api/v1/judging/submissions``
+  ``/api/v1/submission-sets``, ``?author=`` on ``/api/v1/submission-sets``,
+  ``?theme=`` on ``/api/v1/judging/submissions``
   and ``/api/v1/results/submissions``, ``?theme=`` and ``?submission=`` on
   ``/api/v1/judging/ratings``, and the comma-separated
   ``?submission_set__in=`` on ``/api/v1/payments``. Any other value answers

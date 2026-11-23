@@ -5,6 +5,7 @@ from functools import partial
 
 from django.core.files.base import ContentFile
 from django.db import models, transaction
+from django.db.models import Exists, OuterRef
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
@@ -20,6 +21,24 @@ from rola.entries.photos import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class SubmissionSetQuerySet(models.QuerySet):
+    """Select submission sets by whether they still stand for an entry."""
+
+    def entered(self, contest: Contest) -> SubmissionSetQuerySet:
+        """Return the contest's submission sets that still hold a submission.
+
+        Deleting a submission keeps its set, which then stands for an upload
+        that was withdrawn, so it counts neither as an entry nor towards an
+        account or a payment.
+
+        :param contest: The contest whose sets to select.
+        """
+        holding = Submission.objects.filter(
+            submissionset=OuterRef("pk"), theme__contest=contest
+        )
+        return self.filter(contest=contest).filter(Exists(holding))
 
 
 class SubmissionSet(BaseModel):
@@ -49,6 +68,8 @@ class SubmissionSet(BaseModel):
     #: client's key for the upload request that created the set, so that a
     #: repeated request returns this set instead of creating another one
     upload_key = models.UUIDField(null=True, blank=True, editable=False)
+
+    objects = SubmissionSetQuerySet.as_manager()
 
     def __str__(self):
         """Return string representation of SubmissionSet object."""

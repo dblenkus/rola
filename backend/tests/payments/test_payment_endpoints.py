@@ -1,4 +1,8 @@
-"""Serve the payments of submission sets under ``/api/v1`` to superusers."""
+"""Serve the payments of submission sets under ``/api/v1``.
+
+Superusers list and set every payment; organizers list those of their
+contests.
+"""
 
 import queue
 import re
@@ -10,11 +14,13 @@ from django.urls import resolve
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
+from rola.contests.models import Organizer
 from rola.entries.models import SubmissionSet
 from rola.judging.models import Judge
 from rola.payments.models import Payment
 from tests.factories import (
     create_user,
+    organized_contest,
     submitted,
     wait_until_blocked_by_this_connection,
 )
@@ -196,6 +202,73 @@ def test_only_superusers_set_payments(world, account, status):
 
     for target in (group.pk, existing.submission_set_id):
         assert put(client, target, {"paid": True}).status_code == status
+    assert list(Payment.objects.values_list("pk", "paid")) == [(existing.pk, False)]
+
+
+@pytest.fixture
+def organizer(world):
+    """Return a client of an organizer of the fixture contest."""
+    account = create_user("organizer", organizer=True)
+    Organizer.objects.create(contest=world.contest, organizer=account)
+    client = APIClient()
+    client.force_authenticate(account)
+    return client
+
+
+def test_an_organizer_lists_only_the_payments_of_its_contests(world, organizer):
+    own = [
+        Payment.objects.create(submission_set=new_set(world), paid=paid)
+        for paid in (True, False)
+    ]
+    elsewhere = SubmissionSet.objects.create(
+        user=world.owner,
+        author=world.author,
+        contest=organized_contest(create_user("stranger", organizer=True)),
+    )
+    Payment.objects.create(submission_set=elsewhere, paid=True)
+
+    everything = organizer.get("/api/v1/payments")
+    one = organizer.get(
+        "/api/v1/payments",
+        {"submission_set__in": f"{own[1].submission_set_id},{elsewhere.pk}"},
+    )
+
+    assert everything.status_code == 200, everything.data
+    assert everything.json()["count"] == 2
+    assert [row["id"] for row in everything.json()["results"]] == [
+        payment.pk for payment in own
+    ]
+    assert one.status_code == 200, one.data
+    assert [row["id"] for row in one.json()["results"]] == [own[1].pk]
+
+
+def test_an_organizer_without_contests_lists_no_payments(world):
+    Payment.objects.create(submission_set=new_set(world), paid=True)
+    client = APIClient()
+    client.force_authenticate(create_user("idle", organizer=True))
+
+    response = client.get("/api/v1/payments")
+
+    assert response.status_code == 200, response.data
+    assert response.json()["results"] == []
+
+
+def test_an_unmarked_organizer_is_refused_the_payments(world):
+    Payment.objects.create(submission_set=new_set(world), paid=True)
+    account = create_user("unmarked")
+    Organizer.objects.create(contest=world.contest, organizer=account)
+    client = APIClient()
+    client.force_authenticate(account)
+
+    assert client.get("/api/v1/payments").status_code == 403
+
+
+def test_an_organizer_cannot_set_a_payment(world, organizer):
+    group = new_set(world)
+    existing = Payment.objects.create(submission_set=new_set(world), paid=False)
+
+    for target in (group.pk, existing.submission_set_id):
+        assert put(organizer, target, {"paid": True}).status_code == 403
     assert list(Payment.objects.values_list("pk", "paid")) == [(existing.pk, False)]
 
 

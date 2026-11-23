@@ -422,6 +422,7 @@ def test_entries_operations_are_the_eight_in_use(schema):
         "page_size",
     }
     assert query_parameters(operations["/api/v1/submission-sets", "get"]) == {
+        "author",
         "contest",
         "page",
         "page_size",

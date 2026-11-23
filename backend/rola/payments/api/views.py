@@ -7,6 +7,8 @@ from rest_framework.response import Response
 
 from rola.common.ids import ID_PATH_PATTERN
 from rola.common.permissions import IsSuperUser
+from rola.contests.api.permissions import IsOrganizer
+from rola.contests.models import Contest
 from rola.entries.models import SubmissionSet
 from rola.payments import services
 from rola.payments.api.filters import PaymentFilter
@@ -15,15 +17,38 @@ from rola.payments.models import Payment
 
 
 class PaymentViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """List payments and set a submission set's payment, for superusers."""
+    """List payments to contests' managers, and set them as a superuser.
+
+    Organizers list the payments of the contests they manage; any other
+    account that is neither an organizer nor a superuser is refused with
+    403. Only superusers set a payment.
+    """
 
     queryset = Payment.objects.order_by("pk")
     serializer_class = PaymentSerializer
-    permission_classes = (IsSuperUser,)
     filterset_class = PaymentFilter
     # A submission set has at most one payment, so its id names the payment.
     lookup_field = "submission_set"
     lookup_value_regex = ID_PATH_PATTERN
+
+    def get_permissions(self):
+        """Let organizers list payments, and only superusers do anything else."""
+        if self.action == "list":
+            return [IsOrganizer()]
+        return [IsSuperUser()]
+
+    def get_queryset(self):
+        """Return the payments of the submission sets of the contests managed.
+
+        Superusers manage every contest, as
+        :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
+        """
+        queryset = super().get_queryset()
+        if self.request.user.is_superuser:
+            return queryset
+        return queryset.filter(
+            submission_set__contest__in=Contest.objects.managed_by(self.request.user)
+        )
 
     @extend_schema(
         parameters=[

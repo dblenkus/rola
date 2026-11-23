@@ -10,7 +10,19 @@ submission in several paid sets would otherwise count once per set.
 from datetime import date
 from typing import TypedDict
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
@@ -18,6 +30,10 @@ from rola.contests.models import Contest, Theme
 from rola.entries.models import Author, Submission, SubmissionSet
 from rola.judging.models import Judge
 from rola.payments.models import PAID_SUBMISSION
+
+#: Whether all, some or none of an author's submission sets in a contest are
+#: paid, as :func:`contest_authors` annotates it.
+PAID_STATES = ("all", "some", "none")
 
 
 class Totals(TypedDict):
@@ -109,7 +125,7 @@ def contest_statistics(contest: Contest) -> ContestStatistics:
         paid_submissions=Count("pk", filter=paid, distinct=True),
         paid_photos=Count("files", filter=paid, distinct=True),
     )
-    set_totals = entered_sets(contest).aggregate(
+    set_totals = SubmissionSet.objects.entered(contest).aggregate(
         accounts=Count("user", distinct=True),
         submission_sets=Count("pk"),
         paid_submission_sets=Count("pk", filter=Q(payment__paid=True)),
@@ -169,26 +185,14 @@ def contest_statistics(contest: Contest) -> ContestStatistics:
     }
 
 
-def entered_sets(contest: Contest) -> QuerySet[SubmissionSet]:
-    """Select the contest's submission sets that still hold a submission.
-
-    Deleting a submission keeps its set, which then stands for an upload
-    that was withdrawn, so it counts neither as an entry nor towards an
-    account or a payment.
-
-    :param contest: The contest whose sets to select.
-    """
-    holding = Submission.objects.filter(
-        submissionset=OuterRef("pk"), theme__contest=contest
-    )
-    return SubmissionSet.objects.filter(contest=contest).filter(Exists(holding))
-
-
 def contest_authors(authors: QuerySet[Author], contest: Contest) -> QuerySet[Author]:
     """Select the authors with a submission in the contest, with their counts.
 
     Each author gets ``set_count`` and ``paid_set_count``, the author's
-    submission sets in the contest and the paid ones among them, and
+    submission sets in the contest and the paid ones among them; ``paid``,
+    one of :data:`PAID_STATES`: ``"all"`` when the author has sets and all
+    of them are paid, ``"some"`` when one or more are, and ``"none"``
+    otherwise; and
     ``contest_submissions``, the author's submissions in the contest in the
     theme order, each with ``photo_count``. The authors are ordered by last
     name, first name and id. Listing them takes two queries, whatever their
@@ -199,7 +203,10 @@ def contest_authors(authors: QuerySet[Author], contest: Contest) -> QuerySet[Aut
     """
     entered = Submission.objects.filter(theme__contest=contest)
     sets = (
-        entered_sets(contest).filter(author=OuterRef("pk")).order_by().values("author")
+        SubmissionSet.objects.entered(contest)
+        .filter(author=OuterRef("pk"))
+        .order_by()
+        .values("author")
     )
     return (
         authors.filter(pk__in=entered.values("author"))
@@ -215,6 +222,14 @@ def contest_authors(authors: QuerySet[Author], contest: Contest) -> QuerySet[Aut
                 ),
                 0,
             ),
+        )
+        .annotate(
+            paid=Case(
+                When(set_count__gt=0, paid_set_count=F("set_count"), then=Value("all")),
+                When(paid_set_count__gt=0, then=Value("some")),
+                default=Value("none"),
+                output_field=CharField(),
+            )
         )
         .prefetch_related(
             Prefetch(

@@ -21,7 +21,13 @@ class FileSerializer(BaseSerializer):
 
 
 class AuthorSerializer(BaseSerializer):
-    """Serializer for Author objects."""
+    """Serializer for Author objects.
+
+    Organizers read the authors of their contests' submission sets, so the
+    private details are answered only to those allowed to see them: the
+    email only to superusers, and the date of birth to superusers and the
+    author's own account.
+    """
 
     email = serializers.SerializerMethodField("get_email")
 
@@ -39,6 +45,12 @@ class AuthorSerializer(BaseSerializer):
             "club",
             "distinction",
         ]
+        extra_kwargs = {
+            "date_of_birth": {
+                "help_text": "Answered only to superusers and the author's own "
+                "account, and null to any other.",
+            },
+        }
 
     def get_email(self, author) -> str | None:
         """Return author's email for superusers, ``None`` field otherwise."""
@@ -46,6 +58,19 @@ class AuthorSerializer(BaseSerializer):
             return None
 
         return author.user.email if author.user else author.email
+
+    def to_representation(self, author):
+        """Represent the author, hiding the date of birth from other accounts.
+
+        The date of birth stays a writable model field, so that creating an
+        author sets it; only the answer leaves it out.
+        """
+        data = super().to_representation(author)
+        user = self.context["request"].user
+        own = user.is_authenticated and author.user_id == user.pk
+        if not (user.is_superuser or own):
+            data["date_of_birth"] = None
+        return data
 
 
 class SubmissionSerializer(BaseSerializer):
