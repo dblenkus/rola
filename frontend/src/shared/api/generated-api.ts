@@ -294,7 +294,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List payments and set a submission set's payment, for superusers. */
+        /**
+         * @description List payments to contests' managers, and set them as a superuser.
+         *
+         *     Organizers list the payments of the contests they manage; any other
+         *     account that is neither an organizer nor a superuser is refused with
+         *     403. Only superusers set a payment.
+         */
         get: operations["payments_list"];
         put?: never;
         post?: never;
@@ -366,7 +372,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Upload, list and delete the requester's submission sets. */
+        /**
+         * @description Upload, list and delete the requester's submission sets.
+         *
+         *     The managers of a contest also list and retrieve its sets of other
+         *     accounts, but delete only their own, as every other account does.
+         */
         get: operations["submission_sets_list"];
         put?: never;
         /**
@@ -390,7 +401,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Upload, list and delete the requester's submission sets. */
+        /**
+         * @description Upload, list and delete the requester's submission sets.
+         *
+         *     The managers of a contest also list and retrieve its sets of other
+         *     accounts, but delete only their own, as every other account does.
+         */
         get: operations["submission_sets_retrieve"];
         put?: never;
         post?: never;
@@ -515,7 +531,14 @@ export interface components {
         ActivationRequest: {
             token: string;
         };
-        /** @description Serializer for Author objects. */
+        /**
+         * @description Serializer for Author objects.
+         *
+         *     Organizers read the authors of their contests' submission sets, so the
+         *     private details are answered only to those allowed to see them: the
+         *     email only to superusers, and the date of birth to superusers and the
+         *     author's own account.
+         */
         Author: {
             readonly id: number;
             /** Format: date-time */
@@ -526,18 +549,31 @@ export interface components {
             last_name: string;
             /** @description Return author's email for superusers, ``None`` field otherwise. */
             readonly email: string | null;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Answered only to superusers and the author's own account, and null to any other.
+             */
             date_of_birth?: string | null;
             school?: string | null;
             mentor?: string | null;
             club?: string | null;
             distinction?: string | null;
         };
-        /** @description Serializer for Author objects. */
+        /**
+         * @description Serializer for Author objects.
+         *
+         *     Organizers read the authors of their contests' submission sets, so the
+         *     private details are answered only to those allowed to see them: the
+         *     email only to superusers, and the date of birth to superusers and the
+         *     author's own account.
+         */
         AuthorRequest: {
             first_name: string;
             last_name: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Answered only to superusers and the author's own account, and null to any other.
+             */
             date_of_birth?: string | null;
             school?: string | null;
             mentor?: string | null;
@@ -605,6 +641,13 @@ export interface components {
             readonly photos: number;
             /** @description Count the author's submissions in the contest. */
             readonly submissions: number;
+            /**
+             * @description Whether all, some or none of the author's submission sets in the contest are paid.
+             *
+             *     * `all` - all
+             *     * `some` - some
+             *     * `none` - none
+             */
             readonly paid: components["schemas"]["PaidEnum"];
         };
         /** @description Serializer for Contest objects. */
@@ -1151,6 +1194,16 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /**
+                 * @description Only the authors with all, some or none of their submission sets in the contest paid.
+                 *
+                 *     * `all` - all
+                 *     * `some` - some
+                 *     * `none` - none
+                 */
+                paid?: "all" | "none" | "some";
+                /** @description Words separated by spaces, each of which the author's first name, last name, club or school must contain, ignoring case. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -1629,6 +1682,7 @@ export interface operations {
     submission_sets_list: {
         parameters: {
             query?: {
+                author?: number;
                 contest?: number;
                 /** @description A page number within the paginated result set. */
                 page?: number;

@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from rola.entries.models import Author
+from rola.reports.statistics import PAID_STATES
 
 
 class StatisticsTotalsSerializer(serializers.Serializer):
@@ -90,18 +91,23 @@ class ContestAuthorSerializer(serializers.ModelSerializer):
     :func:`~rola.reports.statistics.contest_authors` selects.
     """
 
-    PAID_CHOICES = ["all", "some", "none"]
-
     themes = serializers.SerializerMethodField()
     photos = serializers.SerializerMethodField()
     submissions = serializers.SerializerMethodField()
-    paid = serializers.SerializerMethodField()
+    paid = serializers.ChoiceField(
+        choices=PAID_STATES,
+        read_only=True,
+        help_text="Whether all, some or none of the author's submission sets "
+        "in the contest are paid.",
+    )
 
     class Meta:
         """Serializer configuration.
 
-        The fields are listed one by one, so that the author's email, date
-        of birth, mentor and distinction never reach organizers.
+        The fields are listed one by one, so that the list leaves out the
+        author's email, date of birth, mentor and distinction. Organizers
+        read the mentor and distinction on the author's submission sets;
+        email and date of birth never reach them.
         """
 
         model = Author
@@ -141,12 +147,3 @@ class ContestAuthorSerializer(serializers.ModelSerializer):
     def get_submissions(self, author) -> int:
         """Count the author's submissions in the contest."""
         return len(author.contest_submissions)
-
-    @extend_schema_field(serializers.ChoiceField(choices=PAID_CHOICES))
-    def get_paid(self, author) -> str:
-        """Tell whether all, some or none of the author's submission sets are paid."""
-        if author.set_count and author.paid_set_count == author.set_count:
-            return "all"
-        if author.paid_set_count:
-            return "some"
-        return "none"

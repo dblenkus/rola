@@ -71,6 +71,26 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: paid
+        schema:
+          type: string
+          enum:
+          - all
+          - none
+          - some
+        description: |-
+          Only the authors with all, some or none of their submission sets in the contest paid.
+
+          * `all` - all
+          * `some` - some
+          * `none` - none
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Words separated by spaces, each of which the author's first name,
+          last name, club or school must contain, ignoring case.
       tags:
       - contest-authors
       security:
@@ -490,7 +510,12 @@ paths:
   /api/v1/payments:
     get:
       operationId: payments_list
-      description: List payments and set a submission set's payment, for superusers.
+      description: |-
+        List payments to contests' managers, and set them as a superuser.
+
+        Organizers list the payments of the contests they manage; any other
+        account that is neither an organizer nor a superuser is refused with
+        403. Only superusers set a payment.
       parameters:
       - name: page
         required: false
@@ -620,8 +645,16 @@ paths:
   /api/v1/submission-sets:
     get:
       operationId: submission_sets_list
-      description: Upload, list and delete the requester's submission sets.
+      description: |-
+        Upload, list and delete the requester's submission sets.
+
+        The managers of a contest also list and retrieve its sets of other
+        accounts, but delete only their own, as every other account does.
       parameters:
+      - in: query
+        name: author
+        schema:
+          type: integer
       - in: query
         name: contest
         schema:
@@ -691,7 +724,11 @@ paths:
   /api/v1/submission-sets/{id}:
     get:
       operationId: submission_sets_retrieve
-      description: Upload, list and delete the requester's submission sets.
+      description: |-
+        Upload, list and delete the requester's submission sets.
+
+        The managers of a contest also list and retrieve its sets of other
+        accounts, but delete only their own, as every other account does.
       parameters:
       - in: path
         name: id
@@ -858,7 +895,13 @@ components:
       - token
     Author:
       type: object
-      description: Serializer for Author objects.
+      description: |-
+        Serializer for Author objects.
+
+        Organizers read the authors of their contests' submission sets, so the
+        private details are answered only to those allowed to see them: the
+        email only to superusers, and the date of birth to superusers and the
+        author's own account.
       properties:
         id:
           type: integer
@@ -886,6 +929,8 @@ components:
           type: string
           format: date
           nullable: true
+          description: Answered only to superusers and the author's own account, and
+            null to any other.
         school:
           type: string
           nullable: true
@@ -911,7 +956,13 @@ components:
       - modified
     AuthorRequest:
       type: object
-      description: Serializer for Author objects.
+      description: |-
+        Serializer for Author objects.
+
+        Organizers read the authors of their contests' submission sets, so the
+        private details are answered only to those allowed to see them: the
+        email only to superusers, and the date of birth to superusers and the
+        author's own account.
       properties:
         first_name:
           type: string
@@ -925,6 +976,8 @@ components:
           type: string
           format: date
           nullable: true
+          description: Answered only to superusers and the author's own account, and
+            null to any other.
         school:
           type: string
           nullable: true
@@ -1107,6 +1160,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/PaidEnum'
           readOnly: true
+          description: |-
+            Whether all, some or none of the author's submission sets in the contest are paid.
+
+            * `all` - all
+            * `some` - some
+            * `none` - none
       required:
       - first_name
       - id

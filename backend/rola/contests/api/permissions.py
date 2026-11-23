@@ -43,3 +43,22 @@ class ContestPermission(permissions.BasePermission):
             and isinstance(user, User)
             and obj.is_managed_by(user)
         )
+
+
+class IsOrganizer(permissions.BasePermission):
+    """Allow access only to active organizers and superusers.
+
+    Which contests such an account manages is for the view's queryset to
+    decide, as :meth:`~rola.contests.models.ContestQuerySet.managed_by`
+    does. Any other account is refused with 403, and a caller without a
+    valid login token with 401.
+    """
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """Require an active account marked as an organizer, or a superuser."""
+        user = request.user
+        return (
+            isinstance(user, User)
+            and user.is_active
+            and (user.is_superuser or user.is_organizer)
+        )

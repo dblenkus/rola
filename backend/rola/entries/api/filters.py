@@ -12,6 +12,7 @@ class SubmissionFilter(filters.FilterSet):
 
 
 class SubmissionSetFilter(filters.FilterSet):
-    """Filter submission sets by contest."""
+    """Filter submission sets by contest and author."""
 
     contest = IdFilter()
+    author = IdFilter()

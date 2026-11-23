@@ -204,3 +204,88 @@ def test_a_withdrawn_upload_does_not_change_whether_an_author_paid(report):
     assert response.status_code == 200, response.data
     row = next(row for row in response.data["results"] if row["id"] == alice.pk)
     assert row["paid"] == "all"
+
+
+def listed(response):
+    assert response.status_code == 200, response.data
+    return [row["id"] for row in response.data["results"]]
+
+
+@pytest.mark.parametrize(
+    ("search", "expected"),
+    [
+        # First name, last name, club and school, in any case.
+        ("bob", ["bob"]),
+        ("NOVAK", ["bob", "carol"]),
+        ("foto", ["alice"]),
+        ("gimnaz", ["alice"]),
+        # Every word must match one of the fields.
+        ("novak carol", ["carol"]),
+        ("klub zupan", ["alice"]),
+        ("novak zupan", []),
+        # Blank searches are ignored.
+        ("", ["bob", "carol", "alice"]),
+        ("   ", ["bob", "carol", "alice"]),
+    ],
+)
+def test_the_search_matches_every_word_in_names_club_or_school(
+    report, search, expected
+):
+    response = authors(report.client, report.contest, search=search)
+    people = report.authors
+    assert listed(response) == [getattr(people, name).pk for name in expected]
+    assert response.data["count"] == len(expected)
+
+
+def test_the_search_leaves_out_mentor_and_email(report):
+    for search in ("Mentor", "alice@example.org"):
+        assert listed(authors(report.client, report.contest, search=search)) == []
+
+
+@pytest.mark.parametrize(
+    ("paid", "expected"),
+    [
+        ("all", ["alice"]),
+        ("some", ["bob"]),
+        # Carol's only set has no payment row.
+        ("none", ["carol"]),
+        ("", ["bob", "carol", "alice"]),
+    ],
+)
+def test_the_paid_filter_selects_by_the_rows_paid_state(report, paid, expected):
+    response = authors(report.client, report.contest, paid=paid)
+    assert listed(response) == [getattr(report.authors, name).pk for name in expected]
+    assert response.data["count"] == len(expected)
+    if paid:
+        assert {row["paid"] for row in response.data["results"]} == {paid}
+
+
+def test_an_author_without_submission_sets_counts_as_unpaid(report):
+    author = Author.objects.create(user=report.world.owner, first_name="Loose")
+    enter(report.world.owner, author, report.themes.nature)
+    response = authors(report.client, report.contest, paid="none")
+    # Without a last name, the author sorts first.
+    assert listed(response) == [author.pk, report.authors.carol.pk]
+
+
+def test_search_and_paid_combine(report):
+    response = authors(report.client, report.contest, search="novak", paid="some")
+    assert listed(response) == [report.authors.bob.pk]
+    assert response.data["count"] == 1
+    none = authors(report.client, report.contest, search="zupan", paid="none")
+    assert listed(none) == []
+
+
+def test_the_paid_filter_is_paginated_on_the_filtered_count(report):
+    _namesakes(report, 3)
+    first = authors(report.client, report.contest, paid="all", page_size=2)
+    assert first.data["count"] == 4
+    assert len(listed(first)) == 2
+    assert first.data["next"] is not None
+
+
+@pytest.mark.parametrize("value", ["maybe", "ALL", "true"])
+def test_an_unknown_paid_state_answers_400(report, value):
+    response = authors(report.client, report.contest, paid=value)
+    assert response.status_code == 400
+    assert list(response.data) == ["paid"]

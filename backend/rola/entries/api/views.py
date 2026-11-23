@@ -3,7 +3,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -14,6 +14,7 @@ from drf_spectacular.utils import (
 from rest_framework import exceptions, mixins, permissions, status, viewsets
 from rest_framework.response import Response
 
+from rola.contests.models import Contest
 from rola.entries import services
 from rola.entries.api.filters import SubmissionFilter, SubmissionSetFilter
 from rola.entries.api.parsers import ImageUploadParser
@@ -94,7 +95,11 @@ class SubmissionSetViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Upload, list and delete the requester's submission sets."""
+    """Upload, list and delete the requester's submission sets.
+
+    The managers of a contest also list and retrieve its sets of other
+    accounts, but delete only their own, as every other account does.
+    """
 
     queryset = SubmissionSet.objects.all()
     serializer_class = SubmissionSetSerializer
@@ -102,10 +107,21 @@ class SubmissionSetViewSet(
     filterset_class = SubmissionSetFilter
 
     def get_queryset(self):
-        """Load the requester's submission sets, or all sets for administrators."""
+        """Load the sets that the action may reach.
+
+        Superusers reach every set. Any other account reaches its own sets,
+        and to list and retrieve also the sets of the contests it manages,
+        as :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
+        Deleting another account's set therefore answers 404, as an unknown
+        set does.
+        """
+        user = self.request.user
         queryset = self.queryset
-        if not self.request.user.is_superuser:
-            queryset = queryset.filter(user=self.request.user)
+        if not user.is_superuser:
+            reachable = Q(user=user)
+            if self.action in ("list", "retrieve"):
+                reachable |= Q(contest__in=Contest.objects.managed_by(user))
+            queryset = queryset.filter(reachable)
         if self.action in ("list", "retrieve", "create"):
             queryset = queryset.select_related("author__user").prefetch_related(
                 Prefetch(

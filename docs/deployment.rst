@@ -395,8 +395,14 @@ Organizers also see what was entered in the contests that they organize:
 the counts of photographs, submissions, authors, entrant accounts and
 payments, in total and per theme, the jury's progress, the entries per day,
 and the list of authors with their name, club, school, photographs per
-theme and whether they paid. Authors' email addresses and dates of birth,
-and the entrant accounts behind them, stay visible only to superusers.
+theme and whether they paid. They also see the entries themselves, before
+the results are published: each submission set with its photographs,
+titles and descriptions, the author's mentor and distinction, and its
+payment. Authors' email addresses, and
+the entrant accounts behind them, stay visible only to superusers, and
+their dates of birth only to superusers and the entrant account that
+entered them. Organizers delete only their own submission sets, and only
+superusers set payments.
 
 A superuser marks an account as an organizer in the Django admin, at
 ``/django-admin/accounts/user/``, by ticking "Is organizer" on its page; the
