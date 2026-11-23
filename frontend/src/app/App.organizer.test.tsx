@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import './i18n/config';
@@ -7,7 +7,7 @@ import { deleteMessage } from '../features/notifications/state/actions';
 import type { Contest, ContestStatistics } from '../shared/api/types';
 import { page, serveApi, signIn } from '../test/api';
 import { open } from '../test/app';
-import { account, contest } from '../test/fixtures';
+import { account, contest, submissionSet } from '../test/fixtures';
 
 beforeEach(() => {
   localStorage.clear();
@@ -59,6 +59,13 @@ function serveContests(roles: Parameters<typeof account>[0]) {
   });
 }
 
+// The authors' payment filter, named by its label and its chosen option.
+const paidFilter = () =>
+  within(screen.getByRole('search', { name: 'Filter authors' })).getByRole(
+    'button',
+    { name: /Paid/ },
+  );
+
 describe('organizer section', () => {
   it('sends a signed-out visitor to login', async () => {
     serveApi({});
@@ -71,6 +78,7 @@ describe('organizer section', () => {
     '/organizer/contests/new',
     '/organizer/contests/4',
     '/organizer/contests/4/edit',
+    '/organizer/contests/4/authors/7',
   ])('refuses %s to an entrant', async (path) => {
     signIn();
     const adapter = serveApi({});
@@ -205,9 +213,66 @@ describe('organizer section', () => {
     expect(window.location.pathname).toBe('/organizer/contests/4');
   });
 
+  it("opens an author's entries from the overview and goes back to its filters", async () => {
+    signIn();
+    const adapter = serveApi({
+      'GET /users/current': () => account({ is_organizer: true }),
+      'GET /contests/4': () => managed,
+      'GET /contest-statistics/4': () => statistics,
+      'GET /contest-authors': () =>
+        page([
+          {
+            id: 7,
+            first_name: 'Ana',
+            last_name: 'Novak',
+            club: null,
+            school: null,
+            themes: [{ theme: 2, photos: 1, submissions: 1 }],
+            photos: 1,
+            submissions: 1,
+            paid: 'all' as const,
+          },
+        ]),
+      'GET /submission-sets': () =>
+        page([{ ...submissionSet, contest: managed.id }]),
+      'GET /payments': () => page([]),
+    });
+    const user = userEvent.setup();
+    open('/organizer/contests/4');
+    await screen.findByRole('rowheader', { name: 'Ana Novak' });
+    await user.click(paidFilter());
+    await user.click(await screen.findByRole('option', { name: 'Paid' }));
+    await waitFor(() => expect(window.location.search).toBe('?paid=all'));
+
+    await user.click(await screen.findByRole('link', { name: 'Ana Novak' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Ana Novak' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/organizer/contests/4/authors/7');
+
+    await user.click(screen.getByRole('link', { name: 'Back to overview' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Managed contest' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/organizer/contests/4');
+    expect(window.location.search).toBe('?paid=all');
+    await screen.findByRole('rowheader', { name: 'Ana Novak' });
+    expect(paidFilter()).toHaveTextContent('Paid');
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.url === '/contest-authors')
+        .map(([config]) => config.params),
+    ).toEqual([
+      { contest: 4, page: 1, page_size: 20 },
+      { contest: 4, paid: 'all', page: 1, page_size: 20 },
+      { contest: 4, paid: 'all', page: 1, page_size: 20 },
+    ]);
+  });
+
   it.each([
     '/organizer/contests/4/photographs',
     '/organizer/contests/4/edit/photographs',
+    '/organizer/contests/4/authors',
   ])('is not found at %s', async (path) => {
     signIn();
     const adapter = serveContests({ is_organizer: true });
