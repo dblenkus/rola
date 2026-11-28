@@ -35,3 +35,13 @@ dist/
 
 # Deployment settings.
 /.env
+
+# OpenTofu working directories, state, plans and local settings. The lock files
+# and the .example files are committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.auto.tfvars
+*_override.tf
+crash.log

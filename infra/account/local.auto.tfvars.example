@@ -1,0 +1,8 @@
+# Copy to local.auto.tfvars, which Git ignores. The repository is public, so the
+# account ID and the email addresses stay out of it.
+aws_account_id = "123456789012"
+
+# Must equal the address of the confirmed subscription to rola-alerts exactly.
+alert_email = "alerts@example.com"
+
+budget_email = "billing@example.com"
