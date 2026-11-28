@@ -1,7 +1,8 @@
 import React from 'react';
-import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { Dialog, Heading, Modal } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import Button, { ButtonRow } from './Button';
+import DialogOverlay from './DialogOverlay';
 import './ConfirmDialog.css';
 
 interface ConfirmDialogProps {
@@ -28,14 +29,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = (props) => {
   };
 
   return (
-    <ModalOverlay
-      className="ui-dialog-overlay"
-      isOpen={open}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
-      isDismissable
-    >
+    <DialogOverlay open={open} onClose={onClose}>
       <Modal className="ui-dialog">
         <Dialog className="ui-dialog__panel">
           <Heading slot="title" className="ui-dialog__title h4">
@@ -50,7 +44,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = (props) => {
           </ButtonRow>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 };
 export default ConfirmDialog;

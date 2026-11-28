@@ -1,8 +1,9 @@
 import React from 'react';
-import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
+import { Dialog, Heading, Modal } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
 import Button, { ButtonRow } from '../../../../shared/ui/Button';
+import DialogOverlay from '../../../../shared/ui/DialogOverlay';
 
 import type { ImageSize } from '../../models';
 import './PhotoPreview.css';
@@ -50,14 +51,7 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({
   };
 
   return (
-    <ModalOverlay
-      className="upload-preview-overlay"
-      isOpen={open}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
-      isDismissable
-    >
+    <DialogOverlay open={open} onClose={onClose}>
       <Modal className="upload-preview">
         <Dialog className="upload-preview__panel">
           <Heading slot="title" className="upload-preview__title h4">
@@ -88,7 +82,7 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({
           </ButtonRow>
         </Dialog>
       </Modal>
-    </ModalOverlay>
+    </DialogOverlay>
   );
 };
 
