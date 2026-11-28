@@ -28,7 +28,7 @@ export interface SubmissionFieldProps {
 }
 
 // Whether a photograph is selected, read, and within the limits validation
-// checks on upload. The rows show their check mark only then.
+// checks on upload. The cards show their check mark only then.
 const imageAcceptable = ({ file, size, errors }: ImageModel): boolean =>
   file !== undefined &&
   size !== undefined &&
@@ -36,10 +36,10 @@ const imageAcceptable = ({ file, size, errors }: ImageModel): boolean =>
   fileProblem(file) === null &&
   sizeProblem(size) === null;
 
-// A submission's entry rows. A single photograph's row holds its title; a
-// series lists its photographs, then one title and description for the set.
-// The theme's list holds the rows of single photographs; a series brings its
-// own list.
+// A submission's photograph cards. A single photograph's card holds its
+// title; a series lists its photographs, then one title and description for
+// the set. The theme's grid holds the cards of single photographs; a series
+// brings its own grid.
 const SubmissionField: React.FC<SubmissionFieldProps> = ({
   submission,
   firstSlot,
@@ -55,11 +55,11 @@ const SubmissionField: React.FC<SubmissionFieldProps> = ({
     !titleMissing(submission) &&
     !descriptionMissing(submission);
 
-  const rows = submission.images.map((image, index) => {
+  const cards = submission.images.map((image, index) => {
     const slot = firstSlot + index;
     const { id } = image.meta;
     return (
-      <li key={id} className="rl-entry-row">
+      <li key={id} className="upload-card">
         <ImageField
           image={image}
           slot={slot}
@@ -81,11 +81,11 @@ const SubmissionField: React.FC<SubmissionFieldProps> = ({
   });
 
   if (!isSeries) {
-    return <>{rows}</>;
+    return <>{cards}</>;
   }
   return (
     <>
-      <ol className="rl-entry-list">{rows}</ol>
+      <ol className="upload-grid">{cards}</ol>
       <SeriesGrid
         titleField={
           <TitleField

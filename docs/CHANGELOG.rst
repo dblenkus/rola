@@ -413,6 +413,11 @@ Interface changes
   as day, month and year instead of in a calendar.
 * The upload page shows each photograph's size in pixels, how many
   photographs are chosen per theme and the rules a file must meet.
+* The upload page shows each theme's photographs as a grid of large square
+  cards, two to a row on a phone and up to four on a wide screen, instead of
+  one 64 px row per photograph. An empty card opens the file picker, and a
+  chosen photograph opens a preview with its pixel size, file name, Change
+  and Remove.
 * Results mark awards with an award mark and the award's name instead of
   gold, silver and bronze row backgrounds, and accepted entries with a check
   and the word. Only an accepted entry's title is a link; whole rows are no

@@ -1,0 +1,63 @@
+/* As the app's other dialogs: a paper panel with a control-line outline, no
+   shadow and no scrim, over a transparent overlay that blocks the page. */
+.upload-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.upload-preview {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--space-4));
+  max-width: 64rem;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow-y: auto;
+  border: var(--stroke-hairline) solid var(--control-line);
+  border-radius: var(--radius-none);
+  background: var(--paper);
+  color: var(--text);
+}
+
+.upload-preview__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.upload-preview__title {
+  margin: 0;
+}
+
+/* The photograph whole, never cropped, on the well; the room left for the
+   heading, the technical line and the buttons keeps them on screen. */
+.upload-preview__well {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--well);
+}
+
+.upload-preview__photo {
+  display: block;
+  max-width: 100%;
+  max-height: min(80dvh, calc(100dvh - 12rem));
+  object-fit: contain;
+}
+
+.upload-preview__tech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.upload-preview__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

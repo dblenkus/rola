@@ -48,13 +48,12 @@ function openForm(served: Contest = contest): void {
   open('/contest/1/upload');
 }
 
-// The entry row of a photograph slot, by its title field's or photograph's
-// position in the theme's list.
+// The card of a photograph slot, by its position in the theme's grid.
 function row(index: number): HTMLElement {
   const rows = within(screen.getByRole('main')).getAllByRole('listitem');
   const found = rows[index];
   if (!found) {
-    throw new Error(`There is no entry row ${index}`);
+    throw new Error(`There is no photo card ${index}`);
   }
   return found;
 }
@@ -180,7 +179,7 @@ describe('theme section', () => {
   });
 });
 
-describe('entry row', () => {
+describe('photo card', () => {
   it('shows an empty slot with its number', async () => {
     openForm();
     const field = await screen.findByRole('textbox', {
@@ -188,13 +187,13 @@ describe('entry row', () => {
     });
     const empty = row(0);
     expect(empty).toContainElement(field);
-    expect(
-      within(empty).getByRole('img', { name: 'No photograph selected' }),
-    ).toBeInTheDocument();
     expect(within(empty).getByText('01')).toBeInTheDocument();
     expect(
-      within(empty).getByRole('button', { name: 'Select' }),
+      within(empty).getByRole('button', { name: 'Add photo 01' }),
     ).toBeInTheDocument();
+    expect(
+      within(empty).queryByRole('img', { name: /photo/i }),
+    ).not.toBeInTheDocument();
     expect(
       within(empty).queryByRole('img', { name: 'OK' }),
     ).not.toBeInTheDocument();

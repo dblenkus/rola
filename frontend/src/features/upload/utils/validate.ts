@@ -85,7 +85,7 @@ const validateImage = async (image: ImageModel): Promise<ImageModel> => {
   return constructResponse(null);
 };
 
-// The rules on a submission as a whole, which validation and the entry rows'
+// The rules on a submission as a whole, which validation and the cards'
 // check marks share.
 
 // A series with photographs, but fewer than it needs.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../../../app/i18n/config';
 import type { ImageModel } from '../../models';
 import ImageField from './ImageField';
@@ -13,17 +13,43 @@ const empty: ImageModel = {
   errors: { hasError: false, file: null },
 };
 
-// Keeps the selection as the upload store does.
-function Field() {
-  const [image, setImage] = useState(empty);
+// Keeps the selection as the upload store does, with the size the read
+// would measure.
+function Field({
+  slot,
+  initial = empty,
+}: {
+  slot?: number;
+  initial?: ImageModel;
+}) {
+  const [image, setImage] = useState(initial);
   return (
     <ImageField
       image={image}
+      {...(slot === undefined ? {} : { slot })}
       handleImageChange={({ file }) =>
-        setImage({ ...image, file, url: file ? `blob:${file.name}` : '' })
+        setImage({
+          ...image,
+          file,
+          url: file ? `blob:${file.name}` : '',
+          size: file ? { width: 2000, height: 3000 } : undefined,
+        })
       }
     />
   );
+}
+
+const photograph = (name: string) =>
+  new File(['jpeg'], name, { type: 'image/jpeg' });
+
+async function selected(slot = 1) {
+  const user = userEvent.setup();
+  render(<Field slot={slot} />);
+  await user.upload(
+    screen.getByLabelText('Select photograph'),
+    photograph('tower.jpg'),
+  );
+  return user;
 }
 
 describe('photograph field', () => {
@@ -42,22 +68,140 @@ describe('photograph field', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('describes the preview by whether a photograph is selected', async () => {
+  it('shows an empty tile that opens the file picker', async () => {
     const user = userEvent.setup();
-    render(<Field />);
-    expect(
-      screen.getByRole('img', { name: 'No photograph selected' }),
-    ).toBeInTheDocument();
+    render(<Field slot={3} />);
+    const input = screen.getByLabelText<HTMLInputElement>('Select photograph');
+    const picker = vi.spyOn(input, 'click');
 
-    const photo = new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' });
-    await user.upload(screen.getByLabelText('Select photograph'), photo);
+    await user.click(screen.getByRole('button', { name: 'Add photo 03' }));
+    expect(picker).toHaveBeenCalledOnce();
     expect(
-      screen.getByRole('img', { name: 'Selected photograph' }),
-    ).toHaveAttribute('src', 'blob:photo.jpg');
+      screen.queryByRole('button', { name: 'Change' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the selected photograph in its tile', async () => {
+    const user = userEvent.setup();
+    render(<Field slot={1} />);
+    await user.upload(
+      screen.getByLabelText('Select photograph'),
+      photograph('tower.jpg'),
+    );
+    const tile = screen.getByRole('button', { name: 'Photo 01, portrait' });
+    expect(
+      within(tile).getByRole('img', { name: 'Photo 01, portrait' }),
+    ).toHaveAttribute('src', 'blob:tower.jpg');
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(
-      screen.getByRole('img', { name: 'No photograph selected' }),
+      screen.getByRole('button', { name: 'Add photo 01' }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: 'Photo 01, portrait' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('describes the action that fixes a file problem', () => {
+    const problem = { hasError: true, file: 'Please select an image.' };
+    const { unmount } = render(
+      <Field slot={1} initial={{ ...empty, errors: problem }} />,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Add photo 01',
+        description: 'Please select an image.',
+      }),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <Field
+        slot={1}
+        initial={{
+          ...empty,
+          file: photograph('small.jpg'),
+          url: 'blob:small.jpg',
+          size: { width: 1600, height: 1067 },
+          errors: { hasError: true, file: 'Long edge is too short.' },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('button', {
+        name: 'Change',
+        description: 'Long edge is too short.',
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('photograph preview', () => {
+  it('opens from the tile with the photograph, its size and file name', async () => {
+    const user = await selected();
+    await user.click(
+      screen.getByRole('button', { name: 'Photo 01, portrait' }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Photo 01' });
+    expect(
+      within(dialog).getByRole('img', { name: 'Photo 01, portrait' }),
+    ).toHaveAttribute('src', 'blob:tower.jpg');
+    expect(within(dialog).getByText('2000 × 3000 px')).toBeInTheDocument();
+    expect(within(dialog).getByText('tower.jpg')).toBeInTheDocument();
+  });
+
+  it('closes on Close and on Escape, returning focus to the tile', async () => {
+    const user = await selected();
+    const tile = screen.getByRole('button', { name: 'Photo 01, portrait' });
+
+    await user.click(tile);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(tile).toHaveFocus());
+
+    await user.click(tile);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(tile).toHaveFocus());
+  });
+
+  it('opens the slot’s file picker on Change', async () => {
+    const user = await selected();
+    const picker = vi.spyOn(
+      screen.getByLabelText<HTMLInputElement>('Select photograph'),
+      'click',
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Photo 01, portrait' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Change',
+      }),
+    );
+
+    expect(picker).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('removes the photograph on Remove and closes', async () => {
+    const user = await selected();
+    const tile = screen.getByRole('button', { name: 'Photo 01, portrait' });
+    await user.click(tile);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(tile).toHaveAccessibleName('Add photo 01');
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Select photograph').value,
+    ).toBe('');
+    await waitFor(() => expect(tile).toHaveFocus());
   });
 });
