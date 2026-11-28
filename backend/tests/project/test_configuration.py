@@ -135,6 +135,20 @@ def test_s3_static_urls_are_unsigned(load_settings, monkeypatch, tmp_path):
     assert icon == storage.url("admin/img/calendar-icons.svg")
 
 
+@pytest.mark.parametrize("bucket", [None, ""])
+def test_s3_without_a_static_bucket_keeps_static_files_on_disk(load_settings, bucket):
+    environment = dict(S3_ENVIRONMENT)
+    del environment["ROLA_AWS_STATIC_STORAGE_BUCKET_NAME"]
+    if bucket is not None:
+        environment["ROLA_AWS_STATIC_STORAGE_BUCKET_NAME"] = bucket
+    storages = load_settings(environment)["STORAGES"]
+    assert storages["staticfiles"] == {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    }
+    assert storages["default"]["BACKEND"] == "storages.backends.s3.S3Storage"
+    assert storages["default"]["OPTIONS"]["bucket_name"] == "rola-media"
+
+
 def test_production_requires_https_and_distrusts_proxy_headers(load_settings):
     loaded = load_settings(REQUIRED_ENVIRONMENT)
     assert loaded["SECURE_SSL_REDIRECT"] is True

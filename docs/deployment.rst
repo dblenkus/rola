@@ -118,12 +118,14 @@ as a secret key or a password, in single quotes.
    * - ``ROLA_AWS_REGION_NAME``
      - when ``ROLA_USE_S3`` is on
      - The buckets' region. Media URLs are signed with SigV4 for this region.
-   * - ``ROLA_AWS_MEDIA_STORAGE_BUCKET_NAME``,
-       ``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME``
+   * - ``ROLA_AWS_MEDIA_STORAGE_BUCKET_NAME``
      - when ``ROLA_USE_S3`` is on
-     - The buckets for uploaded photographs and collected static files. The
-       media bucket stays private, and the static bucket must be publicly
-       readable. See `Maintenance`_.
+     - The private bucket for uploaded photographs. See `Maintenance`_.
+   * - ``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME``
+     - optional with ``ROLA_USE_S3``
+     - The bucket for collected static files, which must be publicly
+       readable. Unset or empty, the static files stay in the ``static``
+       volume, which nginx serves under ``/static2/``. See `Maintenance`_.
 
 ``.env.example`` describes the optional variables: ``WEB_CONCURRENCY``,
 ``ROLA_APP_NAME``, ``ROLA_CSRF_TRUSTED_ORIGINS``,
@@ -358,8 +360,8 @@ JavaScript Detections do (see `Cloudflare Tunnel`_). Anything else that puts
 an inline script without the nonce, or a script from another host, into the
 pages is refused by the browser and breaks: turn it off, or extend the policy
 in ``frontend/docker/default.conf`` and rebuild the frontend. API and Django
-admin responses do not carry the policy, because with ``ROLA_USE_S3`` the
-Django admin's scripts come from the static bucket's host. The policy sets
+admin responses do not carry the policy, because with a static bucket the
+Django admin's scripts come from the bucket's host. The policy sets
 no ``worker-src``, so the service worker falls under ``script-src``, which
 it meets because ``/sw.js`` comes from the site's own origin. The page's
 one script outside ``/assets/`` is ``/appearance.js``, which applies a
@@ -867,8 +869,13 @@ Maintenance
 * The ``db`` and ``media`` volumes hold all state; ``collectstatic`` refills
   the ``static`` volume on every start. The application has no backup
   feature of its own.
-* With ``ROLA_USE_S3`` on, photographs and static files are stored in the S3
-  buckets instead of the volumes. Keep the media bucket private: the backend
+* With ``ROLA_USE_S3`` on, photographs are stored in the media bucket
+  instead of the ``media`` volume, and static files in the static bucket
+  instead of the ``static`` volume when
+  ``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME`` names one. Without a static
+  bucket, ``collectstatic`` fills the ``static`` volume and nginx serves it
+  under ``/static2/``, as without S3, and no bucket needs public access.
+  Keep the media bucket private: the backend
   signs every photograph URL, and a signed URL is valid for one hour. Static
   file URLs are not signed, because the Django admin's stylesheets load their
   images by relative URLs, which cannot carry a signature. Give the static
