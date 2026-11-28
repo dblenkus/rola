@@ -454,7 +454,9 @@ describe('photograph upload', () => {
     );
     expect(screen.getByDisplayValue('Photograph 0')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Photograph 1')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Change' })).toHaveLength(2);
+    expect(
+      screen.getAllByRole('button', { name: /^Photo \d+, / }),
+    ).toHaveLength(2);
   });
 
   it('keeps the entered form when the session expires while it is filled in', async () => {
@@ -494,7 +496,9 @@ describe('photograph upload', () => {
     ).toHaveValue('Ana');
     expect(window.location.pathname).toBe('/contest/1/upload');
     expect(screen.getByDisplayValue('Photograph 0')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Change' })).toHaveLength(2);
+    expect(
+      screen.getAllByRole('button', { name: /^Photo \d+, / }),
+    ).toHaveLength(2);
   });
 
   it('asks for a new login before uploading with less than an hour left', async () => {
@@ -575,7 +579,7 @@ describe('photograph upload', () => {
     expect(window.location.pathname).toBe('/contest/1/upload');
     expect(screen.queryByDisplayValue('Photograph 0')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Change' }),
+      screen.queryByRole('button', { name: /^Photo \d+, / }),
     ).not.toBeInTheDocument();
   });
 
@@ -595,7 +599,7 @@ describe('photograph upload', () => {
       await screen.findByRole('textbox', { name: /first name/i }),
     ).toHaveValue('');
     expect(
-      screen.queryByRole('button', { name: 'Change' }),
+      screen.queryByRole('button', { name: /^Photo \d+, / }),
     ).not.toBeInTheDocument();
     expect(
       adapter.mock.calls.filter(([config]) => config.method === 'post'),
@@ -659,7 +663,7 @@ describe('photograph upload', () => {
     ).toHaveValue('');
     expect(screen.queryByDisplayValue('Photograph 0')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Change' }),
+      screen.queryByRole('button', { name: /^Photo \d+, / }),
     ).not.toBeInTheDocument();
   });
 
@@ -693,7 +697,7 @@ describe('photograph upload', () => {
     expect(screen.getByRole('textbox', { name: /last name/i })).toHaveValue('');
     expect(screen.queryByDisplayValue('Photograph 0')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Change' }),
+      screen.queryByRole('button', { name: /^Photo \d+, / }),
     ).not.toBeInTheDocument();
   });
 
@@ -970,7 +974,9 @@ describe('photograph upload', () => {
     );
     expect(screen.getByDisplayValue('Photograph 0')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Photograph 1')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Change' })).toHaveLength(2);
+    expect(
+      screen.getAllByRole('button', { name: /^Photo \d+, / }),
+    ).toHaveLength(2);
     expect(screen.getAllByLabelText('Select photograph')).toHaveLength(3);
   });
   it('sends the typed date of birth with the author', async () => {

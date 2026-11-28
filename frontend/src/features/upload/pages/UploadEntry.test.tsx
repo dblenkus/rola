@@ -228,12 +228,13 @@ describe('photo card', () => {
       await within(row(1)).findByRole('img', { name: 'Photo 02, portrait' }),
     ).toBeInTheDocument();
     expect(within(row(1)).getByText('2000 × 3000 px')).toBeInTheDocument();
+    // Changed and removed from the preview; the card shows only the photo.
     expect(
-      within(row(0)).getByRole('button', { name: 'Change' }),
-    ).toBeInTheDocument();
+      within(row(0)).queryByRole('button', { name: 'Change' }),
+    ).not.toBeInTheDocument();
     expect(
-      within(row(0)).getByRole('button', { name: 'Remove' }),
-    ).toBeInTheDocument();
+      within(row(0)).queryByRole('button', { name: 'Remove' }),
+    ).not.toBeInTheDocument();
   });
 
   it('marks a titled photograph within the limits as OK', async () => {
@@ -478,7 +479,12 @@ describe('adding several photographs', () => {
       '2 photos were not added: this theme takes up to 4.',
     );
 
-    await user.click(within(row(1)).getByRole('button', { name: 'Remove' }));
+    await user.click(within(row(1)).getByRole('button', { name: /^Photo 02/ }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
     await user.upload(input, photograph('again.jpg'));
     await expectSlots(section, [true, true, true, true]);
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
