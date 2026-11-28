@@ -1,0 +1,86 @@
+# What the environment roots pass on to the deploy workflow and the operator documentation.
+
+# Site.
+
+output "site_url" {
+  description = "Address of the site."
+  value       = "https://${local.site_name}"
+}
+
+output "distribution_id" {
+  description = "ID of the CloudFront distribution."
+  value       = aws_cloudfront_distribution.site.id
+}
+
+# ECS.
+
+output "cluster_name" {
+  description = "Name of the ECS cluster."
+  value       = aws_ecs_cluster.main.name
+}
+
+output "service_name" {
+  description = "Name of the application's ECS service."
+  value       = aws_ecs_service.app.name
+}
+
+output "app_template_family" {
+  description = "Task definition family that OpenTofu keeps the application's configuration in."
+  value       = aws_ecs_task_definition.app_template.family
+}
+
+output "job_template_family" {
+  description = "Task definition family that OpenTofu keeps the one-off job's configuration in."
+  value       = aws_ecs_task_definition.job_template.family
+}
+
+output "app_family" {
+  description = "Task definition family that the deploy workflow registers application releases in."
+  value       = local.app_family
+}
+
+output "job_family" {
+  description = "Task definition family that the deploy workflow registers job releases in; migrations, the weekly commands and run-task use it."
+  value       = local.job_family
+}
+
+# Roles.
+
+output "deploy_role_arn" {
+  description = "ARN of the role that the GitHub deploy workflow assumes for this stack."
+  value       = aws_iam_role.deploy.arn
+}
+
+# Data.
+
+output "log_group_name" {
+  description = "CloudWatch log group of the containers' output."
+  value       = aws_cloudwatch_log_group.app.name
+}
+
+output "db_identifier" {
+  description = "Identifier of the RDS instance."
+  value       = aws_db_instance.main.identifier
+}
+
+output "media_bucket" {
+  description = "Name of the bucket that holds the photographs."
+  value       = aws_s3_bucket.media.bucket
+}
+
+output "export_bucket" {
+  description = "Name of the bucket that one-off contest exports are uploaded to."
+  value       = aws_s3_bucket.export.bucket
+}
+
+# Network, for run-task.
+
+output "public_subnet_ids" {
+  description = "Subnets that tasks run in."
+  value       = aws_subnet.public[*].id
+}
+
+output "service_security_group_id" {
+  description = "Security group of the stack's tasks, for one-off tasks too."
+  value       = aws_security_group.service.id
+}
