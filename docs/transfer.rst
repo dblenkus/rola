@@ -736,7 +736,20 @@ Copy the data
    contests it created. The previous deployment let such an account
    download its contests' entries, and the new stack lets only organizers
    do that. Superusers need neither, and an account that is not staff never
-   organized a contest:
+   organized a contest.
+
+   An account cannot both organize and judge one contest (see "Organizers"
+   in :doc:`deployment`), and the old deployment did not prevent it. Check
+   first that no such creator judges its own contest; the query must print
+   nothing:
+
+   .. code-block:: shell
+
+      docker compose exec -T db psql -U rola -d rola -At -c \
+          "SELECT c.id, c.title, u.email FROM contests_contest c JOIN accounts_user u ON u.internal_id = c.user_id JOIN judging_judge j ON j.contest_id = c.id AND j.judge_id = c.user_id WHERE u.is_staff AND NOT u.is_superuser"
+
+   If it prints a contest, stop and settle with the contest's organizers
+   which role the account keeps before going on. Then grant the role:
 
    .. code-block:: shell
 

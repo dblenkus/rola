@@ -1,12 +1,18 @@
 """Store judges, ratings, results and rewards."""
 
+from typing import Any
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from rola.common.models import BaseModel
-from rola.contests.models import Contest, Theme
+from rola.contests.models import Contest, Organizer, Theme
 from rola.entries.models import Author, Submission
+
+#: Why an account that organizes a contest cannot judge it.
+ORGANIZER_CANNOT_JUDGE = "An organizer of this contest cannot also judge it."
 
 
 class Judge(BaseModel):
@@ -32,6 +38,37 @@ class Judge(BaseModel):
     judge = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
+
+    def clean(self) -> None:
+        """Refuse an account that organizes the contest."""
+        super().clean()
+        self._refuse_an_organizer()
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the judge, refusing an account that organizes the contest.
+
+        :raises ValidationError: If the account organizes the contest.
+        """
+        self._refuse_an_organizer()
+        super().save(*args, **kwargs)
+
+    def _refuse_an_organizer(self) -> None:
+        """Refuse an account that organizes the contest.
+
+        An organizer sees who entered each submission, which would end the
+        judge's blind rating. :class:`rola.contests.models.Organizer` checks
+        the other way round.
+
+        :raises ValidationError: If the account organizes the contest.
+        """
+        if (
+            self.contest_id is not None
+            and self.judge_id is not None
+            and Organizer.objects.filter(
+                contest_id=self.contest_id, organizer_id=self.judge_id
+            ).exists()
+        ):
+            raise ValidationError({"judge": ORGANIZER_CANNOT_JUDGE})
 
 
 class Rating(BaseModel):

@@ -222,6 +222,10 @@ class Contest(BaseModel):
         return self.themes.aggregate(count=Count("submission"))["count"]
 
 
+#: Why an account that judges a contest cannot organize it.
+JUDGE_CANNOT_ORGANIZE = "A judge of this contest cannot also organize it."
+
+
 class Organizer(models.Model):
     """Link a contest to an account that manages it.
 
@@ -259,10 +263,34 @@ class Organizer(models.Model):
         """Return the organizer's email address."""
         return str(self.organizer)
 
-    def clean(self) -> None:
-        """Refuse to link a contest to an account that is not marked as an organizer.
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the link, refusing an account that judges the contest.
 
-        The check applies to a new link and to a link moved to another
+        :raises ValidationError: If the account is a judge of the contest.
+        """
+        self._refuse_a_judge()
+        super().save(*args, **kwargs)
+
+    def _refuse_a_judge(self) -> None:
+        """Refuse an account that judges the contest.
+
+        An organizer sees who entered each submission, which a judge must
+        not know, so one account is never both for the same contest.
+        :class:`rola.judging.models.Judge` checks the other way round.
+
+        :raises ValidationError: If the account is a judge of the contest.
+        """
+        if (
+            self.contest_id is not None
+            and self.organizer_id is not None
+            and self.contest.judges.filter(judge_id=self.organizer_id).exists()
+        ):
+            raise ValidationError({"organizer": JUDGE_CANNOT_ORGANIZE})
+
+    def clean(self) -> None:
+        """Refuse to link a contest to an unmarked account or to one of its judges.
+
+        The mark is checked on a new link and on a link moved to another
         account. A link that keeps its account stays valid after the account
         is unmarked, so that the contest can still be saved; the account
         manages nothing until it is marked again.
@@ -270,6 +298,7 @@ class Organizer(models.Model):
         super().clean()
         if self.organizer_id is None:
             return
+        self._refuse_a_judge()
         if not self._state.adding:
             stored = (
                 Organizer.objects.filter(pk=self.pk)
