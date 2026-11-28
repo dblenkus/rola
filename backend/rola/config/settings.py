@@ -212,17 +212,23 @@ if boolean("ROLA_USE_S3"):
                 "file_overwrite": False,
             },
         },
+        # Without a static bucket, static files stay in STATIC_ROOT, which
+        # nginx serves.
         "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+    if static_bucket := os.environ.get("ROLA_AWS_STATIC_STORAGE_BUCKET_NAME"):
+        STORAGES["staticfiles"] = {
             "BACKEND": "storages.backends.s3.S3Storage",
             "OPTIONS": {
                 **s3_options,
-                "bucket_name": os.environ["ROLA_AWS_STATIC_STORAGE_BUCKET_NAME"],
+                "bucket_name": static_bucket,
                 # Stylesheets load images by relative URLs, which cannot carry
                 # a signature, so static files come from a public bucket.
                 "querystring_auth": False,
             },
-        },
-    }
+        }
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10_485_760
 ENTRIES_MAX_UPLOAD_SIZE = 5_242_880

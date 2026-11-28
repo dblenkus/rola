@@ -210,16 +210,17 @@ leave the TLS terminator pointing at the old deployment. Run every command
 from the repository root, in one shell.
 
 With ``ROLA_USE_S3`` on, the new stack gets new, empty buckets. Set
-``ROLA_AWS_MEDIA_STORAGE_BUCKET_NAME`` and
-``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME`` to them, never to the old
-deployment's buckets, which it names in the same variables. Give the new
-stack credentials that have no access to the old buckets, not the old
-deployment's ``ROLA_AWS_ACCESS_KEY_ID``. In shared buckets, the new stack
-would delete the stored photographs of every submission deleted on it,
-which the old database still references after a rollback, and its
-``migrate`` service would write the new static files over the ones the old
-Django admin serves. ``migrate`` fills the new static bucket; the
-photographs are copied into the new media bucket after the freeze.
+``ROLA_AWS_MEDIA_STORAGE_BUCKET_NAME``, and
+``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME`` if the static files go to a bucket,
+to them, never to the old deployment's buckets, which it names in the same
+variables. Give the new stack credentials that have no access to the old
+buckets, not the old deployment's ``ROLA_AWS_ACCESS_KEY_ID``. In shared
+buckets, the new stack would delete the stored photographs of every
+submission deleted on it, which the old database still references after a
+rollback, and its ``migrate`` service would write the new static files over
+the ones the old Django admin serves. ``migrate`` fills the new static
+bucket, or the ``static`` volume; the photographs are copied into the new
+media bucket after the freeze.
 
 The dump of the old database holds the entrants' personal data, including
 minors', with their password hashes and login tokens. No other account on

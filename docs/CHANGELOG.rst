@@ -596,6 +596,9 @@ Deployment changes
   can load their icons. The static bucket needs a bucket policy that allows
   public reads, as "Maintenance" in ``docs/deployment.rst`` describes; the
   media bucket stays private.
+* With ``ROLA_USE_S3``, ``ROLA_AWS_STATIC_STORAGE_BUCKET_NAME`` is optional.
+  Unset or empty, static files stay in the ``static`` volume, which nginx
+  serves under ``/static2/``, while photographs still go to the media bucket.
 * nginx sends ``X-Frame-Options``, ``X-Content-Type-Options``,
   ``Referrer-Policy`` and a ``Content-Security-Policy`` that allows scripts
   from the site's own origin and inline scripts with a nonce that is new for
