@@ -5,8 +5,10 @@
 #   make UV="uvx --from uv==<that version> uv" <target>
 
 UV ?= uv
+TOFU ?= tofu
 DOCS_BUILD ?= docs/_build/html
 AUDIT_REQUIREMENTS ?= $(or $(TMPDIR),/tmp)/rola-audit.txt
+INFRA_ROOTS = infra/bootstrap infra/account infra/envs/dev infra/envs/production
 
 # The settings refuse to load without these. CI sets its own values in the
 # environment, which take precedence; the database is the development stack's.
@@ -23,7 +25,7 @@ export ROLA_POSTGRESQL_PASSWORD ?= rola
 	api-schema api-types api-contract \
 	frontend-install frontend-lint frontend-format frontend-typecheck \
 	frontend-test frontend-build frontend-deps frontend-audit \
-	actionlint dependabot-config
+	actionlint dependabot-config infra-fmt infra-validate
 
 check: backend frontend api-contract
 
@@ -129,3 +131,15 @@ actionlint:
 dependabot-config:
 	$(UV) tool run --exclude-newer "7 days" --from check-jsonschema==0.39.0 \
 		check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
+
+# OpenTofu checks of infra/. They stay outside `make check`, so that a
+# contributor needs no OpenTofu, and need no AWS credentials: init skips the
+# backend, and the read-only lock files must already cover this platform.
+infra-fmt:
+	$(TOFU) fmt -check -recursive infra
+
+infra-validate:
+	set -e; for root in $(INFRA_ROOTS); do \
+		$(TOFU) -chdir=$$root init -backend=false -input=false -lockfile=readonly; \
+		$(TOFU) -chdir=$$root validate; \
+	done
