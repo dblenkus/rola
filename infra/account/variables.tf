@@ -43,7 +43,7 @@ variable "budget_email" {
 variable "budget_limit_usd" {
   type        = number
   description = "Monthly limit of the rola-monthly budget in US dollars. The notifications fire at 80 and 100 percent of it."
-  default     = 90
+  default     = 120
 
   validation {
     condition     = var.budget_limit_usd > 0

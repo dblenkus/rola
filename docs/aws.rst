@@ -80,12 +80,12 @@ The account root
        ``rola-ses-bounce-rate`` and ``rola-ses-complaint-rate``, also
        imported, notify it.
    * - Budget ``rola-monthly``
-     - Imported. ``budget_limit_usd`` sets its limit, 90 USD by default, the
-       limit of the hand-made budget; it mails at 80 and 100 % of the actual
-       cost and at 100 % of the forecast. Both stacks together are expected
-       to cost about that much, so set ``budget_limit_usd`` in
-       ``infra/account/terraform.tfvars`` once production runs, or the
-       notifications arrive every month.
+     - Imported. ``budget_limit_usd`` sets its limit, 120 USD by default; it
+       mails at 80 and 100 % of the actual cost and at 100 % of the
+       forecast. Production is expected to cost about 90 USD a month and
+       dev a few dollars while it is off, so the first notification, at
+       96 USD, means that something costs more than planned. The budget is
+       an alert, not a cap.
    * - Anomaly monitor ``rola-services``
      - Imported, with the subscription ``rola-daily-anomalies``, which mails
        once a day about anomalies of 10 USD or more.
