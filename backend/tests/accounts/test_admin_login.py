@@ -91,3 +91,14 @@ def test_admin_login_page_is_never_throttled(budget):
     assert attempts == [200, 200, 429]
     assert response.status_code == 200
     assert 'name="password"' in response.text
+
+
+def test_admin_login_counts_an_ipv6_64_network_as_one_client(budget):
+    with override_settings(
+        REST_FRAMEWORK={**settings.REST_FRAMEWORK, "NUM_PROXIES": 1}
+    ):
+        statuses = [
+            admin_login(WRONG_PASSWORD, HTTP_X_FORWARDED_FOR=address).status_code
+            for address in ["2001:db8:1:2::1", "2001:db8:1:2::2", "2001:db8:1:2::3"]
+        ]
+    assert statuses == [200, 200, 429]

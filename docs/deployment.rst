@@ -338,6 +338,22 @@ does not append to the header.
 * Too high, and the counted entry is one the client wrote itself, so a client
   can claim a new address for each request and is never limited.
 
+A client address is an IPv4 address, or the /64 network of an IPv6 address,
+because an IPv6 host can use any address of its /64 network. An IPv4-mapped
+IPv6 address, such as ``::ffff:192.0.2.1``, counts as its IPv4 address. An
+internet provider that delegates a /56 or a /48 gives its subscriber 256 or
+65,536 /64 networks, so such a subscriber can still spread requests over many
+budgets. A zone identifier, such as ``%eth0``, is ignored.
+
+If the counted entry is not a bare IP address, for example an empty one,
+``unknown``, or one with a port or in brackets, every request that a limit
+counts (login, registration, activation, password reset, and the Django
+admin login and password change) fails with 500 and the error names
+``ROLA_NUM_PROXIES``; other requests are unaffected, so check a login after
+changing a proxy. Behind correctly counted proxies a proxy wrote that
+entry, so check ``ROLA_NUM_PROXIES`` and how each proxy appends to
+``X-Forwarded-For``.
+
 Request limits
 ==============
 

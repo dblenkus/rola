@@ -161,3 +161,69 @@ def test_login_limit_counts_forwarded_clients_only_behind_trusted_proxies(
         )
     assert first.status_code == 400
     assert second.status_code == second_status
+
+
+def login_statuses(addresses):
+    """Post one wrong login per address, each as the entry a proxy appended."""
+    credentials = {"email": "nobody@example.com", "password": "wrong"}
+    with (
+        override_settings(REST_FRAMEWORK={**settings.REST_FRAMEWORK, "NUM_PROXIES": 1}),
+        patch.object(LoginThrottle, "rate", "1/hour", create=True),
+    ):
+        return [
+            APIClient()
+            .post(reverse("token-list"), credentials, HTTP_X_FORWARDED_FOR=address)
+            .status_code
+            for address in addresses
+        ]
+
+
+@pytest.mark.parametrize(
+    "same_network",
+    [
+        "2001:db8:1:2:aaaa:bbbb:cccc:dddd",
+        "2001:0DB8:0001:0002:0000:0000:0000:0001",
+        "2001:db8:1:2::1%eth0",
+        "2001:db8:1:2::%eth0",
+    ],
+)
+def test_ipv6_addresses_of_one_64_network_share_a_budget(db, same_network):
+    statuses = login_statuses(["2001:db8:1:2::1", same_network, "2001:db8:1:3::1"])
+
+    assert statuses == [400, 429, 400]
+
+
+def test_ipv4_mapped_ipv6_address_counts_as_its_ipv4_address(db):
+    statuses = login_statuses(
+        ["198.51.100.1", "::ffff:198.51.100.1", "::ffff:198.51.100.2"]
+    )
+
+    assert statuses == [400, 429, 400]
+
+
+@pytest.mark.parametrize(
+    "address", ["unknown", "198.51.100.1:443", "[2001:db8::1]", "", "198.51.100.1,"]
+)
+def test_client_address_that_is_no_ip_address_is_an_error(db, address):
+    with pytest.raises(ValueError, match="is not an IP address"):
+        login_statuses([address])
+
+
+@pytest.mark.parametrize(
+    ("address", "ident"),
+    [
+        ("198.51.100.1", "198.51.100.1"),
+        ("::ffff:198.51.100.1", "198.51.100.1"),
+        ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+    ],
+)
+@pytest.mark.parametrize(
+    "throttle",
+    [LoginThrottle, RegistrationThrottle, ActivationThrottle, RecoveryThrottle],
+)
+def test_every_limit_keys_on_the_client_name(rf, throttle, address, ident):
+    request = rf.post("/", REMOTE_ADDR=address)
+
+    key = throttle().get_cache_key(request, None)
+
+    assert key == f"throttle_{throttle.scope}_{ident}"

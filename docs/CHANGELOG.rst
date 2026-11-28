@@ -61,7 +61,8 @@ API changes
   Django admin login and password change, which checks the current
   password. Registration and activation each allow 60 requests an hour per
   client address, and password-reset requests and confirmations share 30
-  an hour. Requests beyond a limit get 429.
+  an hour. Requests beyond a limit get 429. Over IPv6, all addresses of one
+  /64 network count as one client address.
 * ``/api-auth/``, Django REST framework's session login, is removed. The API
   accepts only the login token.
 * The login token is sent as ``Authorization: Bearer <token>``.
@@ -585,7 +586,9 @@ Deployment changes
   cookies and sends HSTS for one year. It trusts ``X-Forwarded-Proto`` only
   with ``ROLA_TRUST_PROXY`` and ``X-Forwarded-Host`` only with
   ``ROLA_USE_X_FORWARDED_HOST``, and takes client addresses from
-  ``X-Forwarded-For`` according to ``ROLA_NUM_PROXIES``.
+  ``X-Forwarded-For`` according to ``ROLA_NUM_PROXIES``. A counted entry
+  that is not a bare IP address fails the limited requests with 500, as
+  "Client addresses" in ``docs/deployment.rst`` describes.
 * Outside debug mode and without SES, email is discarded instead of printed
   to the log.
 * Sessions are stored in the database instead of Redis.
