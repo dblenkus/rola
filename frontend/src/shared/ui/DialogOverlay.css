@@ -1,0 +1,12 @@
+/* A backdrop of the viewing grey, which is the same in both appearances,
+   under a paper panel without shadow. The backdrop covers the page, which
+   cannot be used while the dialog is open, and shows that it cannot. */
+.ui-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--viewing) 85%, transparent);
+}

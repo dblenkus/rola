@@ -421,7 +421,10 @@ Interface changes
 * Each theme on the upload page takes several photographs at once, from
   its Add photos button or dropped on the theme, and fills its empty slots
   in order; a photograph dropped on a card goes into that slot, the rest
-  into the empty slots after it. The theme says how many did not fit.
+  into the empty slots after it, then before it. The theme says how many did
+  not fit.
+* Dialogs dim the page behind them with the viewing grey and lose their
+  outline.
 * Results mark awards with an award mark and the award's name instead of
   gold, silver and bronze row backgrounds, and accepted entries with a check
   and the word. Only an accepted entry's title is a link; whole rows are no
