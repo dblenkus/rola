@@ -61,10 +61,17 @@ describe('photograph field', () => {
 
     const photo = new File(['jpeg'], 'photo.jpg', { type: 'image/jpeg' });
     await user.upload(input, photo);
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Selected photograph' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
     expect(input.value).toBe('');
     expect(
-      screen.queryByRole('button', { name: 'Remove' }),
+      screen.queryByRole('img', { name: 'Selected photograph' }),
     ).not.toBeInTheDocument();
   });
 
@@ -116,8 +123,20 @@ describe('photograph field', () => {
     expect(
       within(tile).getByRole('img', { name: 'Photo 01, portrait' }),
     ).toHaveAttribute('src', 'blob:tower.jpg');
+    // A sound photograph's actions are in its preview, not on the card.
+    expect(
+      screen.queryByRole('button', { name: 'Change' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Remove' }),
+    ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(tile);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
     expect(
       screen.getByRole('button', { name: 'Add photo 01' }),
     ).toBeInTheDocument();

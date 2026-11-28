@@ -43,9 +43,10 @@ const orientation = ({ width, height }: ImageSize): Orientation => {
 
 // One photograph slot as a card: a square tile with the photograph whole,
 // then the technical line with the slot and the pixel size, the card's
-// fields, the file's problem and the actions. An empty tile opens the file
-// picker, a filled one the photograph's preview. The tile stays the same
-// element as the slot fills and empties, so focus stays on it.
+// fields, and the file's problem with the actions that fix it. An empty tile
+// opens the file picker, a filled one the photograph's preview, which holds
+// Change and Remove. The tile stays the same element as the slot fills and
+// empties, so focus stays on it.
 const ImageField: React.FC<ImageFieldProps> = ({
   image,
   handleImageChange,
@@ -207,7 +208,10 @@ const ImageField: React.FC<ImageFieldProps> = ({
             <span>{problem}</span>
           </div>
         )}
-        {file && (
+        {/* A sound photograph is changed or removed from its preview, so
+            the cards show only the photographs; one with a problem keeps
+            its actions beside the message, one press from the fix. */}
+        {file && problem !== null && (
           <ButtonRow>
             <Button
               size="dense"
