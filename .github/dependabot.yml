@@ -66,3 +66,18 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+
+  - package-ecosystem: opentofu
+    directories:
+      - /infra/bootstrap
+      - /infra/account
+      - /infra/envs/dev
+      - /infra/envs/production
+      - /infra/modules/stack
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

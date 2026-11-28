@@ -32,6 +32,8 @@ new code goes.
 - `compose.yaml`: the development stack. `compose.production.yaml`: the
   production stack, and `compose.tunnel.yaml`: its Cloudflare Tunnel variant
   ([docs/deployment.rst](docs/deployment.rst)).
+- `infra/`: the OpenTofu configuration of the AWS stacks
+  ([infra/README.md](infra/README.md), [docs/aws.rst](docs/aws.rst)).
 - `docs/`: the Sphinx documentation, including the one-off
   [data transfer](docs/transfer.rst) from the previous deployment, and
   [docs/CHANGELOG.rst](docs/CHANGELOG.rst).

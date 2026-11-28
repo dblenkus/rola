@@ -245,6 +245,19 @@ jobs:
               and ([.services | to_entries[] | select(.value.networks | has("tunnel")) | .key] | sort)
                 == ["frontend", "tunnel"]'
 
+  infra:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: opentofu/setup-opentofu@v2.0.2
+        with:
+          tofu_version: "1.13.9"
+          tofu_wrapper: false
+      - name: Check the formatting of infra/
+        run: make infra-fmt
+      - name: Validate the OpenTofu roots
+        run: make infra-validate
+
   github-config:
     runs-on: ubuntu-26.04
     steps:

@@ -229,6 +229,26 @@ Dependabot's schema:
 actionlint 1.7.12 does not know the ``ubuntu-26.04`` runner label, so
 ``.github/actionlint.yaml`` declares it.
 
+The infra job checks the formatting of ``infra/`` and validates its four
+roots with OpenTofu 1.13.9 and no AWS credentials (see :doc:`aws`). Both
+targets stay outside ``make check``, so that other contributors need no
+OpenTofu; ``TOFU`` selects another binary:
+
+.. code-block:: shell
+
+   make infra-fmt
+   make infra-validate
+
+``infra-validate`` initializes each root without its backend and with
+``-lockfile=readonly``, so the committed ``.terraform.lock.hcl`` must hold
+the provider hashes of the platform that runs it. After changing a provider
+version, update each root's lock file, from that root; OpenTofu records the
+hashes of every platform:
+
+.. code-block:: shell
+
+   tofu init -backend=false -upgrade
+
 API contract
 ============
 
@@ -384,7 +404,7 @@ Pinned tools
 ------------
 
 Dependabot updates the lockfiles, the Dockerfile base images, the Compose
-images and the actions. These pins move by hand:
+images, the actions and the OpenTofu providers. These pins move by hand:
 
 * uv 0.13.9 is pinned in three places: the ``uv`` stage in
   ``backend/Dockerfile``, the ``version`` inputs of setup-uv in
@@ -405,6 +425,13 @@ images and the actions. These pins move by hand:
 * ``compose.yaml`` and ``compose.production.yaml`` pin the same PostgreSQL 18
   image, and CI starts its database from ``compose.yaml``. Dependabot ignores PostgreSQL majors, which
   need a dump and restore.
+* OpenTofu 1.13.9 in the ``infra`` job of ``.github/workflows/build.yml`` and
+  in :doc:`aws`; the roots require ``~> 1.13``. OpenTofu has no release-age
+  setting, so check the release date before moving the pin. The roots pin
+  the providers exactly, ``hashicorp/aws`` 6.73.0 and ``hashicorp/random``
+  3.9.1, and Dependabot moves those pins and the lock files with its
+  7-day cooldown. The module accepts a range of each, up to the next major
+  version.
 * pip-audit 2.10.1, actionlint 1.7.12 and check-jsonschema 0.39.0 in the
   ``Makefile``, the ``ubuntu-26.04`` runner label in the workflow and
   ``.github/actionlint.yaml``.

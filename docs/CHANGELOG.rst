@@ -669,6 +669,18 @@ Deployment changes
   ``docs/deployment.rst`` lists. A text stored earlier is cleaned the next
   time its contest is saved.
 * CI no longer publishes images; they are built on the server.
+* ``infra/`` holds an OpenTofu configuration for AWS in ``eu-central-1``:
+  the state bucket, what exists once per account, and a dev and a
+  production stack, each CloudFront on the Free plan in front of a load
+  balancer, ECS on Fargate, RDS PostgreSQL 18, S3 and SES, in its own VPC.
+  It is applied by hand, as ``docs/aws.rst`` describes. No workflow
+  publishes the images or deploys a release yet.
+* The AWS stacks keep the containers' output in a CloudWatch log group per
+  stack for 7 days, which no role of the configuration may read, and keep
+  the database password and the Django secret key out of the OpenTofu state.
+* Dev is off by default: ``tofu apply -var running=true`` in
+  ``infra/envs/dev`` switches it on, and a plain ``tofu apply`` removes its
+  load balancer, scales its service to zero and stops its database.
 
 Fixes
 -----
@@ -854,3 +866,7 @@ Development changes
   every manifest.
 * The wheel declares its licences as ``AGPL-3.0-only AND Apache-2.0 AND
   BSD-3-Clause``.
+* ``make infra-fmt`` and ``make infra-validate`` check the formatting of
+  ``infra/`` and validate its OpenTofu roots without AWS credentials. CI runs
+  them with OpenTofu 1.13.9 in the ``infra`` job, outside ``make check``, and
+  Dependabot proposes the OpenTofu provider updates.
