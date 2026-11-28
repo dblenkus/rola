@@ -628,6 +628,20 @@ Deployment changes
   for a missing file at the root, such as an icon, instead of serving the
   application.
 * The frontend makes no request to Google Fonts.
+* The frontend container passes ``/api`` and ``/django-admin`` to
+  ``ROLA_BACKEND_ADDRESS``, which defaults to ``backend:8000``, the Compose
+  service, so a container outside Compose can reach the backend at another
+  address, such as ``127.0.0.1:8000`` in an Amazon ECS task. The container
+  writes that configuration when it starts, so it no longer starts on a
+  read-only root file system without a writable ``/etc/nginx/conf.d``, and
+  stops when ``ROLA_BACKEND_ADDRESS`` is empty or its configuration does not
+  name that address.
+* nginx keeps idle connections open for 140 seconds instead of 65, so that a
+  load balancer with an idle timeout of up to 130 seconds in front of it does
+  not get sporadic 502s, and compresses assets for requests that a CDN
+  forwards with a ``Via`` header, which it used to send uncompressed.
+* nginx no longer logs a request for a missing file as an error, which named
+  the ``Referer`` and with it the token of a password-reset page.
 * nginx accepts uploads of up to 10 MiB; the previous proxy stopped at 1 MiB.
 * The nginx and Gunicorn access logs leave out query strings and the
   ``Referer``, so activation and reset tokens are not logged.

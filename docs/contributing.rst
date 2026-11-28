@@ -210,15 +210,23 @@ and fails if either differs from the committed one; ``make api-contract``
 does the same. The image job builds the development and production targets
 of both Dockerfiles, with a fake value for the frontend's build argument,
 and pushes nothing. It checks that the production backend image declares
-``/storage/static`` as a volume. It starts the production frontend image and checks that
-its page carries the ``Content-Security-Policy``, with a nonce that differs
-between two requests, carries ``Cache-Control: no-store``, answers a
-revalidation by its ``Last-Modified`` or by its file's ``ETag`` with the
-page instead of 304, and loads scripts from the site's own paths only. The
-Compose job runs ``docker compose config`` on ``compose.yaml``, on
-``compose.production.yaml``, and on the production file merged with
-``compose.tunnel.yaml``, where it also checks what the merge removes and
-overrides. The GitHub configuration job lints the workflows with
+``/storage/static`` as a volume. It starts the production frontend image and
+checks that its page carries the ``Content-Security-Policy``, with a nonce
+that differs between two requests, carries ``Cache-Control: no-store``,
+answers a revalidation by its ``Last-Modified`` or by its file's ``ETag``
+with the page instead of 304, and loads scripts from the site's own paths
+only. It also checks that the frontend's default upstream is
+``backend:8000``; that the container stops when ``ROLA_BACKEND_ADDRESS`` is
+empty, or names another address that the container's user cannot write
+into the configuration; that, with ``ROLA_BACKEND_ADDRESS`` set to an IP
+address and the container sharing a stub server's network namespace,
+``/api`` reaches the stub without a resolver and comes back uncompressed; that a
+script under ``/assets/`` is gzip-compressed for a request with a ``Via``
+header; and that a request for a missing static file leaves its ``Referer``
+out of nginx's log. The Compose job runs ``docker compose config`` on
+``compose.yaml``, on ``compose.production.yaml``, and on the production file
+merged with ``compose.tunnel.yaml``, where it also checks what the merge
+removes and overrides. The GitHub configuration job lints the workflows with
 actionlint, in Docker, and validates ``.github/dependabot.yml`` against
 Dependabot's schema:
 

@@ -47,10 +47,11 @@ Services
    service worker (see `Releases and the service worker`_), ``/media/``
    from the ``media`` volume and ``/static2/``
    from the ``static`` volume, and passes ``/api`` and ``/django-admin`` to
-   the backend. It looks up the backend's address again every 10 seconds, so
-   it keeps working when the backend container is recreated. It waits up to 120 seconds for the backend's response and
-   keeps up to 4 GiB of a response in a temporary file in its container;
-   see `Contest downloads`_.
+   the backend at ``ROLA_BACKEND_ADDRESS``, ``backend:8000`` by default. It
+   looks up the backend's address again every 10 seconds, so it keeps
+   working when the backend container is recreated. It waits up to 120
+   seconds for the backend's response and keeps up to 4 GiB of a response
+   in a temporary file in its container; see `Contest downloads`_.
 
 ``tunnel``
    Only with ``compose.tunnel.yaml``: cloudflared as uid 65532, which
@@ -60,6 +61,22 @@ Services
 
 The images are built on the server from the checked-out revision; no image is
 published to a registry.
+
+``ROLA_BACKEND_ADDRESS`` is a variable of the frontend container, not of
+``.env``, and Compose sets none: the image's default names the ``backend``
+service. Set it, as ``host:port``, only where the frontend runs without
+Compose, for example to ``127.0.0.1:8000`` when the two containers share a
+network namespace, as the containers of an Amazon ECS task do. Give an IP
+address there, not ``localhost``: nginx looks a name up through Docker's DNS
+server at ``127.0.0.11``, which exists only on a Compose network. The
+container writes its nginx configuration into ``/etc/nginx/conf.d`` when it
+starts, so that directory must be writable. On a read-only root file system
+the container exits with status 1 before nginx starts, unless a writable
+volume is mounted at that directory. Where the directory is only not
+writable for the container's user, for example when the container runs as
+another uid, the configuration keeps the default address, and the container
+exits with status 1 unless ``ROLA_BACKEND_ADDRESS`` is that default. An
+empty ``ROLA_BACKEND_ADDRESS`` also stops the container.
 
 Configuration
 =============
@@ -154,7 +171,15 @@ interface, so check where the terminator forwards to. The terminator must:
   sent;
 * append the client's address to ``X-Forwarded-For``;
 * wait up to 120 seconds for a response;
-* accept request bodies of up to 10 MiB.
+* accept request bodies of up to 10 MiB;
+* close idle connections to the frontend within 140 seconds, the
+  frontend's keep-alive timeout.
+
+nginx closes a connection after 140 seconds without a request. A terminator
+or load balancer that keeps idle connections open longer sends some requests
+on a connection that nginx is just closing, and answers them with 502. An
+AWS Application Load Balancer's idle timeout, for example, must stay below
+140 seconds.
 
 With nginx as the terminator, the forwarding part looks like this:
 
