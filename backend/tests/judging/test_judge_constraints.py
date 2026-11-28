@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from rola.contests.models import Contest
 from rola.judging.models import Judge
-from tests.factories import create_user
+from tests.factories import create_user, organized_contest
 
 
 def create_contest(title="Salon"):
@@ -55,3 +55,36 @@ def test_validation_refuses_a_second_judge_row_for_one_account():
     with pytest.raises(ValidationError) as error:
         Judge(contest=contest, judge=account).full_clean()
     assert error.value.messages == ["This account is already a judge of this contest."]
+
+
+@pytest.mark.django_db
+def test_validation_refuses_an_organizer_of_the_contest_as_its_judge():
+    account = create_user("organizer", organizer=True)
+    contest = organized_contest(account)
+
+    with pytest.raises(ValidationError) as error:
+        Judge(contest=contest, judge=account).full_clean()
+    assert error.value.message_dict == {
+        "judge": ["An organizer of this contest cannot also judge it."]
+    }
+
+
+@pytest.mark.django_db
+def test_saving_refuses_an_organizer_of_the_contest_as_its_judge():
+    account = create_user("organizer", organizer=True)
+    contest = organized_contest(account)
+
+    with pytest.raises(ValidationError):
+        Judge.objects.create(contest=contest, judge=account)
+    assert not Judge.objects.exists()
+
+
+@pytest.mark.django_db
+def test_an_organizer_of_another_contest_judges_this_one():
+    account = create_user("organizer", organizer=True)
+    organized_contest(account)
+    contest = create_contest()
+
+    Judge(contest=contest, judge=account).full_clean()
+    Judge.objects.create(contest=contest, judge=account)
+    assert Judge.objects.filter(judge=account).count() == 1

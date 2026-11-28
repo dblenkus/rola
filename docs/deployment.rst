@@ -414,9 +414,14 @@ them.
 A contest may have several organizers, who all manage it alike. A superuser
 adds and removes them in the contest's Django admin page, under
 "Organizers", whose search offers only the accounts marked as organizers.
-Organizers cannot add other organizers. Each change that an organizer makes
-in the app is logged (see `Logs`_), and the contest's ``modified`` time
-records the latest.
+Organizers cannot add other organizers. An account cannot organize and
+judge the same contest, because an organizer sees who entered each
+submission and a judge rates them without knowing: the contest admin
+refuses a judge of the contest as its organizer, and a judge cannot be
+added to a contest that the account organizes. Superusers see every entry
+anyway, so do not make a superuser a judge. Each change that an organizer
+makes in the app is logged (see `Logs`_), and the contest's ``modified``
+time records the latest.
 
 Unmarking an account, or deactivating it, takes away every contest it
 organizes at once, in the organizer section, the API and the Django admin

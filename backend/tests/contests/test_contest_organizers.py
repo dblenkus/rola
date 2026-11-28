@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from rola.accounts.models import Email
 from rola.contests.models import Contest, Organizer, Theme
+from rola.judging.models import Judge
 from tests.factories import create_user, organized_contest
 
 pytestmark = pytest.mark.django_db
@@ -502,3 +503,58 @@ def test_staff_cannot_use_the_organizer_autocomplete():
     )
 
     assert response.status_code == 403
+
+
+def test_validation_refuses_a_judge_of_the_contest_as_its_organizer():
+    contest = organized_contest(creator=create_user("creator"))
+    judge = create_user("judge", organizer=True)
+    Judge.objects.create(contest=contest, judge=judge)
+
+    with pytest.raises(ValidationError) as error:
+        Organizer(contest=contest, organizer=judge).full_clean()
+
+    assert error.value.message_dict == {
+        "organizer": ["A judge of this contest cannot also organize it."]
+    }
+
+
+def test_saving_refuses_a_judge_of_the_contest_as_its_organizer():
+    contest = organized_contest(creator=create_user("creator"))
+    judge = create_user("judge", organizer=True)
+    Judge.objects.create(contest=contest, judge=judge)
+
+    with pytest.raises(ValidationError):
+        Organizer.objects.create(contest=contest, organizer=judge)
+
+    assert not Organizer.objects.exists()
+
+
+def test_a_judge_of_another_contest_organizes_this_one():
+    contest = organized_contest(creator=create_user("creator"))
+    account = create_user("account", organizer=True)
+    Judge.objects.create(
+        contest=organized_contest(creator=create_user("other")), judge=account
+    )
+
+    Organizer(contest=contest, organizer=account).full_clean()
+    Organizer.objects.create(contest=contest, organizer=account)
+
+    assert list(contest.organizers.all()) == [account]
+
+
+def test_the_contest_admin_refuses_a_judge_of_the_contest_as_its_organizer():
+    admin = create_user("admin", superuser=True)
+    contest = organized_contest(creator=admin)
+    judge = create_user("judge", organizer=True)
+    Judge.objects.create(contest=contest, judge=judge)
+
+    response = browser_of(admin).post(
+        change_url(contest), superuser_form_data(contest, judge)
+    )
+
+    assert response.status_code == 200
+    (organizers, _themes) = response.context["inline_admin_formsets"]
+    assert organizers.formset.errors == [
+        {"organizer": ["A judge of this contest cannot also organize it."]}
+    ]
+    assert not Organizer.objects.exists()

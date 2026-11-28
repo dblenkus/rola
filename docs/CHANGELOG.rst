@@ -658,7 +658,10 @@ Deployment changes
   only their header image and confirmation email; it can no longer add or
   delete contests, or change their other fields or themes, and only
   superusers see the submissions and photographs there. The transfer marks
-  the staff accounts that created contests as their organizers.
+  the staff accounts that created contests as their organizers. An account
+  cannot organize and judge the same contest: the contest admin refuses a
+  judge of the contest as its organizer, and saving a judge of a contest
+  that the account organizes fails.
 * The contest admin cleans a contest's notice and confirmation text with nh3
   when it saves the contest. It keeps prose elements without ``h1``, forms
   or embedded content, absolute ``http``, ``https`` and ``mailto`` URLs, and
