@@ -7,6 +7,11 @@ import Button, { ButtonRow } from '../../../../shared/ui/Button';
 import Icon from '../../../../shared/ui/Icon';
 
 import { ImageModel, ImageSize } from '../../models';
+import {
+  carriesFiles,
+  droppedFiles,
+  leavesElement,
+} from '../../utils/dragFiles';
 import { fileType } from '../../utils/validate';
 import PhotoPreview from './PhotoPreview';
 import './ImageField.css';
@@ -20,6 +25,8 @@ export interface ImageFieldProps {
   complete?: boolean;
   // The card's text fields, under the technical line.
   children?: ReactNode;
+  // Called with the files dropped on the tile, the first for this slot.
+  handleFilesDrop?: (files: File[]) => void;
 }
 
 // The slot as the entrant's cards write it: "01".
@@ -45,12 +52,14 @@ const ImageField: React.FC<ImageFieldProps> = ({
   slot,
   complete = false,
   children,
+  handleFilesDrop,
 }) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const [previewing, setPreviewing] = useState(false);
-  const { file, url, size, errors } = image;
+  const [dropTarget, setDropTarget] = useState(false);
+  const { file, url, size, errors, reading = false } = image;
   const problem = errors.file;
 
   const pick = (): void => inputRef.current?.click();
@@ -58,6 +67,9 @@ const ImageField: React.FC<ImageFieldProps> = ({
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     event.preventDefault();
     const chosen = event.target.files?.[0];
+    // An input that kept the file would fire no change event when that file
+    // is chosen again, after a removal or after a drop replaced it.
+    event.target.value = '';
     if (chosen) {
       handleImageChange({ file: chosen });
     }
@@ -65,11 +77,26 @@ const ImageField: React.FC<ImageFieldProps> = ({
 
   const handleRemove = (): void => {
     handleImageChange({ file: undefined });
-    // Otherwise the input keeps the file, and choosing the same photograph
-    // again fires no change event.
-    if (inputRef.current) {
-      inputRef.current.value = '';
-    }
+  };
+
+  const dropHandlers = handleFilesDrop && {
+    onDragOver: (event: React.DragEvent<HTMLDivElement>): void => {
+      if (!carriesFiles(event.dataTransfer)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      setDropTarget(true);
+    },
+    onDragLeave: (event: React.DragEvent<HTMLDivElement>): void => {
+      if (leavesElement(event)) setDropTarget(false);
+    },
+    // Handled here, the drop still reaches the theme, which clears its
+    // drop target and leaves the files to this slot.
+    onDrop: (event: React.DragEvent<HTMLDivElement>): void => {
+      event.preventDefault();
+      setDropTarget(false);
+      const files = droppedFiles(event.dataTransfer);
+      if (files.length > 0) handleFilesDrop(files);
+    },
   };
 
   const alt =
@@ -81,10 +108,28 @@ const ImageField: React.FC<ImageFieldProps> = ({
 
   const describedBy = problem === null ? {} : { 'aria-describedby': errorId };
 
+  // Not drawn in the flex tile, the space keeps the words apart in its name.
+  const slotLabel = slot !== undefined && (
+    <>
+      {' '}
+      <span className="upload-card__slot mono-label">{slotNumber(slot)}</span>
+    </>
+  );
+
   // An empty slot, and a file the browser could not decode, open the picker;
-  // a photograph opens its preview.
+  // a photograph opens its preview. A slot being read does neither until the
+  // read ends.
   let tile: ReactNode;
-  if (url) {
+  if (reading) {
+    tile = (
+      <>
+        <span className="upload-card__add body-dense">
+          {t('upload_reading')}
+        </span>
+        {slotLabel}
+      </>
+    );
+  } else if (url) {
     tile = (
       <img className="upload-card__photo" src={url} alt={alt} loading="eager" />
     );
@@ -97,13 +142,7 @@ const ImageField: React.FC<ImageFieldProps> = ({
         <span className="upload-card__add body-dense">
           {t('upload_add_photo')}
         </span>
-        {/* Not drawn in the flex tile; keeps the words apart in its name. */}
-        {slot !== undefined && ' '}
-        {slot !== undefined && (
-          <span className="upload-card__slot mono-label">
-            {slotNumber(slot)}
-          </span>
-        )}
+        {slotLabel}
       </>
     );
   }
@@ -142,13 +181,21 @@ const ImageField: React.FC<ImageFieldProps> = ({
         onChange={handleChange}
         ref={inputRef}
       />
-      <AriaButton
-        className={`upload-card__tile${url ? '' : ' upload-card__tile--empty'}`}
-        onPress={url ? () => setPreviewing(true) : pick}
-        {...(url ? { 'aria-haspopup': 'dialog' as const } : describedBy)}
+      <div
+        className="upload-card__drop"
+        {...(dropTarget && { 'data-drop-target': true })}
+        {...dropHandlers}
       >
-        {tile}
-      </AriaButton>
+        <AriaButton
+          className={`upload-card__tile${url || reading ? '' : ' upload-card__tile--empty'}`}
+          onPress={url ? () => setPreviewing(true) : pick}
+          isPending={reading}
+          {...(url && !reading && { 'aria-haspopup': 'dialog' as const })}
+          {...describedBy}
+        >
+          {tile}
+        </AriaButton>
+      </div>
       <div className="upload-card__body">
         {technical}
         {children}

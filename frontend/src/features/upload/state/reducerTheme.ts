@@ -1,7 +1,7 @@
 import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 
 import { Theme } from '../../../shared/api/types';
-import { imageStore } from './reducerImage';
+import { imageReading, imageStore } from './reducerImage';
 import submissionReducer, {
   submissionInit,
   submissionUpdate,
@@ -46,7 +46,7 @@ const themeSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addMatcher(
-      isAnyOf(submissionUpdate, imageStore),
+      isAnyOf(submissionUpdate, imageStore, imageReading),
       (state, action) => {
         const submissions = state.submissions.map((submission) => {
           return submission.meta.id === action.meta.submissionId

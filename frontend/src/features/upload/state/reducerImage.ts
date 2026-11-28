@@ -35,9 +35,9 @@ const imageSlice = createSlice({
       ) => {
         const { file, url, errors, size } = action.payload;
         // The size belongs to the photograph it was measured on, so a choice
-        // without one (a removal, an unreadable file) clears it.
+        // without one (a removal, an unreadable file) clears it. The choice
+        // ends the read that the slot showed.
         return {
-          ...state,
           meta: { ...state.meta, isChanged: true },
           file,
           url,
@@ -52,8 +52,22 @@ const imageSlice = createSlice({
         payload: ImageChoice,
       ) => ({ payload, meta: { themeId, submissionId, imageId } }),
     },
+    // A photograph was chosen and is being read; imageStore ends the read.
+    imageReading: {
+      reducer: (
+        state,
+        _action: PayloadAction<undefined, string, ImageTarget>,
+      ) => ({
+        ...state,
+        reading: true,
+      }),
+      prepare: (themeId: number, submissionId: number, imageId: number) => ({
+        payload: undefined,
+        meta: { themeId, submissionId, imageId },
+      }),
+    },
   },
 });
 
-export const { imageInit, imageStore } = imageSlice.actions;
+export const { imageInit, imageReading, imageStore } = imageSlice.actions;
 export default imageSlice.reducer;

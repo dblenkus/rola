@@ -1,8 +1,12 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 
 import { SubmissionMeta, SubmissionModel } from '../models';
 import type { InputChange } from '../../../shared/ui/TextField';
-import imageReducer, { imageInit, imageStore } from './reducerImage';
+import imageReducer, {
+  imageInit,
+  imageReading,
+  imageStore,
+} from './reducerImage';
 import { getEmptySubmission } from './utils';
 
 // The submission an action is for; the upload and theme reducers route the
@@ -75,7 +79,7 @@ const submissionSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(imageStore, (state, action) => {
+    builder.addMatcher(isAnyOf(imageStore, imageReading), (state, action) => {
       const images = state.images.map((image) => {
         return image.meta.id === action.meta.imageId
           ? imageReducer(image, action)

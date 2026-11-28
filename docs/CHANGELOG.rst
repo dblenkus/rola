@@ -418,6 +418,10 @@ Interface changes
   one 64 px row per photograph. An empty card opens the file picker, and a
   chosen photograph opens a preview with its pixel size, file name, Change
   and Remove.
+* Each theme on the upload page takes several photographs at once, from
+  its Add photos button or dropped on the theme, and fills its empty slots
+  in order; a photograph dropped on a card goes into that slot, the rest
+  into the empty slots after it. The theme says how many did not fit.
 * Results mark awards with an award mark and the award's name instead of
   gold, silver and bronze row backgrounds, and accepted entries with a check
   and the word. Only an accepted entry's title is a link; whole rows are no

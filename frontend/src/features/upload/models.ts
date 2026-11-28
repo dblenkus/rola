@@ -30,6 +30,8 @@ export interface ImageModel {
   // Measured when the photograph is read; absent until then, and for a file
   // the browser cannot decode.
   size?: ImageSize | undefined;
+  // A photograph chosen for the slot is being read; the slot is taken.
+  reading?: boolean;
 }
 
 export interface SubmissionError {
