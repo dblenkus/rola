@@ -34,13 +34,29 @@
   overflow-wrap: break-word;
 }
 
-/* The entrant's details in one column. */
+/* The entrant's details, a row of related fields under another. */
 .upload-author__fields {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 480px;
+  max-width: 720px;
   padding: 0 var(--space-4);
+}
+
+/* Related fields: one under another on phones, side by side from tablet
+   width. A row with one field (the date of birth) keeps it at half width,
+   in line with the fields above it. */
+.upload-author__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (width >= 40rem) {
+  .upload-author__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
 
 /* "1 of 2 photos" at 600 beside its strip. */
