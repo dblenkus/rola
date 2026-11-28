@@ -209,7 +209,8 @@ The API contract job regenerates both generated files (see `API contract`_)
 and fails if either differs from the committed one; ``make api-contract``
 does the same. The image job builds the development and production targets
 of both Dockerfiles, with a fake value for the frontend's build argument,
-and pushes nothing. It starts the production frontend image and checks that
+and pushes nothing. It checks that the production backend image declares
+``/storage/static`` as a volume. It starts the production frontend image and checks that
 its page carries the ``Content-Security-Policy``, with a nonce that differs
 between two requests, carries ``Cache-Control: no-store``, answers a
 revalidation by its ``Last-Modified`` or by its file's ``ETag`` with the

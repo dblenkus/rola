@@ -39,6 +39,10 @@ FROM base AS production
 ENV WEB_CONCURRENCY=2
 COPY --from=builder /opt/venv /opt/venv
 COPY manage.py ./
+# An ECS Fargate task volume mounted here takes the image directory's owner
+# only if the image declares the volume; otherwise it is root-owned and the
+# application user cannot write the collected static files to it.
+VOLUME ["/storage/static"]
 USER rola
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--no-control-socket", \
     "--timeout", "120", \

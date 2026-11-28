@@ -533,6 +533,10 @@ Deployment changes
 * The images run PostgreSQL 18.6 (from 12), Python 3.14.10, Node.js 26.13.1
   for the build, and nginx 1.30.6. Both application containers run as
   non-root users.
+* The production backend image declares ``/storage/static`` as a volume, so
+  a volume mounted there, such as an ECS Fargate task volume, starts owned
+  by the application user; Compose already mounts the ``static`` volume
+  there.
 * nginx listens on port 8080, published on ``127.0.0.1`` only, and serves the
   frontend, media and static files itself; the separate proxy image is gone.
   It passes ``/api`` and ``/django-admin`` to Django, so the Django admin,

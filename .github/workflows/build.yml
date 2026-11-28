@@ -167,8 +167,15 @@ jobs:
           target: production
           build-args: |
             VITE_SENTRY_DSN=https://ci-fake-key@sentry.invalid/1
-          load: ${{ matrix.component == 'frontend' }}
+          load: true
           tags: rola-${{ matrix.component }}:ci
+      - name: Check that the backend image declares its static volume
+        if: matrix.component == 'backend'
+        # Without the declaration, an ECS Fargate task volume at the path is
+        # root-owned, and collectstatic cannot write to it.
+        run: |
+          docker image inspect --format '{{json .Config.Volumes}}' rola-backend:ci |
+            jq --exit-status 'has("/storage/static")'
       - name: Check the frontend's script policy against its page
         if: matrix.component == 'frontend'
         run: |
