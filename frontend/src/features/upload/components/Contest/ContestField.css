@@ -67,6 +67,20 @@
   color: var(--text-muted);
 }
 
+/* Files dragged over the section, outside a tile, fill its empty slots. */
+.upload-theme[data-drop-target] {
+  outline: var(--focus-width) dashed var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.upload-theme__add {
+  margin-top: var(--space-1);
+}
+
+.upload-theme__message {
+  padding: 0 var(--space-4) var(--space-3);
+}
+
 /* The theme's photograph cards with the head's 16 px inset: two columns on
    a phone, four on wide screens. */
 .upload-grid {

@@ -8,8 +8,10 @@ import {
   authorUpdate,
   imageUpdate,
   submissionUpdate,
+  themeFilesAdd,
   uploadInit,
   uploadSubmit,
+  type SlotRef,
 } from '../state/actions';
 
 import { useTranslation } from 'react-i18next';
@@ -109,6 +111,7 @@ class UploadView extends React.Component<UploadViewProps, UploadViewState> {
       handleAuthorChange,
       handleSubmissionChange,
       handleImageChange,
+      handleFilesAdd,
       handleSubmit,
       uploading,
     } = this.props;
@@ -128,6 +131,7 @@ class UploadView extends React.Component<UploadViewProps, UploadViewState> {
         handleAuthorChange={handleAuthorChange}
         handleSubmissionChange={handleSubmissionChange}
         handleImageChange={handleImageChange}
+        handleFilesAdd={handleFilesAdd}
         handleSubmit={handleSubmit}
         uploading={uploading}
       />
@@ -154,6 +158,8 @@ const mapDispatchToProps = (dispatch: AppDispatch) => ({
     payload: { file: File | undefined },
   ): Promise<void> =>
     dispatch(imageUpdate(theme_id, submission_id, image_id, payload)),
+  handleFilesAdd: (theme_id: number, files: File[], from?: SlotRef): number =>
+    dispatch(themeFilesAdd(theme_id, files, from)),
   handleSubmit: () => dispatch(uploadSubmit()),
 });
 

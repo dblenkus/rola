@@ -42,9 +42,24 @@
   color: var(--text);
 }
 
+/* A photograph being read: the tile waits for it. */
+.upload-card__tile[data-pending] {
+  color: var(--text-muted);
+  cursor: progress;
+}
+
 .upload-card__tile[data-focus-visible] {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
+}
+
+/* Files dragged over the tile go into its slot. */
+.upload-card__drop[data-drop-target] > .upload-card__tile {
+  border-style: solid;
+  border-color: var(--focus);
+  background: var(--well);
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-width));
 }
 
 .upload-card__photo {

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId } from 'react';
 
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,8 @@ import type { InputChange } from '../../../../shared/ui/TextField';
 
 import { useDeadline } from '../../../contests';
 import { ContestModel, DateChange } from '../../models';
+import type { SlotRef } from '../../state/actions';
+import { carriesFiles } from '../../utils/dragFiles';
 
 import AuthorField from '../Author/AuthorField';
 import ContestHead from '../ContestHead/ContestHead';
@@ -29,6 +31,7 @@ interface ContestFieldProps {
     image_id: number,
     payload: { file: File | undefined },
   ) => void;
+  handleFilesAdd: (theme_id: number, files: File[], from?: SlotRef) => number;
   handleSubmit: () => void;
   uploading: boolean;
 }
@@ -41,6 +44,7 @@ const ContestField: React.FC<ContestFieldProps> = ({
   handleAuthorChange,
   handleSubmissionChange,
   handleImageChange,
+  handleFilesAdd,
   handleSubmit,
   uploading,
 }) => {
@@ -52,6 +56,27 @@ const ContestField: React.FC<ContestFieldProps> = ({
     event.preventDefault();
     handleSubmit();
   };
+
+  // A photograph dropped anywhere but a theme, the app bar and the margins
+  // beside the column too, would otherwise open in the tab in place of the
+  // form, and the form's entries would be lost. The window hears a drag
+  // after the themes, which have taken theirs by then; elsewhere the pointer
+  // shows that the files cannot be dropped.
+  useEffect(() => {
+    const refuseDrop = (event: DragEvent): void => {
+      if (!event.dataTransfer || !carriesFiles(event.dataTransfer)) return;
+      if (event.type === 'dragover' && !event.defaultPrevented) {
+        event.dataTransfer.dropEffect = 'none';
+      }
+      event.preventDefault();
+    };
+    window.addEventListener('dragover', refuseDrop);
+    window.addEventListener('drop', refuseDrop);
+    return () => {
+      window.removeEventListener('dragover', refuseDrop);
+      window.removeEventListener('drop', refuseDrop);
+    };
+  }, []);
 
   return (
     <div className="upload-page">
@@ -85,6 +110,9 @@ const ContestField: React.FC<ContestFieldProps> = ({
             }
             handleImageChange={(submission_id, image_id, payload) =>
               handleImageChange(theme.meta.id, submission_id, image_id, payload)
+            }
+            handleFilesAdd={(files, from) =>
+              handleFilesAdd(theme.meta.id, files, from)
             }
           />
         ))}

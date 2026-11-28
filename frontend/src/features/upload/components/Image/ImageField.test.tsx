@@ -68,6 +68,18 @@ describe('photograph field', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps no file in its input, so any file can be chosen again', async () => {
+    const user = userEvent.setup();
+    render(<Field />);
+    const input = screen.getByLabelText<HTMLInputElement>('Select photograph');
+
+    await user.upload(input, photograph('tower.jpg'));
+    expect(
+      screen.getByRole('button', { name: 'Selected photograph' }),
+    ).toBeInTheDocument();
+    expect(input.value).toBe('');
+  });
+
   it('shows an empty tile that opens the file picker', async () => {
     const user = userEvent.setup();
     render(<Field slot={3} />);
@@ -79,6 +91,18 @@ describe('photograph field', () => {
     expect(
       screen.queryByRole('button', { name: 'Change' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a photograph being read as loading, and waits for it', async () => {
+    const user = userEvent.setup();
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    render(<Field slot={1} initial={{ ...empty, reading: true }} />);
+    const tile = screen.getByRole('button', { name: 'Loading photo 01' });
+
+    await user.click(tile);
+    expect(click).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    click.mockRestore();
   });
 
   it('shows the selected photograph in its tile', async () => {
@@ -130,6 +154,13 @@ describe('photograph field', () => {
     expect(
       screen.getByRole('button', {
         name: 'Change',
+        description: 'Long edge is too short.',
+      }),
+    ).toBeInTheDocument();
+    // The tile that opens the photograph says what is wrong with it too.
+    expect(
+      screen.getByRole('button', {
+        name: 'Photo 01, landscape',
         description: 'Long edge is too short.',
       }),
     ).toBeInTheDocument();

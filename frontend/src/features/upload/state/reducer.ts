@@ -4,7 +4,7 @@ import { Contest } from '../../../shared/api/types';
 import { ContestMeta, ContestModel, ThemeModel } from '../models';
 
 import authorReducer, { authorUpdate } from './reducerAuthor';
-import { imageStore } from './reducerImage';
+import { imageReading, imageStore } from './reducerImage';
 import { submissionUpdate } from './reducerSubmission';
 import themeReducer, { themeInit } from './reducerTheme';
 import { getEmptyContest } from './utils';
@@ -138,17 +138,20 @@ const uploadSlice = createSlice({
           author: authorReducer(state.contest.author, action),
         },
       }))
-      .addMatcher(isAnyOf(submissionUpdate, imageStore), (state, action) => ({
-        ...state,
-        contest: {
-          ...state.contest,
-          themes: state.contest.themes.map((theme) => {
-            return theme.meta.id === action.meta.themeId
-              ? themeReducer(theme, action)
-              : theme;
-          }),
-        },
-      }));
+      .addMatcher(
+        isAnyOf(submissionUpdate, imageStore, imageReading),
+        (state, action) => ({
+          ...state,
+          contest: {
+            ...state.contest,
+            themes: state.contest.themes.map((theme) => {
+              return theme.meta.id === action.meta.themeId
+                ? themeReducer(theme, action)
+                : theme;
+            }),
+          },
+        }),
+      );
   },
 });
 

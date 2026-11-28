@@ -25,6 +25,8 @@ export interface SubmissionFieldProps {
     image_id: number,
     payload: { file: File | undefined },
   ) => void;
+  // Called with the files dropped on a photograph's tile.
+  handleFilesDrop: (image_id: number, files: File[]) => void;
 }
 
 // Whether a photograph is selected, read, and within the limits validation
@@ -45,6 +47,7 @@ const SubmissionField: React.FC<SubmissionFieldProps> = ({
   firstSlot,
   handleSubmissionChange,
   handleImageChange,
+  handleFilesDrop,
 }) => {
   const { isSeries } = submission.meta;
   const titled = !!submission.title && submission.errors.title === null;
@@ -67,6 +70,7 @@ const SubmissionField: React.FC<SubmissionFieldProps> = ({
             imageAcceptable(image) && (isSeries ? seriesComplete : titled)
           }
           handleImageChange={(payload) => handleImageChange(id, payload)}
+          handleFilesDrop={(files) => handleFilesDrop(id, files)}
         >
           {isSeries || (
             <TitleField
