@@ -1,0 +1,29 @@
+module "stack" {
+  source = "../../modules/stack"
+
+  env               = "production"
+  aws_account_id    = var.aws_account_id
+  github_repository = var.github_repository
+
+  # The site is the zone apex, staging.rola.si, until the launch moves it to app.rola.si.
+  zone_id   = aws_route53_zone.site.zone_id
+  zone_name = aws_route53_zone.site.name
+
+  vpc_cidr = "10.10.0.0/16"
+
+  # A literal, so that no command-line variable can switch production off.
+  running       = true
+  desired_count = var.desired_count
+
+  db_multi_az     = false
+  web_concurrency = 2
+
+  # Versioning goes on before the photographs are transferred.
+  media_versioning = false
+
+  # The rate rule only counts until real traffic shows a safe limit.
+  waf_rate_action = "count"
+
+  mail_from_address = "no-reply@rola.si"
+  alert_email       = var.alert_email
+}
