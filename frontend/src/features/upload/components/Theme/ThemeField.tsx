@@ -37,7 +37,7 @@ const segmentWidth = (segments: number): { segmentWidth?: number } => {
 };
 
 // A theme of the entry: its title, how many of its photographs are selected,
-// the rules a photograph must meet, and its entry rows. The theme's photo
+// the rules a photograph must meet, and its photograph cards. The theme's photo
 // limit is the number of slots the form opened for it (its max_photos).
 const ThemeField: React.FC<ThemeFieldProps> = ({
   theme,
@@ -116,11 +116,7 @@ const ThemeField: React.FC<ThemeFieldProps> = ({
             : t('upload_rules', limits)}
         </p>
       </div>
-      {isSeries ? (
-        submissions
-      ) : (
-        <ol className="rl-entry-list">{submissions}</ol>
-      )}
+      {isSeries ? submissions : <ol className="upload-grid">{submissions}</ol>}
     </section>
   );
 };

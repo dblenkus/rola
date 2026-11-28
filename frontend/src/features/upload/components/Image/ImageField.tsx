@@ -1,13 +1,14 @@
-import React, { useId, useRef, type ReactNode } from 'react';
+import React, { useId, useRef, useState, type ReactNode } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
 
 import { useTranslation } from 'react-i18next';
 
 import Button, { ButtonRow } from '../../../../shared/ui/Button';
 import Icon from '../../../../shared/ui/Icon';
-import Thumbnail from '../../../../shared/ui/Thumbnail';
 
 import { ImageModel, ImageSize } from '../../models';
 import { fileType } from '../../utils/validate';
+import PhotoPreview from './PhotoPreview';
 import './ImageField.css';
 
 export interface ImageFieldProps {
@@ -15,13 +16,13 @@ export interface ImageFieldProps {
   handleImageChange: (payload: { file: File | undefined }) => void;
   // The photograph's place in its theme, from 1; names the photograph.
   slot?: number;
-  // Shows the check named "OK": the row is complete and has no problem.
+  // Shows the check named "OK": the card is complete and has no problem.
   complete?: boolean;
-  // The row's text fields, between the photograph and its technical line.
+  // The card's text fields, under the technical line.
   children?: ReactNode;
 }
 
-// The slot as the entrant's rows write it: "01".
+// The slot as the entrant's cards write it: "01".
 export const slotNumber = (slot: number): string =>
   String(slot).padStart(2, '0');
 
@@ -33,10 +34,11 @@ const orientation = ({ width, height }: ImageSize): Orientation => {
   return 'square';
 };
 
-// One photograph slot of an entry row: the photograph whole in the 64 px
-// well, the row's fields, the technical line with the slot and the pixel
-// size, the file's problem, and the actions. The parts are the row's own
-// children, laid out by the rl-entry-row classes.
+// One photograph slot as a card: a square tile with the photograph whole,
+// then the technical line with the slot and the pixel size, the card's
+// fields, the file's problem and the actions. An empty tile opens the file
+// picker, a filled one the photograph's preview. The tile stays the same
+// element as the slot fills and empties, so focus stays on it.
 const ImageField: React.FC<ImageFieldProps> = ({
   image,
   handleImageChange,
@@ -47,8 +49,11 @@ const ImageField: React.FC<ImageFieldProps> = ({
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
+  const [previewing, setPreviewing] = useState(false);
   const { file, url, size, errors } = image;
   const problem = errors.file;
+
+  const pick = (): void => inputRef.current?.click();
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     event.preventDefault();
@@ -74,10 +79,39 @@ const ImageField: React.FC<ImageFieldProps> = ({
         })
       : t('selected_photo');
 
-  const technical = (slot !== undefined || size || complete) && (
-    <div className="rl-entry-row__tech mono-label">
+  const describedBy = problem === null ? {} : { 'aria-describedby': errorId };
+
+  // An empty slot, and a file the browser could not decode, open the picker;
+  // a photograph opens its preview.
+  let tile: ReactNode;
+  if (url) {
+    tile = (
+      <img className="upload-card__photo" src={url} alt={alt} loading="eager" />
+    );
+  } else if (file) {
+    tile = <span className="upload-card__file mono-label">{file.name}</span>;
+  } else {
+    tile = (
+      <>
+        <Icon name="plus" size={24} />
+        <span className="upload-card__add body-dense">
+          {t('upload_add_photo')}
+        </span>
+        {/* Not drawn in the flex tile; keeps the words apart in its name. */}
+        {slot !== undefined && ' '}
+        {slot !== undefined && (
+          <span className="upload-card__slot mono-label">
+            {slotNumber(slot)}
+          </span>
+        )}
+      </>
+    );
+  }
+
+  const technical = file && (
+    <div className="upload-card__tech mono-label">
       {slot !== undefined && (
-        <span className="rl-entry-row__slot">{slotNumber(slot)}</span>
+        <span className="upload-card__tech-slot">{slotNumber(slot)}</span>
       )}
       {size && (
         <span>
@@ -92,34 +126,10 @@ const ImageField: React.FC<ImageFieldProps> = ({
           name="check"
           size={14}
           label={t('upload_ok')}
-          className="rl-entry-row__ok"
+          className="upload-card__ok"
         />
       )}
     </div>
-  );
-
-  const describedBy = problem === null ? {} : { 'aria-describedby': errorId };
-  const actions = file ? (
-    <>
-      <Button
-        size="dense"
-        onPress={() => inputRef.current?.click()}
-        {...describedBy}
-      >
-        {t('change')}
-      </Button>
-      <Button size="dense" variant="quiet" onPress={handleRemove}>
-        {t('remove')}
-      </Button>
-    </>
-  ) : (
-    <Button
-      size="dense"
-      onPress={() => inputRef.current?.click()}
-      {...describedBy}
-    >
-      {t('select')}
-    </Button>
   );
 
   return (
@@ -132,41 +142,57 @@ const ImageField: React.FC<ImageFieldProps> = ({
         onChange={handleChange}
         ref={inputRef}
       />
-      {url ? (
-        <Thumbnail
-          fit="contain"
-          size={64}
-          src={url}
-          alt={alt}
-          loading="eager"
-        />
-      ) : (
-        <Thumbnail fit="contain" size={64} label={t('no_photo_selected')} />
-      )}
-      <div className="rl-entry-row__body">
+      <AriaButton
+        className={`upload-card__tile${url ? '' : ' upload-card__tile--empty'}`}
+        onPress={url ? () => setPreviewing(true) : pick}
+        {...(url ? { 'aria-haspopup': 'dialog' as const } : describedBy)}
+      >
+        {tile}
+      </AriaButton>
+      <div className="upload-card__body">
+        {technical}
         {children}
-        {problem === null ? (
-          <>
-            {technical}
-            <div className="upload-entry__actions">
-              <ButtonRow>{actions}</ButtonRow>
-            </div>
-          </>
-        ) : (
+        {problem !== null && (
           // A problem with the file, not the field: the field keeps its
-          // border, and the message sits beside the action that fixes it.
-          <div className="rl-entry-row__problem">
-            <div>
-              <div className="rl-field__error" id={errorId}>
-                <Icon name="alert" />
-                <span>{problem}</span>
-              </div>
-              {technical}
-            </div>
-            <div className="upload-entry__fix">{actions}</div>
+          // border, and the message describes the action that fixes it.
+          <div className="rl-field__error" id={errorId}>
+            <Icon name="alert" />
+            <span>{problem}</span>
           </div>
         )}
+        {file && (
+          <ButtonRow>
+            <Button
+              size="dense"
+              variant="quiet"
+              onPress={pick}
+              {...describedBy}
+            >
+              {t('change')}
+            </Button>
+            <Button size="dense" variant="quiet" onPress={handleRemove}>
+              {t('remove')}
+            </Button>
+          </ButtonRow>
+        )}
       </div>
+      {url && file && (
+        <PhotoPreview
+          open={previewing}
+          title={
+            slot === undefined
+              ? t('selected_photo')
+              : t('upload_preview_title', { slot: slotNumber(slot) })
+          }
+          src={url}
+          alt={alt}
+          size={size}
+          fileName={file.name}
+          onClose={() => setPreviewing(false)}
+          onChange={pick}
+          onRemove={handleRemove}
+        />
+      )}
     </>
   );
 };

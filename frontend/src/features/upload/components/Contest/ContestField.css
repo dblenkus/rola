@@ -1,13 +1,13 @@
 /*
  * The upload page after the design system's entrant screen. On phones the
- * header, the entry rows and the submit bar run to the screen's edges with
+ * header, the photograph grid and the submit bar run to the screen's edges with
  * their own 16 px padding, so the column has no margin of its own there; on
- * wider screens it is at most 720 px inside the page margins. The DOM is the
+ * wider screens it is at most 960 px inside the page margins. The DOM is the
  * same at every width.
  */
 .upload-page {
   width: 100%;
-  max-width: calc(720px + 2 * var(--ui-page-margin));
+  max-width: calc(960px + 2 * var(--ui-page-margin));
   box-sizing: border-box;
   margin-inline: auto;
   padding-left: max(var(--ui-page-margin), var(--safe-left));
@@ -20,7 +20,7 @@
 }
 
 /* A section's head: its title, and for a theme the count and rules, with
-   the rows' 16 px inset. */
+   the grid's 16 px inset. */
 .upload-section-head {
   display: flex;
   flex-direction: column;
@@ -67,9 +67,16 @@
   color: var(--text-muted);
 }
 
-/* The list's last row closes on a hairline, as the rows open on one. */
-.upload-theme .rl-entry-list {
-  border-bottom: var(--stroke-hairline) solid var(--line);
+/* The theme's photograph cards with the head's 16 px inset: two columns on
+   a phone, four on wide screens. */
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-6) var(--space-3);
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  color: var(--text);
 }
 
 /* A series' one title and description, under its photographs. */
@@ -104,6 +111,13 @@
   min-height: 48px;
   color: var(--text);
   font-weight: 600;
+}
+
+/* Wide screens: larger cards, four to a row at the page's full width. */
+@media (width >= 64rem) {
+  .upload-grid {
+    grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  }
 }
 
 /* phone: the column runs to the edges; the parts bring their padding. */
