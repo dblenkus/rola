@@ -1,0 +1,6 @@
+# Copy to local.auto.tfvars, which Git ignores. The repository is public, so the
+# account ID and the email address stay out of it.
+aws_account_id = "123456789012"
+
+# Each alert topic sends a confirmation message to this address after the first apply.
+alert_email = "alerts@example.com"
