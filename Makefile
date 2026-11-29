@@ -25,7 +25,7 @@ export ROLA_POSTGRESQL_PASSWORD ?= rola
 	api-schema api-types api-contract \
 	frontend-install frontend-lint frontend-format frontend-typecheck \
 	frontend-test frontend-build frontend-deps frontend-audit \
-	actionlint dependabot-config infra-fmt infra-validate
+	actionlint shellcheck dependabot-config infra-fmt infra-validate infra-test
 
 check: backend frontend api-contract
 
@@ -128,6 +128,14 @@ frontend-audit:
 actionlint:
 	docker run --rm -v "$(CURDIR)":/repo -w /repo rhysd/actionlint:1.7.12
 
+# The repository's shell scripts. Like actionlint, it stays outside `make check`, so that
+# a contributor needs no Docker for it.
+shellcheck:
+	docker run --rm -v "$(CURDIR)":/mnt -w /mnt koalaman/shellcheck:v0.11.0 \
+		infra/scripts/deploy.sh infra/scripts/tests/deploy_test.sh \
+		infra/scripts/tests/bin/aws infra/scripts/tests/bin/curl infra/scripts/tests/bin/sleep \
+		infra/modules/stack/scripts/db-power.sh frontend/docker/25-check-backend-address.sh
+
 dependabot-config:
 	$(UV) tool run --exclude-newer "7 days" --from check-jsonschema==0.39.0 \
 		check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
@@ -143,3 +151,8 @@ infra-validate:
 		$(TOFU) -chdir=$$root init -backend=false -input=false -lockfile=readonly; \
 		$(TOFU) -chdir=$$root validate; \
 	done
+
+# The tests of infra/scripts/deploy.sh. They need bash and jq, but no AWS credentials and no
+# OpenTofu: stand-ins answer for the AWS CLI and curl.
+infra-test:
+	infra/scripts/tests/deploy_test.sh

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Stands in for curl in the tests of deploy.sh, which reads only the status code that -w
+# prints. It prints the code in $DEPLOY_TEST_STATE/http-code.<n> for the nth call, or the one
+# in http-code, and records every call in calls.log. Like the real curl, it exits 7 (could not
+# connect) when the code is 000.
+set -euo pipefail
+
+state=${DEPLOY_TEST_STATE:?}
+count=$(($(cat "$state/count/curl" 2>/dev/null || echo 0) + 1))
+mkdir -p "$state/count"
+echo "$count" >"$state/count/curl"
+echo "curl $*" >>"$state/calls.log"
+if [ -f "$state/http-code.$count" ]; then
+	code=$(cat "$state/http-code.$count")
+else
+	code=$(cat "$state/http-code")
+fi
+printf '%s' "$code"
+if [ "$code" = 000 ]; then
+	exit 7
+fi

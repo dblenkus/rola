@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Stands in for the AWS CLI in the tests of deploy.sh. It evaluates no --query: it answers with
+# the JSON or text that the real CLI prints for deploy.sh's own --query expressions, so a
+# changed --query in deploy.sh needs the answers in deploy_test.sh changed with it.
+#
+# A scenario controls it through the directory $DEPLOY_TEST_STATE:
+#   responses/<key>, responses/<key>.<n>  the answer to every call, or to the nth call, of <key>
+#   fail/<key>.<n>      the nth call of <key> fails, with the file's text or an access error
+#   templates/app.json, templates/job.json  what DescribeTaskDefinition prints for the app
+#                       and the job template
+#   signal/<key>.<n>    the nth call of <key> sends the file's signal to the caller; only for
+#                       calls that deploy.sh makes outside a command substitution
+# and reads what it recorded:
+#   calls.log           one line per call: <key> and the arguments
+#   registered.log      the family of every registration, in order
+#   registered/<family>.json  the input of the last registration of <family>
+#   run-task-network.json, run-task-overrides.json  the files given to the last RunTask
+#   put-image.log       the tag, digest, media type and manifest of every PutImage
+#   task-file.log       the content of $MIGRATION_TASK_FILE at every DescribeTasks
+# <key> is <service>-<operation>; DescribeImages and DescribeServices, which deploy.sh calls
+# with two queries each, get a suffix that names the query.
+set -euo pipefail
+
+state=${DEPLOY_TEST_STATE:?}
+
+service=$1
+operation=$2
+shift 2
+arguments="$*"
+query="" task_definition="" input="" manifest="" repository="" image_tag="" digest="" media_type=""
+network="" overrides=""
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	--query) query=$2 ;;
+	--task-definition) task_definition=$2 ;;
+	--cli-input-json) input=${2#file://} ;;
+	--image-manifest) manifest=${2#file://} ;;
+	--repository-name) repository=$2 ;;
+	--image-tag) image_tag=$2 ;;
+	--image-digest) digest=$2 ;;
+	--image-manifest-media-type) media_type=$2 ;;
+	--network-configuration) network=${2#file://} ;;
+	--overrides) overrides=${2#file://} ;;
+	esac
+	shift
+done
+
+key="$service-$operation"
+case $key in
+ecr-describe-images)
+	case $query in
+	*imageDigest*) key="$key-digest" ;;
+	*imageTags*) key="$key-tags" ;;
+	esac
+	;;
+ecs-describe-services)
+	case $query in
+	*deployments*) key="$key-deployments" ;;
+	esac
+	;;
+esac
+
+mkdir -p "$state/count"
+count=$(($(cat "$state/count/$key" 2>/dev/null || echo 0) + 1))
+echo "$count" >"$state/count/$key"
+echo "$key $arguments" >>"$state/calls.log"
+
+if [ -f "$state/signal/$key.$count" ]; then
+	kill -s "$(cat "$state/signal/$key.$count")" "$PPID"
+fi
+
+if [ -f "$state/fail/$key.$count" ]; then
+	if [ -s "$state/fail/$key.$count" ]; then
+		cat "$state/fail/$key.$count" >&2
+	else
+		name=$(awk -F- '{ for (i = 1; i <= NF; i++) printf "%s", toupper(substr($i, 1, 1)) substr($i, 2) }' <<<"$operation")
+		printf '\nAn error occurred (AccessDeniedException) when calling the %s operation: User: arn:aws:sts::123456789012:assumed-role/rola-dev-deploy/GitHubActions is not authorized to perform: %s:%s on resource: arn:aws:%s:eu-central-1:123456789012:* because no identity-based policy allows the %s:%s action\n' \
+			"$name" "$service" "$name" "$service" "$service" "$name" >&2
+	fi
+	exit 254
+fi
+
+if [ -n "${MIGRATION_TASK_FILE:-}" ] && [ "$key" = ecs-describe-tasks ]; then
+	cat "$MIGRATION_TASK_FILE" >>"$state/task-file.log" 2>/dev/null || echo "(no file)" >>"$state/task-file.log"
+fi
+
+case $key in
+ecs-describe-task-definition)
+	case $task_definition in
+	*-app-template) cat "$state/templates/app.json" ;;
+	*-job-template) cat "$state/templates/job.json" ;;
+	*)
+		echo "aws stand-in: no template $task_definition" >&2
+		exit 254
+		;;
+	esac
+	exit 0
+	;;
+ecs-register-task-definition)
+	# The real CLI refuses any field that RegisterTaskDefinition does not take.
+	unknown=$(jq -r 'keys - ["family", "taskRoleArn", "executionRoleArn", "networkMode",
+		"containerDefinitions", "volumes", "placementConstraints", "requiresCompatibilities",
+		"cpu", "memory", "tags", "pidMode", "ipcMode", "proxyConfiguration",
+		"inferenceAccelerators", "ephemeralStorage", "runtimePlatform", "enableFaultInjection"]
+		| join(", ")' "$input")
+	if [ -n "$unknown" ]; then
+		printf '\nParameter validation failed:\nUnknown parameter in input: "%s"\n' "$unknown" >&2
+		exit 252
+	fi
+	family=$(jq -r '.family' "$input")
+	mkdir -p "$state/registered" "$state/revision"
+	cp "$input" "$state/registered/$family.json"
+	echo "$family" >>"$state/registered.log"
+	revision=$(($(cat "$state/revision/$family" 2>/dev/null || echo 0) + 1))
+	echo "$revision" >"$state/revision/$family"
+	echo "$family:$revision"
+	exit 0
+	;;
+ecs-run-task)
+	cp "$network" "$state/run-task-network.json"
+	cp "$overrides" "$state/run-task-overrides.json"
+	;;
+ecr-put-image)
+	printf '%s %s %s %s %s\n' "$repository" "$image_tag" "$digest" "$media_type" "$(cat "$manifest")" >>"$state/put-image.log"
+	;;
+esac
+
+if [ -f "$state/responses/$key.$count" ]; then
+	cat "$state/responses/$key.$count"
+elif [ -f "$state/responses/$key" ]; then
+	cat "$state/responses/$key"
+else
+	echo "aws stand-in: no answer for $key" >&2
+	exit 254
+fi

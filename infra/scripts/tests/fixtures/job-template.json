@@ -1,0 +1,54 @@
+{
+    "taskDefinition": {
+        "taskDefinitionArn": "arn:aws:ecs:eu-central-1:123456789012:task-definition/rola-dev-job-template:2",
+        "containerDefinitions": [
+            {
+                "name": "job",
+                "image": "123456789012.dkr.ecr.eu-central-1.amazonaws.com/rola-backend:unreleased",
+                "cpu": 0,
+                "portMappings": [],
+                "essential": true,
+                "command": ["python", "manage.py", "check", "--deploy"],
+                "environment": [
+                    {"name": "ALLOWED_HOSTS", "value": "dev.rola.example"},
+                    {"name": "EXPORT_BUCKET", "value": "rola-dev-export"},
+                    {"name": "ROLA_FRONTEND_URL", "value": "https://dev.rola.example"}
+                ],
+                "mountPoints": [],
+                "volumesFrom": [],
+                "linuxParameters": {"initProcessEnabled": true},
+                "secrets": [
+                    {"name": "ROLA_SECRET_KEY", "valueFrom": "arn:aws:ssm:eu-central-1:123456789012:parameter/rola/dev/django-secret-key"}
+                ],
+                "readonlyRootFilesystem": false,
+                "logConfiguration": {
+                    "logDriver": "awslogs",
+                    "options": {"awslogs-group": "/rola/dev/app", "awslogs-region": "eu-central-1", "awslogs-stream-prefix": "job", "mode": "non-blocking"},
+                    "secretOptions": []
+                },
+                "systemControls": []
+            }
+        ],
+        "family": "rola-dev-job-template",
+        "taskRoleArn": "arn:aws:iam::123456789012:role/rola-dev-task",
+        "executionRoleArn": "arn:aws:iam::123456789012:role/rola-dev-task-execution",
+        "networkMode": "awsvpc",
+        "revision": 2,
+        "volumes": [],
+        "status": "ACTIVE",
+        "requiresAttributes": [
+            {"name": "com.amazonaws.ecs.capability.logging-driver.awslogs"},
+            {"name": "ecs.capability.execution-role-awslogs"},
+            {"name": "com.amazonaws.ecs.capability.ecr-auth"},
+            {"name": "ecs.capability.task-eni"}
+        ],
+        "placementConstraints": [],
+        "compatibilities": ["EC2", "FARGATE"],
+        "runtimePlatform": {"cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX"},
+        "requiresCompatibilities": ["FARGATE"],
+        "cpu": "512",
+        "memory": "1024",
+        "registeredAt": "2026-11-28T10:15:43.456000+01:00",
+        "registeredBy": "arn:aws:sts::123456789012:assumed-role/rola-admin/session"
+    }
+}
