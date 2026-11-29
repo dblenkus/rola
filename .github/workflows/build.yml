@@ -10,8 +10,10 @@ on:
 permissions:
   contents: read
 
+# Each push to main publishes its own commit, so runs on main never cancel or
+# replace one another; a pull request's new push cancels its superseded run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -146,12 +148,14 @@ jobs:
       - run: git diff --exit-code -- frontend/src/shared/api/generated-api.ts
 
   images:
-    name: images (${{ matrix.component }})
-    runs-on: ubuntu-26.04
+    name: images (${{ matrix.component }}, ${{ matrix.arch }})
+    # The stacks run on arm64.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
         component: [backend, frontend]
+        arch: [x64, arm64]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: docker/setup-buildx-action@v4.4.1
@@ -321,6 +325,8 @@ jobs:
         run: make infra-fmt
       - name: Validate the OpenTofu roots
         run: make infra-validate
+      - name: Test the deploy script
+        run: make infra-test
 
   github-config:
     runs-on: ubuntu-26.04
@@ -328,8 +334,90 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - name: Lint the workflows
         run: make actionlint
+      - name: Lint the shell scripts
+        run: make shellcheck
       - uses: astral-sh/setup-uv@v10.3.3
         with:
           version: "0.13.9"
       - name: Validate the Dependabot configuration
         run: make dependabot-config
+
+  publish:
+    name: publish (${{ matrix.component }})
+    # The push trigger is main only, so pull requests and the weekly run never
+    # publish, and only a commit that passed every check is published. A fork
+    # has no registry to publish to.
+    if: github.event_name == 'push' && !github.event.repository.fork
+    needs: [backend, quality, frontend, api-contract, images, compose, infra, github-config]
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    # No environment: the publish role trusts the main branch as the token's
+    # subject, which an environment would replace, and this workflow file as
+    # its job_workflow_ref.
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, frontend]
+    # This job holds AWS credentials, so it runs as little third-party code
+    # and restores as little outside state as possible: actions pinned by
+    # commit, and no build action or build cache.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the repository settings
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          COMPONENT: ${{ matrix.component }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+        run: |
+          if test -z "$AWS_ACCOUNT_ID"; then
+            echo "::error::Set the repository secret AWS_ACCOUNT_ID."
+            exit 1
+          fi
+          if test "$COMPONENT" = frontend && test -z "$VITE_SENTRY_DSN"; then
+            echo "::error::Set the repository variable VITE_SENTRY_DSN."
+            exit 1
+          fi
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rola-github-publish
+          role-session-name: publish-${{ github.run_id }}-${{ github.run_attempt }}
+          aws-region: eu-central-1
+          mask-aws-account-id: true
+      - name: Build and push the production image
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          COMPONENT: ${{ matrix.component }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+        run: |
+          registry="$AWS_ACCOUNT_ID.dkr.ecr.eu-central-1.amazonaws.com"
+          image="$registry/rola-$COMPONENT:$GITHUB_SHA"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          # Tags are immutable: a re-run finds the image that an earlier
+          # attempt pushed. A first attempt must find none: this job is the
+          # only publisher, so the tag would name an image it did not build.
+          # A later attempt cannot tell the two apart and accepts the image.
+          existing=$(aws ecr batch-get-image --repository-name "rola-$COMPONENT" \
+            --image-ids "imageTag=$GITHUB_SHA" --query 'length(images)' --output text)
+          if test "$existing" != 0; then
+            if test "$GITHUB_RUN_ATTEMPT" = 1; then
+              echo "::error::rola-$COMPONENT:$GITHUB_SHA exists, and this run did not push it."
+              exit 1
+            fi
+            echo "rola-$COMPONENT:$GITHUB_SHA is already published."
+            exit 0
+          fi
+          build_args=()
+          if test "$COMPONENT" = frontend; then
+            build_args+=(--build-arg VITE_SENTRY_DSN)
+          fi
+          # Without attestations, each tag names one plain manifest. An image
+          # index would leave untagged manifests behind, which the registry's
+          # lifecycle rules, counting tagged images, never remove.
+          docker buildx build --platform linux/arm64 --provenance=false --sbom=false \
+            --target production "${build_args[@]}" --tag "$image" --load "$COMPONENT"
+          docker push "$image"
