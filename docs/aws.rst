@@ -6,19 +6,15 @@ AWS deployment
 Each stack has its own VPC. In each, CloudFront passes requests to an
 Application Load Balancer and a Fargate task, which uses RDS PostgreSQL, S3
 and SES. This
-page is for the operator who applies the configuration: what it creates, the
-order of the first apply, switching dev on and off, the secrets and their
-rotation, logs, one-off commands, alarms and teardown. :doc:`deployment`
-describes the Compose deployment on one server.
+page is for the operator who applies the configuration: what it creates,
+releases and deploys, the order of the first apply, switching dev on and
+off, the secrets and their rotation, logs, one-off commands, alarms and
+teardown. :doc:`deployment` describes the Compose deployment on one server.
 
-Everything is applied by hand from a laptop. CI only checks the formatting
-and validates the roots (see :doc:`contributing`), with no AWS credentials.
-
-.. warning::
-
-   No workflow publishes the images or deploys a release yet; see
-   `Missing pieces`_. Until one does, a stack serves the application only
-   after a release is pushed and registered by hand.
+The configuration is applied by hand from a laptop. CI only checks the
+formatting, validates the roots and tests the deploy script (see
+:doc:`contributing`), with no AWS credentials. GitHub Actions publishes the
+images and deploys releases (see `Releases`_).
 
 What the configuration creates
 ==============================
@@ -63,12 +59,14 @@ The account root
    * - Resource
      - Settings
    * - ECR repositories ``rola-backend`` and ``rola-frontend``
-     - Immutable tags, a scan on every push, the newest 60 tagged images
-       kept.
+     - Immutable tags, a scan on every push, and lifecycle rules that keep
+       the newest 10 production releases and the newest 60 tagged images
+       (see `Retention`_).
    * - Role ``rola-github-publish``
-     - Assumed by the GitHub workflow on the ``main`` branch through the OIDC
-       provider ``token.actions.githubusercontent.com``; pushes to the two
-       repositories only.
+     - Assumed through the OIDC provider
+       ``token.actions.githubusercontent.com``, only by a run on the ``main``
+       branch of ``.github/workflows/build.yml`` as it is on ``main``; reads
+       and pushes images of the two repositories only.
    * - Account settings
      - S3 Block Public Access for the whole account, EBS encryption by
        default in ``eu-central-1``, and the ECS service-linked role.
@@ -142,28 +140,36 @@ A request takes this path:
    * - Task definitions
      - OpenTofu keeps the configuration in the families
        ``rola-<env>-app-template`` and ``rola-<env>-job-template``, with the
-       placeholder image tag ``unreleased``. The deploy workflow copies them
-       with real image tags into ``rola-<env>-app`` and ``rola-<env>-job``,
-       so the latest revision of those two is always a release. OpenTofu
-       sets the service's task definition only when it creates the service.
-       An apply that changes the containers' settings or sizes therefore
-       only changes the templates: run the deploy workflow afterwards to
-       bring the change to the service and to the job family.
-       ``--force-new-deployment`` alone restarts the old configuration.
-       Change ``mail_from_address`` and deploy in one go: the SMTP user may
-       send only from the new address as soon as the apply ends.
-       The job family's one container, ``job``, runs migrations, the weekly
+       placeholder image tag ``unreleased``. A deploy (see `Releases`_)
+       copies them with the release's image tag into three families:
+       ``rola-<env>-migrate``, a copy of the job template that only runs the
+       migrations; ``rola-<env>-app``, which the service runs; and
+       ``rola-<env>-job``. The latest revision of the app and job families
+       is always a release. OpenTofu sets the service's task definition only
+       when it creates the service. An apply that changes the containers'
+       settings or sizes therefore only changes the templates: deploy the
+       running release again afterwards to bring the change to the service
+       and to the job family. ``--force-new-deployment`` alone restarts the
+       old configuration. Change ``mail_from_address`` and deploy in one go:
+       the SMTP user may send only from the new address as soon as the
+       apply ends. The job family's one container, ``job``, runs the weekly
        commands and one-off management commands.
    * - Roles
      - ``rola-<env>-task-execution`` starts tasks, ``rola-<env>-task`` is
        what the containers run as, ``rola-<env>-scheduler`` runs the
-       schedules, and ``rola-<env>-deploy`` is assumed by the GitHub deploy
-       workflow from the GitHub environment ``<env>`` only. The deploy role
-       can register only its own stack's families and pass only its own
-       stack's roles. It can still place a task of its own stack in any
+       schedules, and ``rola-<env>-deploy`` is assumed only by a run of
+       ``.github/workflows/deploy.yml`` as it is on ``main``, from the GitHub
+       environment ``<env>``. The deploy role can read the images and add a
+       tag to an existing one, register only its own stack's three families,
+       run only the migrate family, and only in its own cluster, stop the
+       tasks of its own cluster, update its own service, and pass only its
+       own stack's roles. It can still place a task of its own stack in any
        subnet and security group of the account, because ECS has no
        condition key for them on ``RunTask``; only the other stack's
-       secrets, which it cannot read, protect that stack's database. Full
+       secrets, which it cannot read, protect that stack's database. The
+       stacks also share the registry, and ECR has no condition key for an
+       image's tag, so either stack's deploy role can give a published image
+       any unused tag, including the other stack's release tags. Full
        separation needs one account per environment.
    * - Database
      - RDS ``rola-<env>``: PostgreSQL 18 on ``db.t4g.micro``, 20 GiB of gp3
@@ -218,24 +224,285 @@ The roots' outputs, for example ``cluster_name``, ``job_family`` and
 ``deploy_role_arn``, are listed in ``infra/envs/<env>/outputs.tf``. Read one
 with ``tofu output -raw <name>`` in that root.
 
+Releases
+========
+
+A release is a commit of ``main`` whose two images are in the registry,
+each tagged with the commit's full 40-character SHA. CI publishes the head
+commit of each push to ``main`` that passes its checks. A commit that was
+not the head of a push, such as an earlier commit of a rebase-merged pull
+request, has no images and cannot be deployed. A deploy, started by hand,
+brings one release to one stack.
+
+Publishing
+----------
+
+On every push to ``main``, once every other job of the run has passed, the
+``publish`` job of ``.github/workflows/build.yml`` runs once for
+``rola-backend`` and once for ``rola-frontend``. It assumes
+``rola-github-publish``, builds the image of the push's head commit, its
+production target for ``linux/arm64`` without provenance or SBOM
+attestations, and pushes it with the commit SHA as its tag. Pull requests,
+the weekly run and runs in forks never publish. A later push to ``main``
+does not cancel a running build, so the head of each push that passes is
+published.
+
+The job is the only publisher, so on its first attempt it fails if the tag
+already exists: the tag would name an image that the job did not build.
+Tags are immutable, so a re-run of the job finds the image that an earlier
+attempt pushed and skips the build. A later attempt cannot tell an image
+that an earlier attempt pushed from one that something else pushed, and
+accepts it.
+
+The job fails before it assumes the role if the repository secret
+``AWS_ACCOUNT_ID`` is not set, and for the frontend also if the repository
+variable ``VITE_SENTRY_DSN`` is not set (see `First apply`_). The two
+images publish independently, so one of them may be published while the
+other failed. A deploy refuses such a commit until a re-run of the failed
+job publishes the missing image.
+
+Deploying
+---------
+
+Start the ``deploy`` workflow from the repository's Actions tab, on the
+``main`` branch, or with the GitHub CLI:
+
+.. code-block:: shell
+
+   gh workflow run deploy.yml -f environment=dev
+   gh workflow run deploy.yml -f environment=production -f tag=<commit sha>
+
+Without ``tag``, it deploys the commit that the run is on, the head of
+``main`` when the workflow was started. ``tag`` takes the full SHA of any
+published release. Start it on ``main`` only: the deploy roles trust only
+``deploy.yml`` as it is on ``main``, so a run on another branch fails when
+it assumes the role. The run checks out its commit of ``main`` for the
+deploy script, so the current script deploys an older release too.
+
+The job runs in the GitHub environment ``dev`` or ``production``, and a
+production deploy waits for the required reviewer's approval. One deploy
+per stack runs at a time, and one more can wait for it. A further deploy to
+the same stack replaces the waiting one: GitHub cancels the older pending
+run. A production run that waits for approval holds the stack's queue until
+it is approved or rejected. A run is stopped after 55 minutes.
+
+The workflow runs the script with ``exec``, so a cancelled or timed-out run
+signals the script itself: it stops a running migration task and fails
+with "The deploy was interrupted." and what that leaves behind (see `When a
+deploy fails`_). GitHub gives it about ten seconds. The workflow's last
+step runs in any case and stops the migration task if the script did not
+manage to.
+
+What a deploy does
+------------------
+
+``infra/scripts/deploy.sh`` does the work, in this order:
+
+#. It checks its arguments: ``dev`` or ``production``, and a SHA of 40
+   lowercase hexadecimal digits.
+#. It checks that both repositories hold an image with that tag.
+#. It reads the service ``rola-<env>-app``, which must be active and
+   attached to the load balancer. The service has a load balancer only
+   while the stack is switched on. The script keeps the service's network
+   configuration and desired count.
+#. It registers a revision of ``rola-<env>-migrate``: the job template with
+   every image tagged with the release.
+#. It runs that revision as a one-off task in the service's subnets and
+   security group, with the command ``python manage.py migrate --noinput &&
+   python manage.py createcachetable``. The request limits keep their
+   counters in the cache table, so without ``createcachetable`` every
+   limited request fails. It checks the task up to 90 times, 10 seconds
+   apart, about 15 minutes, and stops it if it is still running then. A
+   check that cannot be read is retried; only five unreadable checks in a
+   row end the deploy. The migration succeeded only if the ``job``
+   container exited with 0.
+#. It registers a revision of ``rola-<env>-app`` from the app template and
+   points the service at it, without changing the desired count. It checks
+   the service up to 100 times, 15 seconds apart, about 25 minutes, until
+   that deployment is the service's only one, its rollout is completed, and
+   all its tasks run. As for the migration task, only five unreadable
+   checks in a row end the deploy. The rollout fails if the deployment
+   circuit breaker marks it as failed, or if another deployment replaces
+   it, as the circuit breaker's rollback does.
+#. It registers a revision of ``rola-<env>-job`` from the job template. The
+   weekly commands and `One-off commands`_ run the job family's latest
+   revision, so the job family gets the release only once the service runs
+   it. The migrations have a family of their own for the same reason: a
+   failed deploy leaves the job family on the release that the service
+   runs.
+#. It tags both images ``release-<env>-<sha>`` as well. A production
+   release tag keeps them in the registry; a dev release tag is only a
+   label (see `Retention`_). An image that already carries the tag is left
+   as it is.
+#. If the service's desired count is above zero, it requests
+   ``/api/v1/contests`` from the site that ``ROLA_FRONTEND_URL`` names in
+   the app revision until the site answers 200, up to 12 times, 10 seconds
+   apart, about 2 minutes. With a desired count of 0, no task runs, and the
+   script skips the check.
+
+The workflow's log is public. The script therefore prints task definitions
+as ``family:revision`` and tasks by their short ID, and prints AWS errors
+with ARNs and 12-digit numbers, such as account IDs, replaced. It never
+prints a task definition's JSON, the service's events or a container's
+output. It adds one line with the outcome to the run's summary, also when
+it refuses wrong arguments ("The deploy was refused: wrong arguments.").
+It exits with 0 when the release is deployed, with 2 when it refused
+before it changed anything, and with 1 when it failed after that.
+
+``make infra-test`` tests the script against stand-ins for the AWS CLI,
+``curl`` and ``sleep``, without credentials (see :doc:`contributing`).
+
+When a deploy fails
+-------------------
+
+The script's failure message says what failed and ends with what the
+failure leaves behind. It is the last line that the script prints, except
+when the script stops a running migration task on its way out: then
+"Stopping migration task <id>." follows it, or "Could not stop migration
+task <id>; stop it by hand." if that fails. The run's summary carries the
+outcome in either case. An interrupted run, by Ctrl-C or a cancelled or
+timed-out workflow, fails with "The deploy was interrupted." and what the
+step it was in leaves behind, and stops a running migration task. A
+command that fails without a message of its own stops the deploy with
+"The deploy stopped at an unexpected error." and what the step leaves
+behind. Both exit with 2 before the first registration and with 1 after
+it.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 36 36
+
+   * - Failure
+     - What it leaves
+     - Next
+   * - Refused, exit code 2: wrong arguments, a missing ``aws``, ``jq`` or
+       ``curl``, an image that is not published, a service that is not
+       active, a stack that is switched off, or an AWS error or interruption
+       before the first registration
+     - Nothing changed.
+     - For an image that is not published, re-run its failed publish job.
+       A commit that was not the head of a push never had a publish job:
+       deploy the head of that push instead. Otherwise install the missing
+       tool, switch the stack on (see `Switching dev on and off`_) or log
+       in again. Then deploy again.
+   * - The migration task could not be registered or started, failed, did
+       not finish within 90 checks (about 15 minutes), or could not be read
+       five times in a row
+     - The service and the job family still run the previous release. The
+       database may hold the migrations that completed before the failing
+       one.
+     - If the task ran, read its output (below), fix the cause in a new
+       commit, and deploy that commit. Otherwise deploy again.
+   * - The app revision could not be registered or the service not
+       updated, after a successful migration
+     - The database is migrated; the service and the job family still run
+       the previous release.
+     - Deploy again.
+   * - The rollout failed or was replaced
+     - The database is migrated. After a failed rollout, the circuit
+       breaker returns the service to the previous release, which then runs
+       on the new schema. A replaced rollout leaves the service on whatever
+       replaced it, the circuit breaker's rollback or another change. The
+       job family still runs the previous release.
+     - Find the cause in the service's events and the ``backend`` log
+       stream (see `Logs`_), then deploy a fix. The previous release keeps
+       working only because each migration works with both releases (see
+       `Rollback`_).
+   * - The rollout could not be followed to its end, after the service was
+       updated: the service has no primary deployment of the new revision,
+       the rollout did not complete within 100 checks (about 25 minutes),
+       the service could not be read five times in a row, or the run was
+       interrupted
+     - ECS may still complete the rollout. The job family still runs the
+       previous release, and the images may carry no release tag.
+     - Deploy again.
+   * - The job family could not be registered or the images not tagged,
+       after the rollout completed
+     - The service runs the new release, but the job family or the release
+       tags were not updated.
+     - Deploy again.
+   * - The site does not answer, exit code 1 after "Deployed, but the site
+       does not answer", or the app revision names no
+       ``ROLA_FRONTEND_URL`` to check
+     - The release is deployed: the service, the job family and the release
+       tags.
+     - Check the site, the alarms and the ``frontend`` and ``backend`` log
+       streams. For up to 15 minutes after dev is switched on, CloudFront
+       may answer 502 (see `Switching dev on and off`_).
+   * - An interruption or an unexpected error during the check of the site
+     - The release is deployed; only the check of the site did not finish.
+     - Check the site.
+
+After a failed migration, the script prints the command that reads the
+task's output, with the task's ID. The log group is readable by the
+account's administrators only (see `Logs`_):
+
+.. code-block:: shell
+
+   aws logs tail /rola/<env>/app --since 1d --log-stream-name-prefix job/job/<task id>
+
+Rollback
+--------
+
+To roll back, deploy the previous release by its SHA with ``tag``. The
+runs of the ``deploy`` workflow name the SHA they deployed, ``Deploy <sha>
+to <env>``. The deploy runs ``migrate`` again, which applies nothing,
+because migrations are not reversed: the earlier release runs on the newer
+schema. That works because each migration must work with both the release
+before it and its own, as "Migrations" in :doc:`contributing` requires.
+
+Retention
+---------
+
+Each repository has two lifecycle rules. The first keeps the newest 10
+images tagged ``release-production-*``; the second keeps the newest 60
+tagged images. An image that the first rule matches, one with a production
+release tag, cannot be expired by the second rule, which still counts it
+among its 60. Dev's release tags are labels only and match no rule of their
+own, so deploying a commit to dev never shortens its life, and the image of
+the release that an idle dev last ran expires once 60 newer tagged images
+are pushed (see `Switching dev on and off`_).
+
+Newest means pushed most recently, not deployed most recently. A rollback
+to an image older than the newest 10 production releases therefore does
+not keep it: once the rule counts 10 newer images with a production
+release tag, the image of the release that production runs expires, and a
+task that starts after that cannot pull its image. Deploy a newer release
+before that happens.
+
+From a laptop
+-------------
+
+The script also runs from the repository root on a laptop, with the
+`Prerequisites`_. This is also the way to deploy when GitHub is
+unavailable, for a release whose images are already published:
+
+.. code-block:: shell
+
+   aws sso login --profile rola
+   AWS_PROFILE=rola AWS_REGION=eu-central-1 infra/scripts/deploy.sh <env> <commit sha>
+
+It then runs with the administrator profile instead of the deploy role,
+needs no reviewer for production, and does not wait for a deploy that the
+workflow is running: check the Actions tab first. Interrupting it with
+Ctrl-C stops a running migration task.
+
+Model changes before the first production deployment
+-----------------------------------------------------
+
+Until the first production deployment, each app has one migration,
+``0001_schema``, which a model change regenerates (see "Migrations" in
+:doc:`contributing`). ``migrate`` finds nothing to apply on a database that
+applied the previous ``0001_schema``, so a deploy does not bring a model
+change to dev's existing database: its schema stays as it was, and dev's
+database must be recreated instead.
+
 Missing pieces
 ==============
 
 These changes are not in the repository yet. ``tofu apply`` works without
 them:
 
-* ``.github/workflows/build.yml`` must build the images for arm64 and push
-  them with the role ``rola-github-publish``. A new
-  ``.github/workflows/deploy.yml`` must register the app and job families
-  from the templates, run ``migrate --noinput`` and ``createcachetable`` as
-  a one-off job task, and then update the service, with the role
-  ``rola-<env>-deploy`` from the GitHub environments ``dev`` and
-  ``production``. The request limits keep their counters in the cache
-  table, so without ``createcachetable`` every limited request fails. Until
-  the workflow exists, the families ``rola-<env>-app`` and
-  ``rola-<env>-job`` exist only where someone registered them by hand, and
-  without them the weekly commands and `One-off commands`_ have nothing to
-  run.
 * :doc:`deployment`, :doc:`transfer` and ``.env.example`` must describe
   their Fargate counterparts: the logs, ``ROLA_NUM_PROXIES`` of 3, and a
   data transfer without a Compose ``db`` service.
@@ -245,8 +512,9 @@ Prerequisites
 
 * OpenTofu 1.13. CI uses 1.13.9; the roots accept any 1.x release from
   1.13.
-* AWS CLI version 2, ``jq``, and the Session Manager plugin for ECS Exec.
-  The database switch of dev runs the AWS CLI on the laptop.
+* AWS CLI version 2, ``jq``, ``curl``, and the Session Manager plugin for
+  ECS Exec. The database switch of dev and a deploy from the laptop (see
+  `From a laptop`_) run the AWS CLI there.
 * The AWS CLI profile ``rola``, an IAM Identity Center (SSO) profile for the
   account with administrator access. Every root's provider and backend use
   it, and the providers refuse to run against any other account. Log in
@@ -337,15 +605,25 @@ answering ``yes``.
    ``prevent_destroy``, ``alert_email`` differs from the subscribed address.
    Then apply it with ``tofu apply``.
 
-#. Images. The publish job, one of the `Missing pieces`_, pushes them to
-   ``rola-backend`` and ``rola-frontend``.
+#. GitHub. In the repository's settings:
 
-#. GitHub. Create the environments ``dev`` and ``production`` in the
-   repository's settings. For each, set "Deployment branches and tags" to
-   selected branches and allow only ``main``; for ``production`` also add a
-   required reviewer. The deploy roles trust the environment name alone,
-   which carries no branch, so these rules are what keeps a workflow on
-   another branch from assuming a deploy role.
+   * Create the environments ``dev`` and ``production``. For each, set
+     "Deployment branches and tags" to selected branches and allow only
+     ``main``; for ``production`` also add a required reviewer, who approves
+     each production deploy.
+   * Add the repository secret ``AWS_ACCOUNT_ID`` with the account's ID. It
+     is a secret only so that GitHub masks the ID in the public logs.
+   * Add the repository variable ``VITE_SENTRY_DSN`` with the Sentry DSN
+     that the production frontend image is built with.
+   * Add a ruleset for ``main`` that lets only the repository's
+     administrator update it. The publish role trusts any run of
+     ``build.yml`` on ``main``, and the deploy roles trust ``deploy.yml`` as
+     it is on ``main``, so whoever can change ``main`` can change what runs
+     with their credentials.
+
+#. Images. The ``publish`` job of ``.github/workflows/build.yml`` pushes
+   them to ``rola-backend`` and ``rola-frontend`` (see `Publishing`_). If
+   the latest run on ``main`` ran before the previous steps, re-run it.
 
 #. Dev. It starts off, so it needs no image:
 
@@ -477,13 +755,15 @@ rewritten:
    ../../modules/stack/scripts/db-power.sh start rola-dev
    tofu apply -var running=true
 
-The deploy workflow runs migrations, so deploy to dev only while it is on.
-ECR keeps the newest 60 tagged images of each repository, so the release
-that an idle dev last ran may be gone. Then switch dev on as for its first
-start: ``tofu apply -var running=true -var desired_count=0``, the deploy
-workflow, and ``tofu apply -var running=true``. If a switch-on deployment
-failed, run ``tofu apply -var running=true`` again, which attaches the load
-balancer again.
+A deploy runs migrations, so it refuses a stack that is switched off, before
+it changes anything (see `What a deploy does`_). The registry keeps dev's
+releases only as long as any other tagged image (see `Retention`_), so the
+image of the release that an idle dev last ran may be gone. Then switch dev
+on as for its first start:
+``tofu apply -var running=true -var desired_count=0``, the deploy workflow,
+and ``tofu apply -var running=true``. If a switch-on
+deployment failed, run ``tofu apply -var running=true`` again, which
+attaches the load balancer again.
 
 Secrets
 =======
@@ -812,23 +1092,36 @@ then run the destroy again:
    ../../modules/stack/scripts/db-power.sh start rola-dev
    tofu destroy -target=module.stack
 
-The deploy workflow's revisions of ``rola-dev-app`` and ``rola-dev-job`` are
-not in the state and stay. They cost nothing; deregister them with ``aws ecs
-deregister-task-definition`` if they are not wanted.
+The deploys' revisions of ``rola-dev-migrate``, ``rola-dev-app`` and
+``rola-dev-job`` are not in the state and stay. They cost nothing;
+deregister them with ``aws ecs deregister-task-definition`` if they are not
+wanted. The images and their ``release-dev-*`` tags belong to the account
+root and stay too.
 
 Unproven so far
 ===============
 
-The dev stack has been applied and has served a release that was pushed and
-registered by hand. These points are still open:
+The dev stack has been applied, and ``infra/scripts/deploy.sh`` has deployed
+to it from a laptop with the administrator profile: a release, a release
+whose migrations fail, and a release whose tasks cannot start, which the
+circuit breaker rolled back. Neither the publish job nor the deploy workflow
+has run yet. These points are still open:
 
 * The weekly schedules naming the job family without a revision: the
   schedules exist, but none has run a task yet.
+* The ``job_workflow_ref`` claim in the token of an ordinary workflow job.
+  The publish and deploy roles require it to be
+  ``<repository>/.github/workflows/<file>@refs/heads/main``, and GitHub
+  documents the claim for reusable workflows. If the token carries another
+  value or none, both roles refuse it, and publishing and deploying fail
+  closed when they assume the role.
 * The deploy role's ``RegisterTaskDefinition`` scoped to its stack's
-  families. If ECS authorizes the call against ``*`` only, the deploy fails
-  closed.
-* The load balancer detaching from the service when dev is switched off,
-  and attaching again at the next switch-on.
+  families, until the first deploy. If ECS authorizes the call against
+  ``*`` only, the deploy fails closed.
+* The deploy script with the deploy role's permissions, until the first
+  deploy by the workflow. From a laptop it ran with the administrator
+  profile, and ``make infra-test`` runs it against stand-ins; neither shows
+  what the role may do.
 * What only production creates: the alarms and the backup plan.
 * The site over IPv6: the ``AAAA`` records exist, but no request has come
   from an IPv6 network.

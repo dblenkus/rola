@@ -737,13 +737,27 @@ Deployment changes
   typographic inline styles, as "Contest content" in
   ``docs/deployment.rst`` lists. A text stored earlier is cleaned the next
   time its contest is saved.
-* CI no longer publishes images; they are built on the server.
+* CI no longer publishes images for the Compose deployment, which builds
+  them on the server.
 * ``infra/`` holds an OpenTofu configuration for AWS in ``eu-central-1``:
   the state bucket, what exists once per account, and a dev and a
   production stack, each CloudFront on the Free plan in front of a load
   balancer, ECS on Fargate, RDS PostgreSQL 18, S3 and SES, in its own VPC.
-  It is applied by hand, as ``docs/aws.rst`` describes. No workflow
-  publishes the images or deploys a release yet.
+  It is applied by hand, as ``docs/aws.rst`` describes.
+* CI publishes the backend and frontend production images of the head
+  commit of every push to ``main`` that passes its checks, for
+  ``linux/arm64``, to Amazon ECR, tagged with the commit's full SHA. A
+  commit that was not the head of a push has no images. The publish job's
+  first attempt fails if the tag already exists, and forks never publish.
+* The ``deploy`` workflow, started by hand, deploys a published release to
+  the dev or production stack with ``infra/scripts/deploy.sh``, which also
+  runs from a laptop. It runs the migrations as a one-off task, rolls the
+  service out, then registers the job family, and tags the images
+  ``release-<env>-<sha>``. The registry keeps the newest 10 production
+  releases and the newest 60 tagged images; a dev release tag does not
+  keep an image longer. Production deploys wait for a reviewer's approval.
+* The image publish role trusts only ``build.yml``, and each deploy role
+  only ``deploy.yml``, as they are on ``main``.
 * The AWS stacks keep the containers' output in a CloudWatch log group per
   stack for 7 days, which no role of the configuration may read, and keep
   the database password and the Django secret key out of the OpenTofu state.
@@ -939,3 +953,9 @@ Development changes
   ``infra/`` and validate its OpenTofu roots without AWS credentials. CI runs
   them with OpenTofu 1.13.9 in the ``infra`` job, outside ``make check``, and
   Dependabot proposes the OpenTofu provider updates.
+* CI builds both images on x64 and arm64.
+* ``make shellcheck`` lints the shell scripts with ShellCheck in Docker,
+  outside ``make check``; CI runs it in the GitHub configuration job.
+* ``make infra-test`` tests ``infra/scripts/deploy.sh`` against stand-ins
+  for the AWS CLI, curl and sleep, with bash and jq and no AWS credentials;
+  CI runs it in the ``infra`` job, outside ``make check``.

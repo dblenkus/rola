@@ -208,9 +208,10 @@ pixels and at 200 % zoom.
 The API contract job regenerates both generated files (see `API contract`_)
 and fails if either differs from the committed one; ``make api-contract``
 does the same. The image job builds the development and production targets
-of both Dockerfiles, with a fake value for the frontend's build argument,
-and pushes nothing. It checks that the production backend image declares
-``/storage/static`` as a volume. It starts the production frontend image and
+of both Dockerfiles, on x64 and on arm64, the platform of the AWS stacks,
+with a fake value for the frontend's build argument, and pushes nothing.
+It checks that the production backend image declares ``/storage/static``
+as a volume. It starts the production frontend image and
 checks that its page carries the ``Content-Security-Policy``, with a nonce
 that differs between two requests, carries ``Cache-Control: no-store``,
 answers a revalidation by its ``Last-Modified`` or by its file's ``ETag``
@@ -227,26 +228,56 @@ out of nginx's log. The Compose job runs ``docker compose config`` on
 ``compose.yaml``, on ``compose.production.yaml``, and on the production file
 merged with ``compose.tunnel.yaml``, where it also checks what the merge
 removes and overrides. The GitHub configuration job lints the workflows with
-actionlint, in Docker, and validates ``.github/dependabot.yml`` against
-Dependabot's schema:
+actionlint and the shell scripts with ShellCheck, both in Docker, and
+validates ``.github/dependabot.yml`` against Dependabot's schema:
 
 .. code-block:: shell
 
    make actionlint
+   make shellcheck
    make dependabot-config
 
-actionlint 1.7.12 does not know the ``ubuntu-26.04`` runner label, so
-``.github/actionlint.yaml`` declares it.
+actionlint 1.7.12 does not know the ``ubuntu-26.04`` and
+``ubuntu-26.04-arm`` runner labels, so ``.github/actionlint.yaml`` declares
+them. ``make shellcheck`` checks ``infra/scripts/deploy.sh`` and its test
+suite in ``infra/scripts/tests/``,
+``infra/modules/stack/scripts/db-power.sh`` and
+``frontend/docker/25-check-backend-address.sh``; a new script goes into its
+list. Like ``make actionlint``, it stays outside ``make check``, so that
+contributors need no Docker for it.
+
+On a push to ``main``, once every other job has passed, the publish job
+builds both production images of the push's head commit for arm64 and
+pushes them to the AWS image registry, tagged with the commit's SHA (see
+"Releases" in :doc:`aws`). Its first attempt fails if the tag already
+exists; only a re-run skips an image that is already published. A re-run
+cannot tell an image that an earlier attempt pushed from one that
+something else pushed, and accepts it. It is the only job of the workflow
+with AWS credentials, and pull requests, the weekly run and forks skip it.
+``.github/workflows/deploy.yml`` deploys a published release to an AWS
+stack. It runs only when it is started by hand and is not part of CI;
+actionlint lints it with the other workflows.
 
 The infra job checks the formatting of ``infra/`` and validates its four
-roots with OpenTofu 1.13.9 and no AWS credentials (see :doc:`aws`). Both
-targets stay outside ``make check``, so that other contributors need no
-OpenTofu; ``TOFU`` selects another binary:
+roots with OpenTofu 1.13.9 and no AWS credentials (see :doc:`aws`), and
+runs the deploy script's test suite. ``infra-fmt`` and ``infra-validate``
+stay outside ``make check``, so that other contributors need no OpenTofu,
+and so does ``infra-test``; ``TOFU`` selects another binary.
+``deploy_test.sh`` in
+``infra/scripts/tests/`` runs ``infra/scripts/deploy.sh`` in one scenario
+per ``test_`` function, against the stand-ins in ``bin/`` for ``aws``,
+``curl`` and ``sleep`` and the task definition templates in ``fixtures/``.
+It needs only bash and jq: no AWS credentials, no network and no real
+waits. ``infra/scripts/tests/deploy_test.sh test_<name> …`` runs only the
+named scenarios. The ``aws`` stand-in evaluates no ``--query``, so a
+changed query in ``deploy.sh`` needs its answers in ``deploy_test.sh``
+changed with it:
 
 .. code-block:: shell
 
    make infra-fmt
    make infra-validate
+   make infra-test
 
 ``infra-validate`` initializes each root without its backend and with
 ``-lockfile=readonly``, so the committed ``.terraform.lock.hcl`` must hold
@@ -441,8 +472,9 @@ images, the actions and the OpenTofu providers. These pins move by hand:
   3.9.1, and Dependabot moves those pins and the lock files with its
   7-day cooldown. The module accepts a range of each, up to the next major
   version.
-* pip-audit 2.10.1, actionlint 1.7.12 and check-jsonschema 0.39.0 in the
-  ``Makefile``, the ``ubuntu-26.04`` runner label in the workflow and
+* pip-audit 2.10.1, actionlint 1.7.12, ShellCheck v0.11.0 and
+  check-jsonschema 0.39.0 in the ``Makefile``, and the ``ubuntu-26.04`` and
+  ``ubuntu-26.04-arm`` runner labels in the workflows and
   ``.github/actionlint.yaml``.
 * The base OS release in the image tags: ``-alpine3.24`` for Node.js,
   nginx-unprivileged and PostgreSQL, and ``-slim-trixie`` for Python.
@@ -450,6 +482,12 @@ images, the actions and the OpenTofu providers. These pins move by hand:
   nothing once an image publishes its new releases only for a newer base,
   such as ``-alpine3.25``. Check the published tags after each Alpine
   release, about every six months, and move the suffix by hand.
+
+The publish job in ``build.yml`` and the deploy job in ``deploy.yml`` pin
+their actions by commit SHA, with the version in a comment, because they
+run with AWS credentials and a version tag can be moved to other code. The
+other jobs use version tags. Keep both workflows' pins of an action on the
+same commit.
 
 Design system
 =============

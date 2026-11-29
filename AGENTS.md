@@ -145,8 +145,12 @@ light values, as the judge's scoring view does, sits inside
 image repositories, the publish role, SES, account alerts, the budget), and
 `envs/dev/` and `envs/production/`, which each hold their Route 53 zone and
 call `modules/stack/`, everything one environment needs. Nothing in
-`infra/` is applied by CI: CI runs only `make infra-fmt` and
-`make infra-validate`, and the operator applies by hand. New stack
+`infra/` is applied by CI: CI runs only `make infra-fmt`,
+`make infra-validate` and `make infra-test`, and the operator applies by
+hand. The publish job of `.github/workflows/build.yml` pushes the images
+of the head commit of every push to `main`, and
+`.github/workflows/deploy.yml`, started by hand, deploys a release with
+`infra/scripts/deploy.sh`, which also runs from a laptop. New stack
 resources go into the module file of their kind (`database.tf`, `iam.tf`,
 …), account-wide ones into `account/`, and an environment's setting into
 its root's `main.tf`. The account ID and email addresses come from the
@@ -197,6 +201,12 @@ From the repository root, with the uv and Node.js versions that
 - One part: `make backend-test`, `make backend-test-postgresql`,
   `make backend-lint`, `make backend-format`, `make backend-types`,
   `make docs`, `make frontend-test`, `make frontend-lint`, `make api-contract`.
+- In Docker, outside `make check`: `make actionlint` and `make shellcheck`
+  lint the workflows and the shell scripts.
+- `infra/`, outside `make check`: `make infra-fmt` and
+  `make infra-validate` (OpenTofu), and `make infra-test`, the deploy
+  script's tests in `infra/scripts/tests/` against stand-ins for the AWS
+  CLI, curl and sleep (bash and jq, no credentials).
 - From `frontend/`: `npm run tokens` regenerates `src/design/tokens.css`.
 - The whole stack: `docker compose up --build --wait`, then
   http://localhost:8080.
