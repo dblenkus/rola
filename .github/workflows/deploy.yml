@@ -1,0 +1,70 @@
+name: deploy
+run-name: Deploy ${{ inputs.tag || github.sha }} to ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Stack to deploy to
+        type: choice
+        options: [dev, production]
+        required: true
+      tag:
+        description: Full commit SHA of a published release; the dispatched commit by default
+        type: string
+
+permissions:
+  contents: read
+
+# A second deployment to a stack waits, so that a newer run never cancels a
+# running migration.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-26.04
+    # Below the role session's one hour: about 15 minutes of migration and
+    # 25 of rollout fit.
+    timeout-minutes: 55
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # The dispatched commit of main, for the deploy script; the release
+      # itself is only ever the published images.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rola-${{ inputs.environment }}-deploy
+          role-session-name: deploy-${{ github.run_id }}-${{ github.run_attempt }}
+          aws-region: eu-central-1
+          mask-aws-account-id: true
+      - name: Deploy the release
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          TAG: ${{ inputs.tag || github.sha }}
+          MIGRATION_TASK_FILE: ${{ runner.temp }}/migration-task
+        # exec, so that the script is the step's own process: a cancelled or
+        # timed-out run signals that process alone.
+        run: exec infra/scripts/deploy.sh "$ENVIRONMENT" "$TAG"
+      - name: Stop a migration that is still running
+        # A cancelled or timed-out run gives the script ten seconds to stop
+        # its migration task, too few to rely on.
+        if: always()
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          MIGRATION_TASK_FILE: ${{ runner.temp }}/migration-task
+        # The AWS CLI's errors name ARNs, and this log is public.
+        run: |
+          if test -s "$MIGRATION_TASK_FILE"; then
+            if ! aws ecs stop-task --cluster "rola-$ENVIRONMENT" --task "$(cat "$MIGRATION_TASK_FILE")" \
+              --reason "The deploy workflow ended." --query 'task.lastStatus' --output text 2> /dev/null; then
+              echo "::error::Could not stop the migration task; stop it by hand."
+              exit 1
+            fi
+          fi
