@@ -26,6 +26,13 @@ data "aws_iam_policy_document" "github_publish_trust" {
       variable = "token.actions.githubusercontent.com:sub"
       values   = ["repo:${var.github_repository}:ref:refs/heads/main"]
     }
+
+    # The subject allows any workflow that runs on main; this limits it to the build workflow.
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:job_workflow_ref"
+      values   = ["${var.github_repository}/.github/workflows/build.yml@refs/heads/main"]
+    }
   }
 }
 

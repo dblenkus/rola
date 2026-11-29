@@ -10,13 +10,14 @@ locals {
   origin_name = "origin.${local.zone_name}"
 
   # ECS names. OpenTofu owns the two template families; the deploy pipeline registers the
-  # app and job families from them, so their latest revision is always a real release.
+  # migrate, app and job families from them, so their latest revision is always a real release.
   cluster_name        = local.name
   service_name        = "${local.name}-app"
   app_template_family = "${local.name}-app-template"
   job_template_family = "${local.name}-job-template"
   app_family          = "${local.name}-app"
   job_family          = "${local.name}-job"
+  migrate_family      = "${local.name}-migrate"
 
   cluster_arn                = "arn:aws:ecs:${local.region}:${var.aws_account_id}:cluster/${local.cluster_name}"
   service_arn                = "arn:aws:ecs:${local.region}:${var.aws_account_id}:service/${local.cluster_name}/${local.service_name}"
