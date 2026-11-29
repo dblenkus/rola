@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Stands in for sleep in the tests of deploy.sh, so that its waits take no time. It records
+# every call in $DEPLOY_TEST_STATE/calls.log, and the nth call sends the signal in
+# signal/sleep.<n> to the caller, which deploy.sh's pause waits for in the background.
+set -euo pipefail
+
+state=${DEPLOY_TEST_STATE:?}
+count=$(($(cat "$state/count/sleep" 2>/dev/null || echo 0) + 1))
+mkdir -p "$state/count"
+echo "$count" >"$state/count/sleep"
+echo "sleep $*" >>"$state/calls.log"
+if [ -f "$state/signal/sleep.$count" ]; then
+	kill -s "$(cat "$state/signal/sleep.$count")" "$PPID"
+fi

@@ -1,0 +1,107 @@
+{
+    "taskDefinition": {
+        "taskDefinitionArn": "arn:aws:ecs:eu-central-1:123456789012:task-definition/rola-dev-app-template:3",
+        "containerDefinitions": [
+            {
+                "name": "static",
+                "image": "123456789012.dkr.ecr.eu-central-1.amazonaws.com/rola-backend:unreleased",
+                "cpu": 0,
+                "portMappings": [],
+                "essential": false,
+                "command": ["python", "manage.py", "collectstatic", "--noinput"],
+                "environment": [
+                    {"name": "ALLOWED_HOSTS", "value": "dev.rola.example"},
+                    {"name": "ROLA_FRONTEND_URL", "value": "https://dev.rola.example"},
+                    {"name": "ROLA_POSTGRESQL_HOST", "value": "rola-dev.abcdefghijkl.eu-central-1.rds.amazonaws.com"}
+                ],
+                "mountPoints": [{"sourceVolume": "static", "containerPath": "/storage/static", "readOnly": false}],
+                "volumesFrom": [],
+                "secrets": [
+                    {"name": "ROLA_SECRET_KEY", "valueFrom": "arn:aws:ssm:eu-central-1:123456789012:parameter/rola/dev/django-secret-key"}
+                ],
+                "readonlyRootFilesystem": false,
+                "logConfiguration": {
+                    "logDriver": "awslogs",
+                    "options": {"awslogs-group": "/rola/dev/app", "awslogs-region": "eu-central-1", "awslogs-stream-prefix": "static", "mode": "non-blocking"},
+                    "secretOptions": []
+                },
+                "systemControls": []
+            },
+            {
+                "name": "backend",
+                "image": "123456789012.dkr.ecr.eu-central-1.amazonaws.com/rola-backend:unreleased",
+                "cpu": 0,
+                "portMappings": [],
+                "essential": true,
+                "environment": [
+                    {"name": "ALLOWED_HOSTS", "value": "dev.rola.example"},
+                    {"name": "ROLA_FRONTEND_URL", "value": "https://dev.rola.example"},
+                    {"name": "ROLA_POSTGRESQL_HOST", "value": "rola-dev.abcdefghijkl.eu-central-1.rds.amazonaws.com"}
+                ],
+                "mountPoints": [],
+                "volumesFrom": [],
+                "linuxParameters": {"initProcessEnabled": true},
+                "secrets": [
+                    {"name": "ROLA_SECRET_KEY", "valueFrom": "arn:aws:ssm:eu-central-1:123456789012:parameter/rola/dev/django-secret-key"}
+                ],
+                "dependsOn": [{"containerName": "static", "condition": "SUCCESS"}],
+                "stopTimeout": 120,
+                "readonlyRootFilesystem": false,
+                "logConfiguration": {
+                    "logDriver": "awslogs",
+                    "options": {"awslogs-group": "/rola/dev/app", "awslogs-region": "eu-central-1", "awslogs-stream-prefix": "backend", "mode": "non-blocking"},
+                    "secretOptions": []
+                },
+                "healthCheck": {
+                    "command": ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()"],
+                    "interval": 15,
+                    "timeout": 5,
+                    "retries": 3,
+                    "startPeriod": 30
+                },
+                "systemControls": []
+            },
+            {
+                "name": "frontend",
+                "image": "123456789012.dkr.ecr.eu-central-1.amazonaws.com/rola-frontend:unreleased",
+                "cpu": 0,
+                "portMappings": [{"containerPort": 8080, "hostPort": 8080, "protocol": "tcp"}],
+                "essential": true,
+                "environment": [{"name": "ROLA_BACKEND_ADDRESS", "value": "127.0.0.1:8000"}],
+                "mountPoints": [{"sourceVolume": "static", "containerPath": "/storage/static", "readOnly": true}],
+                "volumesFrom": [],
+                "dependsOn": [{"containerName": "backend", "condition": "HEALTHY"}],
+                "readonlyRootFilesystem": false,
+                "logConfiguration": {
+                    "logDriver": "awslogs",
+                    "options": {"awslogs-group": "/rola/dev/app", "awslogs-region": "eu-central-1", "awslogs-stream-prefix": "frontend", "mode": "non-blocking"},
+                    "secretOptions": []
+                },
+                "systemControls": []
+            }
+        ],
+        "family": "rola-dev-app-template",
+        "taskRoleArn": "arn:aws:iam::123456789012:role/rola-dev-task",
+        "executionRoleArn": "arn:aws:iam::123456789012:role/rola-dev-task-execution",
+        "networkMode": "awsvpc",
+        "revision": 3,
+        "volumes": [{"name": "static", "host": {}}],
+        "status": "ACTIVE",
+        "requiresAttributes": [
+            {"name": "com.amazonaws.ecs.capability.logging-driver.awslogs"},
+            {"name": "ecs.capability.execution-role-awslogs"},
+            {"name": "com.amazonaws.ecs.capability.ecr-auth"},
+            {"name": "ecs.capability.container-health-check"},
+            {"name": "ecs.capability.container-ordering"},
+            {"name": "ecs.capability.task-eni"}
+        ],
+        "placementConstraints": [],
+        "compatibilities": ["EC2", "FARGATE"],
+        "runtimePlatform": {"cpuArchitecture": "ARM64", "operatingSystemFamily": "LINUX"},
+        "requiresCompatibilities": ["FARGATE"],
+        "cpu": "512",
+        "memory": "1024",
+        "registeredAt": "2026-11-28T10:15:42.123000+01:00",
+        "registeredBy": "arn:aws:sts::123456789012:assumed-role/rola-admin/session"
+    }
+}
