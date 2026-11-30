@@ -45,6 +45,11 @@ differences that decide how the data is copied:
   accounts that organize contests. The old data has no such column, so the
   copied accounts get the column's database default, false: no account is
   an organizer after the copy.
+* The confirmation emails that superusers wrote in the Django admin
+  (``drf_user_email``), and the contests' choice of one
+  (``core_contest.confirmation_email_id``), are not copied: every upload
+  gets the same confirmation now, in the entrant's language. The procedure
+  drops both from ``rola_old`` before the dump.
 * ``contests_organizer`` is a new table, which links each contest to the
   accounts that organize it. The old database has no such table; a staff
   account that created a contest was its organizer. The copy leaves the
@@ -108,21 +113,21 @@ Old and new names
 
 Every table's name takes the new app label as prefix, and every table except
 ``accounts_token``, which is not copied, keeps its columns, apart from the six
-renamed columns listed after the tables; the many-to-many tables follow their
-model's table. A table that is not listed here, such as ``auth_group`` or
-``django_session``, keeps its name:
+renamed columns listed after the tables and the dropped
+``confirmation_email_id`` of the contests; the many-to-many tables follow
+their model's table. ``drf_user_email`` is dropped, not renamed. A table
+that is not listed here, such as ``auth_group`` or ``django_session``,
+keeps its name:
 
 .. list-table::
    :header-rows: 1
 
    * - Old table
      - New table
-   * - ``drf_user_email``, ``drf_user_location``, ``drf_user_token``,
-       ``drf_user_user``, ``drf_user_user_groups``,
-       ``drf_user_user_user_permissions``
-     - ``accounts_email``, ``accounts_location``, ``accounts_token``,
-       ``accounts_user``, ``accounts_user_groups``,
-       ``accounts_user_user_permissions``
+   * - ``drf_user_location``, ``drf_user_token``, ``drf_user_user``,
+       ``drf_user_user_groups``, ``drf_user_user_user_permissions``
+     - ``accounts_location``, ``accounts_token``, ``accounts_user``,
+       ``accounts_user_groups``, ``accounts_user_user_permissions``
    * - ``core_contest``, ``core_institution``, ``core_theme``
      - ``contests_contest``, ``contests_institution``, ``contests_theme``
    * - ``core_author``, ``core_file``, ``core_submission``,
@@ -584,8 +589,9 @@ Rename the tables and columns in the scratch copy
 =================================================
 
 Rename the old tables and the six renamed columns in ``rola_old`` to the new
-names, and change the old app labels of its content types to the new ones
-(see `Old and new names`_), in one transaction. The column renames name the
+names, drop the confirmation emails and the contests' column that chose one,
+and change the old app labels of its content types to the new ones (see
+`Old and new names`_), in one transaction. The column renames name the
 tables by their new names, because they run after the table renames. Run
 this against ``rola_old`` only, never against the old database. A content
 type of a ``core`` model that is not listed keeps its old label, so the
@@ -595,7 +601,6 @@ permission remapping lists its permissions:
 
    docker compose exec -T db psql -v ON_ERROR_STOP=1 -U rola -d rola_old <<'SQL'
    BEGIN;
-   ALTER TABLE drf_user_email RENAME TO accounts_email;
    ALTER TABLE drf_user_location RENAME TO accounts_location;
    ALTER TABLE drf_user_token RENAME TO accounts_token;
    ALTER TABLE drf_user_user RENAME TO accounts_user;
@@ -621,6 +626,8 @@ permission remapping lists its permissions:
    ALTER TABLE contests_contest RENAME COLUMN school_show TO school_visible;
    ALTER TABLE entries_author RENAME COLUMN dob TO date_of_birth;
    ALTER TABLE payments_payment RENAME COLUMN submissionset_id TO submission_set_id;
+   ALTER TABLE contests_contest DROP COLUMN confirmation_email_id;
+   DROP TABLE drf_user_email;
    UPDATE django_content_type SET app_label = CASE
        WHEN app_label = 'drf_user' THEN 'accounts'
        WHEN app_label = 'payment' THEN 'payments'
@@ -658,14 +665,14 @@ before going on.
 
 .. code-block:: shell
 
-   COPIED='auth_group|accounts_location|accounts_email|accounts_user|accounts_user_groups|entries_author|contests_contest|entries_file|contests_institution|entries_submission|entries_submissionset|entries_submissionset_submissions|contests_theme|payments_payment|judging_authorreward|judging_judge|judging_rating|judging_submissionreward|judging_themeresults'
+   COPIED='auth_group|accounts_location|accounts_user|accounts_user_groups|entries_author|contests_contest|entries_file|contests_institution|entries_submission|entries_submissionset|entries_submissionset_submissions|contests_theme|payments_payment|judging_authorreward|judging_judge|judging_rating|judging_submissionreward|judging_themeresults'
    docker compose exec -T db sh -c "pg_restore -l /tmp/rola-renamed.dump > /tmp/rola-renamed.list && ! grep ' TABLE DATA ' /tmp/rola-renamed.list | grep -vE ' TABLE DATA public ($COPIED|auth_group_permissions|accounts_user_user_permissions|auth_permission|django_content_type|django_migrations|django_session|accounts_token|django_admin_log|backup_filebackup) '"
 
 Copy the data
 =============
 
 #. Restore only the ``TABLE DATA`` entries of the copied tables from the
-   renamed dump, in one transaction. The list file must have 19 lines:
+   renamed dump, in one transaction. The list file must have 18 lines:
 
    .. code-block:: shell
 
@@ -719,9 +726,9 @@ Copy the data
       SQL
 
    The last query lists the permissions that have no counterpart in the new
-   schema. Permissions of removed models, such as the backup feature's, are
-   expected there, with their old app label; anything else needs a look
-   before going on.
+   schema. Permissions of removed models are expected there: the backup
+   feature's, with their old app label, and the confirmation emails', as
+   ``accounts`` and ``email``. Anything else needs a look before going on.
 
 #. Reset every sequence past the copied keys, so that new rows do not collide
    with them:
@@ -781,9 +788,8 @@ Copy the data
       docker compose exec -T db psql -U rola -d rola_old -At -c \
           "SELECT count(DISTINCT c.user_id) FROM contests_contest c JOIN accounts_user u ON u.internal_id = c.user_id WHERE u.is_staff AND NOT u.is_superuser"
 
-   These accounts change only the header image and the confirmation email
-   of their contests in the Django admin from now on, and their details,
-   themes and texts in the app's organizer section. Only superusers assign
+   These accounts change only the header image of their contests in the
+   Django admin from now on, and their details, themes and texts in the app's organizer section. Only superusers assign
    organizers to contests (see "Organizers" in :doc:`deployment`).
 
 #. If the photographs were on disk, store them in the new stack's media
@@ -935,14 +941,16 @@ the email they get links to a password reset, and setting a new password
 activates the account. If such a person asks for a new activation link
 instead, send one, filling in the address. The command fails with
 ``DoesNotExist`` if no inactive account has that address, and reports a
-message that the mail server refused as ``Unable to send account email``:
+message that the mail server refused as ``Unable to send email
+accounts/registration``:
 
 .. code-block:: shell
 
    docker compose exec -T backend python manage.py shell -c "
    from rola.accounts.models import User
    from rola.accounts.utils.signing import send_activation_email
-   send_activation_email(User.objects.get(email__iexact='<address>', is_active=False))
+   user = User.objects.get(email__iexact='<address>', is_active=False)
+   send_activation_email(user, language=user.email_language())
    "
 
 The previous deployment kept the stored photographs of deleted submissions,

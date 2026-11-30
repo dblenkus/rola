@@ -10,15 +10,15 @@ payloads.
 import uuid
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from functools import partial
 from typing import Any, NoReturn
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
 from rest_framework import exceptions
 
+from rola.accounts.emails import send_on_commit
 from rola.accounts.models import User
 from rola.contests.models import Contest, Theme
+from rola.entries.emails import send_confirmation_email
 from rola.entries.models import Author, File, Submission, SubmissionSet
 from rola.entries.signals import photographs_replaced
 
@@ -69,8 +69,8 @@ def enter_submissions(
 
     The submissions must belong to one contest that accepts entries, may use
     each file once, and may not take a theme past its number of photographs
-    per author. The contest's confirmation email is sent once the
-    transaction commits.
+    per author. The account gets a confirmation email, in its language,
+    once the transaction commits.
 
     :param user: The account that uploads, already locked.
     :param author: The author of all the submissions, one of the account's.
@@ -111,9 +111,13 @@ def enter_submissions(
     )
     submission_set.submissions.add(*submissions)
 
-    if contest.confirmation_email and user.email:
-        transaction.on_commit(
-            partial(contest.confirmation_email.send, user.email), robust=True
+    if user.email:
+        send_on_commit(
+            send_confirmation_email,
+            user,
+            contest,
+            author,
+            language=user.email_language(),
         )
     return submission_set
 

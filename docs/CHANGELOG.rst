@@ -33,9 +33,21 @@ API changes
   answer 404. A password is changed through the reset email, and accounts
   are deleted in the Django admin.
 * ``GET /api/v1/users/current`` answers with the caller's account: ``id``,
-  ``email``, ``first_name``, ``last_name``, and the roles ``is_organizer``
-  and ``is_superuser``. It needs a login token, answers 401 without a valid
-  one, and is read-only.
+  ``email``, ``first_name``, ``last_name``, the roles ``is_organizer`` and
+  ``is_superuser``, and ``language``, ``en``, ``sl`` or ``null`` while the
+  app has not reported it. ``PATCH`` changes ``language`` only, the one
+  writable field, ignores the others, and answers 200 with the account; a
+  code outside ``en`` and ``sl`` answers 400. Both need a login token and
+  answer 401 without a valid one; ``PUT`` answers 405.
+* Registration takes an optional ``language``, ``en`` or ``sl``, which a new
+  account keeps and its activation email is written in. Registering an
+  address that has an account leaves that account's language as it is, and
+  writes its email in the submitted language only while the account's is
+  unknown.
+* A password-reset request takes an optional ``language``, ``en`` or ``sl``,
+  in which the email is written while the account's language is unknown; the
+  account does not keep it. Another value answers 400, whether or not the
+  address has an account.
 * Deleting an account also deletes its postal address, which used to stay
   in the database after the account was gone.
 * Registration answers 202 with an empty body for every address, instead of
@@ -177,8 +189,8 @@ API changes
   and a date without one answers 400. Their ``notice_html`` and
   ``confirmation_html`` are cleaned with nh3 when they are written, as in
   the contest admin, and take up to 50,000 characters, and ``description``
-  up to 5,000. ``header_image`` is read-only, and ``login_required``, the
-  confirmation email and the organizers are not part of the API.
+  up to 5,000. ``header_image`` is read-only, and ``login_required`` and the
+  organizers are not part of the API.
 * A required club or school is always visible: the database refuses a
   contest with ``club_required`` but not ``club_visible``, or
   ``school_required`` but not ``school_visible``, and the contest admin
@@ -410,6 +422,18 @@ API changes
 Interface changes
 -----------------
 
+* Every email is written in the account's language, English or Slovenian:
+  the activation email in the language of the registration, and the
+  password reset, the email to an address that registers again and the
+  upload confirmation in the language that the account last used in the
+  app. While the app has not reported one, the password reset and the email
+  to an address that registers again are in the language of the page that
+  sent the request, and the upload confirmation in English. All emails used
+  to be in English.
+* Every upload is confirmed by email to the account, with a link to the
+  page that edits the entry and a link to the list of entries. Only contests
+  with a confirmation email chosen in the Django admin used to send one, with
+  the text written there; those emails and the contest setting are removed.
 * Every page has the design system's look, with Inter and DM Mono served
   from the site instead of Roboto. The product is named "Rola" in the
   header and in each page's title, which also names the page.
@@ -717,14 +741,13 @@ Deployment changes
   describes; abandoned uploads used to stay stored indefinitely.
 * Superusers mark accounts as organizers in the Django admin's account list,
   where every other account field is read-only and accounts cannot be added
-  or deleted or get a password, groups or permissions. Only superusers see
-  the accounts and the confirmation emails there, whatever permissions a
-  staff account has, because an email's HTML goes to entrants as it is
-  stored.
+  or deleted or get a password, groups or permissions. An account's language
+  is shown there read-only. Only superusers see the accounts there, whatever
+  permissions a staff account has.
 * Superusers assign organizers to a contest in its Django admin page, from
   the accounts marked as organizers. A staff account that is not a superuser
   sees only the contests it organizes there, while it is marked, and changes
-  only their header image and confirmation email; it can no longer add or
+  only their header image; it can no longer add or
   delete contests, or change their other fields or themes, and only
   superusers see the submissions and photographs there. The transfer marks
   the staff accounts that created contests as their organizers. An account

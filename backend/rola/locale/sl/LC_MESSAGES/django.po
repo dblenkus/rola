@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: 0.0.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2017-03-05 18:22-0600\n"
+"POT-Creation-Date: 2026-11-30 22:49+0000\n"
 "PO-Revision-Date: 2017-03-05 12:51-0600\n"
 "Last-Translator: Domen Blenkuš <domen@blenkus.com>\n"
 "Language-Team: Slovene <domen@blenkus.com>\n"
@@ -16,100 +16,208 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n"
-"%100==4 ? 2 : 3);\n"
+"Plural-Forms: nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || "
+"n%100==4 ? 2 : 3);\n"
 
-#: rolca/core/models.py:65
+#: accounts/templates/accounts/existing_account/email_body.txt:1
+#: accounts/templates/accounts/password_reset/email_body.txt:1
+#: accounts/templates/accounts/registration/email_body.txt:1
+#: entries/templates/entries/confirmation/email_body.txt:1
+msgid "Hello!"
+msgstr "Zdravo!"
+
+#: accounts/templates/accounts/existing_account/email_body.txt:3
+#, python-format
+msgid ""
+"Someone (probably you) has tried to register at %(app_name)s with this "
+"address, which already has an account."
+msgstr ""
+"Nekdo (verjetno ti) se je s tem naslovom, ki že ima račun, poskušal "
+"registrirati v aplikaciji %(app_name)s."
+
+#: accounts/templates/accounts/existing_account/email_body.txt:5
+msgid ""
+"To set a new password, please follow the link below. This also activates the "
+"account if it has not been activated yet."
+msgstr ""
+"Za nastavitev novega gesla sledi spodnji povezavi. Če račun še ni aktiviran, "
+"se s tem tudi aktivira."
+
+#: accounts/templates/accounts/existing_account/email_body.txt:9
+msgid "If you did not try to register, you can ignore this email."
+msgstr "Če za registracijo ne veš, lahko to sporočilo prezreš."
+
+#: accounts/templates/accounts/existing_account/email_subject.txt:1
+#, python-format
+msgid "%(app_name)s account"
+msgstr "Račun %(app_name)s"
+
+#: accounts/templates/accounts/password_reset/email_body.txt:1
+#, python-format
+msgid "Hello %(first_name)s!"
+msgstr "Zdravo, %(first_name)s!"
+
+#: accounts/templates/accounts/password_reset/email_body.txt:3
+msgid "Someone (probably you) has requested a password reset for your account."
+msgstr "Nekdo (verjetno ti) je zahteval ponastavitev gesla za tvoj račun."
+
+#: accounts/templates/accounts/password_reset/email_body.txt:5
+msgid "To reset your password, please follow the link below:"
+msgstr "Za ponastavitev gesla sledi spodnji povezavi:"
+
+#: accounts/templates/accounts/password_reset/email_subject.txt:1
+#, python-format
+msgid "%(app_name)s password reset"
+msgstr "%(app_name)s: ponastavitev gesla"
+
+#: accounts/templates/accounts/registration/email_body.txt:3
+#, python-format
+msgid "Your %(app_name)s account is almost ready."
+msgstr "Tvoj račun v aplikaciji %(app_name)s je skoraj pripravljen."
+
+#: accounts/templates/accounts/registration/email_body.txt:5
+msgid "To activate it, follow the link below:"
+msgstr "Za aktivacijo sledi spodnji povezavi:"
+
+#: accounts/templates/accounts/registration/email_subject.txt:1
+#, python-format
+msgid "%(app_name)s: activate your account"
+msgstr "%(app_name)s: aktiviraj svoj račun"
+
+#: contests/models.py:82
 msgid "contest"
 msgstr "natečaj"
 
-#: rolca/core/models.py:66
+#: contests/models.py:83
 msgid "contests"
 msgstr "natečaji"
 
-#: rolca/core/models.py:72 rolca/core/models.py:126 rolca/core/models.py:255
+#: contests/models.py:109 contests/models.py:322 entries/models.py:92
 msgid "Title"
 msgstr "Naslov"
 
-#: rolca/core/models.py:75
+#: contests/models.py:112
 msgid "Description"
 msgstr "Opis"
 
-#: rolca/core/models.py:78
+#: contests/models.py:115
 msgid "Start date"
 msgstr "Datum začetka"
 
-#: rolca/core/models.py:81
+#: contests/models.py:118
 msgid "End date"
 msgstr "Datum konca"
 
-#: rolca/core/models.py:84
+#: contests/models.py:121
 msgid "Publish date"
 msgstr "Datum objave"
 
-#: rolca/core/models.py:87
+#: contests/models.py:124
 msgid "Login required"
 msgstr "Zahtevana prijava"
 
-#: rolca/core/models.py:105
+#: contests/models.py:164
 msgid "active"
 msgstr "aktiven"
 
-#: rolca/core/models.py:110
-msgid "number of photos"
-msgstr "število fotografij"
+#: contests/models.py:215
+msgid "number of submissons"
+msgstr "število prijav"
 
-#: rolca/core/models.py:119
+#: contests/models.py:235
+msgid "organizer"
+msgstr ""
+
+#: contests/models.py:236
+msgid "organizers"
+msgstr ""
+
+#: contests/models.py:318
 msgid "theme"
 msgstr "tema"
 
-#: rolca/core/models.py:120
+#: contests/models.py:319
 msgid "themes"
 msgstr "teme"
 
-#: rolca/core/models.py:132
+#: contests/models.py:334
 msgid "Number of photos"
 msgstr "Število fotografij"
 
-#: rolca/core/models.py:178
+#: entries/models.py:51
+msgid "submission set"
+msgstr ""
+
+#: entries/models.py:52
+msgid "submission sets"
+msgstr ""
+
+#: entries/models.py:89
+msgid "submission"
+msgstr ""
+
+#: entries/models.py:90
+msgid "submissions"
+msgstr ""
+
+#: entries/models.py:119
 msgid "file"
 msgstr "datoteka"
 
-#: rolca/core/models.py:179
+#: entries/models.py:120
 msgid "files"
 msgstr "datoteke"
 
-#: rolca/core/models.py:226
+#: entries/models.py:193
 msgid "author"
 msgstr "avtor"
 
-#: rolca/core/models.py:227
+#: entries/models.py:194
 msgid "authors"
 msgstr "avtorji"
 
-#: rolca/core/models.py:230
+#: entries/models.py:197
 msgid "First name"
 msgstr "Ime"
 
-#: rolca/core/models.py:233
+#: entries/models.py:200
 msgid "Last name"
 msgstr "Priimek"
 
-#: rolca/core/models.py:236
+#: entries/models.py:203
 msgid "Email"
 msgstr "Email"
 
-#: rolca/core/models.py:239
-msgid "Mentor"
-msgstr "Mentor"
+#: entries/templates/entries/confirmation/email_body.txt:3
+#, python-format
+msgid "We have received your entry to the contest %(contest_title)s."
+msgstr "Prejeli smo tvojo prijavo na natečaj %(contest_title)s."
 
-#: rolca/core/models.py:252
-msgid "photo"
-msgstr "fotografija"
+#: entries/templates/entries/confirmation/email_body.txt:5
+msgid ""
+"You can edit or delete your entry until entries close. To edit it, follow "
+"the link below:"
+msgstr ""
+"Prijavo lahko urediš ali izbrišeš, dokler se prijave ne zaprejo. Za urejanje "
+"sledi spodnji povezavi:"
 
-#: rolca/core/models.py:253
-msgid "photos"
-msgstr "fotografije"
+#: entries/templates/entries/confirmation/email_body.txt:9
+msgid "All your entries are listed here:"
+msgstr "Vse tvoje prijave so zbrane tukaj:"
+
+#: entries/templates/entries/confirmation/email_subject.txt:1
+#, python-format
+msgid "%(contest_title)s: entry received"
+msgstr "%(contest_title)s: prijava prejeta"
+
+#~ msgid "Mentor"
+#~ msgstr "Mentor"
+
+#~ msgid "photo"
+#~ msgstr "fotografija"
+
+#~ msgid "photos"
+#~ msgstr "fotografije"
 
 #~ msgid "English"
 #~ msgstr "Angleščina"

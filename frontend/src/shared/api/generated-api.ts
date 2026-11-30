@@ -530,14 +530,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Answer with the caller's account and the roles it holds. */
+        /** @description Answer with the caller's account and roles; a PATCH changes its language first. */
         get: operations["users_current_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Answer with the caller's account and roles; a PATCH changes its language first. */
+        patch: operations["users_current_partial_update"];
         trace?: never;
     };
 }
@@ -710,6 +711,7 @@ export interface components {
             readonly last_name: string | null;
             readonly is_organizer: boolean;
             readonly is_superuser: boolean;
+            language: (components["schemas"]["LanguageEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /** @description Serialize the submissions entered on one day. */
         DailySubmissions: {
@@ -809,12 +811,20 @@ export interface components {
             /** @description One rating from each judge for each paid submission. */
             expected_ratings: number;
         };
+        /**
+         * @description * `en` - English
+         *     * `sl` - Slovenščina
+         * @enum {string}
+         */
+        LanguageEnum: "en" | "sl";
         /** @description Authenticate an active account. */
         LoginRequest: {
             /** Format: email */
             email: string;
             password: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         PaginatedContestAuthorList: {
             /** @example 123 */
             count: number;
@@ -996,6 +1006,10 @@ export interface components {
             school_visible?: boolean;
             school_required?: boolean;
         };
+        /** @description Represent the signed-in account and the roles it holds. */
+        PatchedCurrentUserRequest: {
+            language?: (components["schemas"]["LanguageEnum"] | components["schemas"]["NullEnum"]) | null;
+        };
         /** @description Serialize a payment, whose submission set the request path names. */
         Payment: {
             readonly id: number;
@@ -1028,6 +1042,7 @@ export interface components {
         RequestPasswordResetRequest: {
             /** Format: email */
             email: string;
+            language?: components["schemas"]["LanguageEnum"];
         };
         /** @description Serialize the counts of a whole contest. */
         StatisticsTotals: {
@@ -1166,6 +1181,7 @@ export interface components {
             email: string;
             first_name: string | null;
             last_name: string | null;
+            language?: (components["schemas"]["LanguageEnum"] | components["schemas"]["NullEnum"]) | null;
             address: string;
             city: string;
             postal_code: string;
@@ -1966,6 +1982,29 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+        };
+    };
+    users_current_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCurrentUserRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

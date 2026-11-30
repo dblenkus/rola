@@ -110,8 +110,8 @@ as a secret key or a password, in single quotes.
      - Comma-separated host names that the site answers to.
    * - ``ROLA_FRONTEND_URL``
      - always
-     - The site's absolute ``https://`` address, used in account email
-       links. The backend refuses anything but an absolute http or https
+     - The site's absolute ``https://`` address, used in the links of
+       emails. The backend refuses anything but an absolute http or https
        URL.
    * - ``ROLA_POSTGRESQL_PASSWORD``
      - always
@@ -128,7 +128,7 @@ as a secret key or a password, in single quotes.
      - The Cloudflare Tunnel's token. See `Cloudflare Tunnel`_.
    * - ``ROLA_DEFAULT_FROM_EMAIL``
      - when ``ROLA_USE_SES`` is on
-     - The sender of account email. SES rejects Django's default sender.
+     - The sender of emails. SES rejects Django's default sender.
    * - ``ROLA_SES_ACCESS_KEY_ID``, ``ROLA_SES_SECRET_ACCESS_KEY``
      - when ``ROLA_USE_SES`` is on
      - The SES SMTP credentials.
@@ -511,8 +511,8 @@ entries already made, so change a running contest in the organizer section
 where possible. A staff account that is not a superuser sees only the
 contests that it organizes there, and only while it is marked as an
 organizer. Even with the ``contests.change_contest`` permission it changes
-only their header image and confirmation email, the two settings that the
-organizer section does not offer yet; it cannot add or delete contests, or
+only their header image, the one setting that the organizer section does not
+offer yet; it cannot add or delete contests, or
 change their texts, dates, themes or organizers.
 
 Contest content
@@ -650,11 +650,11 @@ Until the ``rm``, the server needs as much free disk as the archive twice.
 Workers
 =======
 
-Each Gunicorn worker handles one request at a time, including the account
-emails that some requests send over SMTP, with a 10-second connection
-timeout. Raise ``WEB_CONCURRENCY`` in ``.env`` when requests queue, for
-example around a submission deadline; each worker is a separate process with
-its own memory.
+Each Gunicorn worker handles one request at a time, including the emails
+that some requests send over SMTP, such as an upload's confirmation, with a
+10-second connection timeout. Raise ``WEB_CONCURRENCY`` in ``.env`` when
+requests queue, for example around a submission deadline; each worker is a
+separate process with its own memory.
 
 Gunicorn restarts a worker whose request takes longer than 120 seconds. The
 longest request is the contest download; see `Contest downloads`_.

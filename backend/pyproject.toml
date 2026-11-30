@@ -44,8 +44,8 @@ include = ["rola*"]
 
 [tool.setuptools.package-data]
 "rola" = ["locale/sl/LC_MESSAGES/django.*"]
-"rola.accounts" = ["templates/**/*.txt", "templates/**/*.html"]
-"rola.entries" = ["templates/**/*.html"]
+"rola.accounts" = ["templates/**/*.txt"]
+"rola.entries" = ["templates/**/*.txt", "templates/**/*.html"]
 
 [tool.pytest]
 DJANGO_SETTINGS_MODULE = "rola.config.test_settings"
@@ -88,11 +88,13 @@ module = [
     "rola.config.*",
     "rola.common.*",
     "rola.accounts.settings",
+    "rola.accounts.emails",
     "rola.accounts.services",
     "rola.accounts.forms",
     "rola.accounts.api.throttling",
     "rola.contests.services",
     "rola.entries.services",
+    "rola.entries.emails",
     "rola.entries.photos",
     "rola.entries.archive",
     "rola.payments.services",

@@ -34,6 +34,7 @@ def test_current_account_answers_with_exactly_its_fields(account, client):
         "last_name": "Lovelace",
         "is_organizer": False,
         "is_superuser": False,
+        "language": None,
     }
 
 
@@ -80,7 +81,7 @@ def test_current_account_with_an_expired_token_is_refused(account):
     assert response.data == {"detail": "Token has expired"}
 
 
-@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+@pytest.mark.parametrize("method", ["post", "put", "delete"])
 def test_current_account_cannot_be_written(account, client, method):
     response = getattr(client, method)(
         CURRENT, {"is_organizer": True, "is_superuser": True}, format="json"
@@ -89,6 +90,90 @@ def test_current_account_cannot_be_written(account, client, method):
     assert response.status_code == 405
     account.refresh_from_db()
     assert (account.is_organizer, account.is_superuser) == (False, False)
+
+
+@pytest.mark.parametrize("language", ["sl", "en"])
+def test_current_account_changes_its_language(account, client, language):
+    response = client.patch(CURRENT, {"language": language}, format="json")
+
+    assert response.status_code == 200
+    assert response.json() == client.get(CURRENT).json()
+    assert response.json()["language"] == language
+    account.refresh_from_db()
+    assert account.language == language
+
+
+def test_current_account_changes_nothing_but_its_language(account, client):
+    before = type(account).objects.values().get(pk=account.pk)
+
+    response = client.patch(
+        CURRENT,
+        {
+            "language": "sl",
+            "id": "00000000-0000-0000-0000-000000000000",
+            "email": "changed@example.com",
+            "first_name": "Changed",
+            "last_name": "Changed",
+            "is_organizer": True,
+            "is_superuser": True,
+            "password": "Replacement!73",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert type(account).objects.values().get(pk=account.pk) == {
+        **before,
+        "language": "sl",
+    }
+
+
+def test_current_account_language_change_keeps_a_newer_password(account):
+    stale = type(account).objects.get(pk=account.pk)
+    account.set_password("Replacement!73")
+    account.save(update_fields=["password"])
+    client = APIClient()
+    client.force_authenticate(stale)
+
+    response = client.patch(CURRENT, {"language": "sl"}, format="json")
+
+    assert response.status_code == 200
+    account.refresh_from_db()
+    assert account.check_password("Replacement!73")
+    assert account.language == "sl"
+
+
+def test_current_account_language_can_become_unknown_again(account, client):
+    account.language = "sl"
+    account.save(update_fields=["language"])
+
+    response = client.patch(CURRENT, {"language": None}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["language"] is None
+    account.refresh_from_db()
+    assert account.language is None
+
+
+@pytest.mark.parametrize("language", ["de", "", "SL"])
+def test_current_account_refuses_an_unknown_language(account, client, language):
+    account.language = "en"
+    account.save(update_fields=["language"])
+
+    response = client.patch(CURRENT, {"language": language}, format="json")
+
+    assert response.status_code == 400
+    assert set(response.json()) == {"language"}
+    account.refresh_from_db()
+    assert account.language == "en"
+
+
+def test_current_account_language_needs_credentials(account):
+    response = APIClient().patch(CURRENT, {"language": "sl"}, format="json")
+
+    assert response.status_code == 401
+    account.refresh_from_db()
+    assert account.language is None
 
 
 def test_current_account_is_not_held_to_the_registration_limit(client, address):

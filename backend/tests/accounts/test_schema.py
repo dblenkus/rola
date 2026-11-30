@@ -42,6 +42,7 @@ def test_account_operations_are_the_five_anonymous_ones_logout_and_account(paths
     operations = account_operations(paths)
     logout = operations.pop(("/api/v1/tokens/current", "delete"))
     current = operations.pop(("/api/v1/users/current", "get"))
+    language = operations.pop(("/api/v1/users/current", "patch"))
 
     assert set(operations) == {
         ("/api/v1/tokens", "post"),
@@ -53,6 +54,7 @@ def test_account_operations_are_the_five_anonymous_ones_logout_and_account(paths
     assert all(operation["security"] == [{}] for operation in operations.values())
     assert logout["security"] == [{"tokenAuth": []}]
     assert current["security"] == [{"tokenAuth": []}]
+    assert language["security"] == [{"tokenAuth": []}]
 
 
 @pytest.mark.parametrize(
@@ -96,15 +98,36 @@ def test_login_responds_with_the_token(schema, paths):
     }
 
 
-def test_current_account_is_read_only_and_responds_with_its_roles(schema, paths):
-    assert list(paths["/api/v1/users/current"]) == ["get"]
-    operation = paths["/api/v1/users/current"]["get"]
-    assert "requestBody" not in operation
-    assert list(operation["responses"]) == ["200"]
-    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/CurrentUser"
+LANGUAGE = {
+    "nullable": True,
+    "oneOf": [
+        {"$ref": "#/components/schemas/LanguageEnum"},
+        {"$ref": "#/components/schemas/NullEnum"},
+    ],
+}
+
+
+def test_current_account_changes_only_its_language_and_responds_with_its_roles(
+    schema, paths
+):
+    assert list(paths["/api/v1/users/current"]) == ["get", "patch"]
+    components = schema["components"]["schemas"]
+    for method in ("get", "patch"):
+        operation = paths["/api/v1/users/current"][method]
+        assert list(operation["responses"]) == ["200"]
+        assert operation["responses"]["200"]["content"]["application/json"][
+            "schema"
+        ] == {"$ref": "#/components/schemas/CurrentUser"}
+    assert "requestBody" not in paths["/api/v1/users/current"]["get"]
+    patch = paths["/api/v1/users/current"]["patch"]["requestBody"]
+    assert patch["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/PatchedCurrentUserRequest"
     }
-    properties = schema["components"]["schemas"]["CurrentUser"]["properties"]
+    assert components["PatchedCurrentUserRequest"]["properties"] == {
+        "language": LANGUAGE
+    }
+    assert "required" not in components["PatchedCurrentUserRequest"]
+    properties = components["CurrentUser"]["properties"]
     assert list(properties) == [
         "id",
         "email",
@@ -112,9 +135,23 @@ def test_current_account_is_read_only_and_responds_with_its_roles(schema, paths)
         "last_name",
         "is_organizer",
         "is_superuser",
+        "language",
     ]
-    assert all(field.get("readOnly") for field in properties.values())
-    assert "CurrentUserRequest" not in schema["components"]["schemas"]
+    assert properties["language"] == LANGUAGE
+    assert sorted(components["CurrentUser"]["required"]) == sorted(properties)
+    assert all(
+        field.get("readOnly")
+        for name, field in properties.items()
+        if name != "language"
+    )
+    assert components["LanguageEnum"]["enum"] == ["en", "sl"]
+    assert "CurrentUserRequest" not in components
+
+
+def test_registration_takes_an_optional_language(schema):
+    registration = schema["components"]["schemas"]["UserRequest"]
+    assert registration["properties"]["language"] == LANGUAGE
+    assert "language" not in registration["required"]
 
 
 @pytest.mark.parametrize(

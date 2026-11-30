@@ -94,9 +94,19 @@ jobs:
           Contest.objects.exists()
           with translation.override("sl"):
               assert str(Contest._meta.verbose_name) == "natečaj"
-          for purpose in ("registration", "password_reset", "existing_account"):
-              for name in ("email_subject.txt", "email_body.txt", "email_body.html"):
-                  get_template(f"accounts/{purpose}/{name}")
+          for template in (
+              "accounts/registration",
+              "accounts/password_reset",
+              "accounts/existing_account",
+              "entries/confirmation",
+          ):
+              for name in ("email_subject.txt", "email_body.txt"):
+                  get_template(f"{template}/{name}")
+          with translation.override("sl"):
+              subject = get_template("entries/confirmation/email_subject.txt")
+              assert subject.render({"contest_title": "Salon"}).strip() == (
+                  "Salon: prijava prejeta"
+              )
           for name in ("change_form.html", "change_list.html", "download_forms.html"):
               get_template(f"admin/entries/contest_download/{name}")
           PY

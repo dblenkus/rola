@@ -1,9 +1,9 @@
-{% autoescape off %}Hello!
+{% load i18n %}{% autoescape off %}{% translate "Hello!" %}
 
-Someone (probably you) has tried to register at {{ app_name }} with this address, which already has an account.
+{% blocktranslate %}Someone (probably you) has tried to register at {{ app_name }} with this address, which already has an account.{% endblocktranslate %}
 
-To set a new password, please follow the link below. This also activates the account if it has not been activated yet.
+{% translate "To set a new password, please follow the link below. This also activates the account if it has not been activated yet." %}
 
 {{ url }}
 
-If you did not try to register, you can ignore this email.{% endautoescape %}
+{% translate "If you did not try to register, you can ignore this email." %}{% endautoescape %}
