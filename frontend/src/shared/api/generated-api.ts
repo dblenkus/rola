@@ -373,10 +373,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Upload, list and delete the requester's submission sets.
+         * @description Upload, list, edit and delete the requester's submission sets.
          *
          *     The managers of a contest also list and retrieve its sets of other
-         *     accounts, but delete only their own, as every other account does.
+         *     accounts, but edit and delete only their own, as every other account
+         *     does.
          */
         get: operations["submission_sets_list"];
         put?: never;
@@ -402,13 +403,29 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description Upload, list and delete the requester's submission sets.
+         * @description Upload, list, edit and delete the requester's submission sets.
          *
          *     The managers of a contest also list and retrieve its sets of other
-         *     accounts, but delete only their own, as every other account does.
+         *     accounts, but edit and delete only their own, as every other account
+         *     does.
          */
         get: operations["submission_sets_retrieve"];
-        put?: never;
+        /**
+         * @description Replace the entries of the set's author in the set's contest.
+         *
+         *     The body is the author's details and the author's whole entry in the
+         *     contest, across all of the author's sets there: an entered submission
+         *     names its ``id`` and keeps its theme, a submission without one is
+         *     added to this set, and an entered submission or photograph that the
+         *     body leaves out is deleted. A kept submission whose photographs
+         *     change loses its ratings and reward. The answer is the set as
+         *     reading it answers.
+         *
+         *     Another account's set answers 404, also to the contest's managers
+         *     and to superusers. A contest that does not accept entries answers
+         *     403, and a body that breaks the upload rules answers 400.
+         */
+        put: operations["submission_sets_update"];
         post?: never;
         /**
          * @description Delete a set and its submissions while its contest accepts entries.
@@ -1045,6 +1062,19 @@ export interface components {
             description?: string | null;
             files: number[];
         };
+        /**
+         * @description One submission of an edited entry, with its theme and photographs as ids.
+         *
+         *     An entered submission names its ``id``; a new one leaves it out.
+         */
+        SubmissionEditRequest: {
+            /** Format: int64 */
+            id?: number;
+            theme: number;
+            title?: string | null;
+            description?: string | null;
+            files: number[];
+        };
         /** @description Serialize a published submission, its acceptance and its awards. */
         SubmissionResults: {
             readonly id: number;
@@ -1082,6 +1112,16 @@ export interface components {
             /** Format: int64 */
             author: number;
             submissions: components["schemas"]["SubmissionCreateRequest"][];
+        };
+        /**
+         * @description An edited entry: the author's details and all of the author's submissions.
+         *
+         *     The submissions are the author's whole entry in the set's contest, across
+         *     all of the author's sets there; those it leaves out are deleted.
+         */
+        SubmissionSetEditRequest: {
+            author: components["schemas"]["AuthorRequest"];
+            submissions: components["schemas"]["SubmissionEditRequest"][];
         };
         /** @description Serializer for Theme objects. */
         Theme: {
@@ -1751,6 +1791,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionSet"];
+                };
+            };
+        };
+    };
+    submission_sets_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this submission set. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmissionSetEditRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {

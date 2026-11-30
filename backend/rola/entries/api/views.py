@@ -24,6 +24,7 @@ from rola.entries.api.serializers import (
     FileSerializer,
     SubmissionSerializer,
     SubmissionSetCreateSerializer,
+    SubmissionSetEditSerializer,
     SubmissionSetSerializer,
 )
 from rola.entries.models import Author, File, Submission, SubmissionSet
@@ -95,10 +96,11 @@ class SubmissionSetViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """Upload, list and delete the requester's submission sets.
+    """Upload, list, edit and delete the requester's submission sets.
 
     The managers of a contest also list and retrieve its sets of other
-    accounts, but delete only their own, as every other account does.
+    accounts, but edit and delete only their own, as every other account
+    does.
     """
 
     queryset = SubmissionSet.objects.all()
@@ -109,20 +111,23 @@ class SubmissionSetViewSet(
     def get_queryset(self):
         """Load the sets that the action may reach.
 
-        Superusers reach every set. Any other account reaches its own sets,
+        Every account edits only its own sets, superusers included. Otherwise
+        superusers reach every set. Any other account reaches its own sets,
         and to list and retrieve also the sets of the contests it manages,
         as :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
-        Deleting another account's set therefore answers 404, as an unknown
-        set does.
+        Editing or deleting another account's set therefore answers 404, as
+        an unknown set does.
         """
         user = self.request.user
         queryset = self.queryset
-        if not user.is_superuser:
+        if self.action == "update":
+            queryset = queryset.filter(user=user)
+        elif not user.is_superuser:
             reachable = Q(user=user)
             if self.action in ("list", "retrieve"):
                 reachable |= Q(contest__in=Contest.objects.managed_by(user))
             queryset = queryset.filter(reachable)
-        if self.action in ("list", "retrieve", "create"):
+        if self.action in ("list", "retrieve", "create", "update"):
             queryset = queryset.select_related("author__user").prefetch_related(
                 Prefetch(
                     "submissions",
@@ -179,6 +184,40 @@ class SubmissionSetViewSet(
             upload_key,
         )
         return Response(self._represent(submission_set), status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        request=SubmissionSetEditSerializer,
+        responses={200: SubmissionSetSerializer},
+    )
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        """Replace the entries of the set's author in the set's contest.
+
+        The body is the author's details and the author's whole entry in the
+        contest, across all of the author's sets there: an entered submission
+        names its ``id`` and keeps its theme, a submission without one is
+        added to this set, and an entered submission or photograph that the
+        body leaves out is deleted. A kept submission whose photographs
+        change loses its ratings and reward. The answer is the set as
+        reading it answers.
+
+        Another account's set answers 404, also to the contest's managers
+        and to superusers. A contest that does not accept entries answers
+        403, and a body that breaks the upload rules answers 400.
+        """
+        services.lock_account(request.user)
+        submission_set = self.get_object()
+        serializer = SubmissionSetEditSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        serializer.is_valid(raise_exception=True)
+        services.edit_entries(
+            request.user,
+            submission_set,
+            serializer.validated_data["author"],
+            serializer.validated_data["submissions"],
+        )
+        return Response(self._represent(submission_set))
 
     def _upload_key(self):
         """Return the request's Idempotency-Key, or ``None`` without one.

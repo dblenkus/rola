@@ -646,10 +646,11 @@ paths:
     get:
       operationId: submission_sets_list
       description: |-
-        Upload, list and delete the requester's submission sets.
+        Upload, list, edit and delete the requester's submission sets.
 
         The managers of a contest also list and retrieve its sets of other
-        accounts, but delete only their own, as every other account does.
+        accounts, but edit and delete only their own, as every other account
+        does.
       parameters:
       - in: query
         name: author
@@ -725,10 +726,11 @@ paths:
     get:
       operationId: submission_sets_retrieve
       description: |-
-        Upload, list and delete the requester's submission sets.
+        Upload, list, edit and delete the requester's submission sets.
 
         The managers of a contest also list and retrieve its sets of other
-        accounts, but delete only their own, as every other account does.
+        accounts, but edit and delete only their own, as every other account
+        does.
       parameters:
       - in: path
         name: id
@@ -738,6 +740,46 @@ paths:
         required: true
       tags:
       - submission-sets
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionSet'
+          description: ''
+    put:
+      operationId: submission_sets_update
+      description: |-
+        Replace the entries of the set's author in the set's contest.
+
+        The body is the author's details and the author's whole entry in the
+        contest, across all of the author's sets there: an entered submission
+        names its ``id`` and keeps its theme, a submission without one is
+        added to this set, and an entered submission or photograph that the
+        body leaves out is deleted. A kept submission whose photographs
+        change loses its ratings and reward. The answer is the set as
+        reading it answers.
+
+        Another account's set answers 404, also to the contest's managers
+        and to superusers. A contest that does not accept entries answers
+        403, and a body that breaks the upload rules answers 400.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this submission set.
+        required: true
+      tags:
+      - submission-sets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmissionSetEditRequest'
+        required: true
       security:
       - tokenAuth: []
       responses:
@@ -2008,6 +2050,37 @@ components:
       required:
       - files
       - theme
+    SubmissionEditRequest:
+      type: object
+      description: |-
+        One submission of an edited entry, with its theme and photographs as ids.
+
+        An entered submission names its ``id``; a new one leaves it out.
+      properties:
+        id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        theme:
+          type: integer
+        title:
+          type: string
+          nullable: true
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+        files:
+          type: array
+          items:
+            type: integer
+            maximum: 9223372036854775807
+            minimum: -9223372036854775808
+            format: int64
+      required:
+      - files
+      - theme
     SubmissionResults:
       type: object
       description: Serialize a published submission, its acceptance and its awards.
@@ -2113,6 +2186,23 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SubmissionCreateRequest'
+      required:
+      - author
+      - submissions
+    SubmissionSetEditRequest:
+      type: object
+      description: |-
+        An edited entry: the author's details and all of the author's submissions.
+
+        The submissions are the author's whole entry in the set's contest, across
+        all of the author's sets there; those it leaves out are deleted.
+      properties:
+        author:
+          $ref: '#/components/schemas/AuthorRequest'
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionEditRequest'
       required:
       - author
       - submissions

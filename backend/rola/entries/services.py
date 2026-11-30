@@ -9,9 +9,9 @@ payloads.
 
 import uuid
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import partial
-from typing import Any
+from typing import Any, NoReturn
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -20,6 +20,7 @@ from rest_framework import exceptions
 from rola.accounts.models import User
 from rola.contests.models import Contest, Theme
 from rola.entries.models import Author, File, Submission, SubmissionSet
+from rola.entries.signals import photographs_replaced
 
 
 def require_open_contest(contest: Contest) -> None:
@@ -96,7 +97,7 @@ def enter_submissions(
         new_photos[item["theme"]] += len(item["files"])
     for theme, count in new_photos.items():
         limit_photos(author, theme, count)
-    lock_files(user, files)
+    lock_files(user, [file.pk for file in files])
 
     submissions = []
     for item in items:
@@ -117,6 +118,182 @@ def enter_submissions(
     return submission_set
 
 
+def edit_entries(
+    user: User,
+    submission_set: SubmissionSet,
+    author_fields: Mapping[str, Any],
+    items: Sequence[Mapping[str, Any]],
+) -> None:
+    """Replace the entries of a submission set's author in the set's contest.
+
+    The entries are the account's submissions by the set's author in the
+    set's contest, across all of the author's sets there, as an author may
+    upload more than once. ``items`` is the whole entry after the edit:
+
+    * a submission with an ``id`` is one of the entries, keeps its theme and
+      creation date, and takes the title and description;
+    * a submission without an ``id`` is created in a theme of the contest
+      and added to ``submission_set``;
+    * an entry that ``items`` leaves out is deleted with its photographs,
+      ratings and reward.
+
+    A photograph is either attached to one of the entries, and may move to
+    another, or one of the account's unattached uploads, and each is used
+    once. An entry's photograph that ``items`` leaves out is deleted. A kept
+    submission whose photographs change loses its ratings and reward: the
+    judging app keeps them and deletes them on
+    :data:`~rola.entries.signals.photographs_replaced`. Each theme takes at
+    most its number of photographs per author, counted in ``items``.
+
+    The author's details change in place while the author has no submission
+    or set in another contest. Otherwise the contest's sets and submissions
+    of the author move to a new author with the details, so the other
+    contests keep the old ones.
+
+    The contest must accept entries. No email is sent, and payments stay as
+    they are, also for submissions added to a paid set.
+
+    :param user: The account that owns the set, already locked.
+    :param submission_set: The set whose author's entries to replace.
+    :param author_fields: The author's validated details, without the account.
+    :param items: The validated submissions, each with an optional ``id``,
+        its ``theme``, ``title``, ``description`` and ``files``, the ids of
+        its photographs.
+    :raises ValidationError: If the submissions break one of these rules.
+    :raises PermissionDenied: If the contest does not accept entries.
+    """
+    contest = submission_set.contest
+    require_open_contest(contest)
+    entered = {
+        submission.pk: submission
+        # The themes as a subquery rather than a join: PostgreSQL would lock
+        # the joined theme rows too, and block other entrants' uploads.
+        for submission in Submission.objects.select_for_update()
+        .filter(
+            user=user,
+            author=submission_set.author_id,
+            theme__in=Theme.objects.filter(contest=contest),
+        )
+        .order_by("pk")
+    }
+    kept_ids = [item["id"] for item in items if "id" in item]
+    if len(set(kept_ids)) != len(kept_ids):
+        raise exceptions.ValidationError(
+            {"submissions": ["Each submission may only be listed once."]}
+        )
+    if any(pk not in entered for pk in kept_ids):
+        raise exceptions.ValidationError(
+            {
+                "submissions": [
+                    "A submission must be one of the author's entries in this contest."
+                ]
+            }
+        )
+    for item in items:
+        if "id" in item:
+            if item["theme"].pk != entered[item["id"]].theme_id:
+                raise exceptions.ValidationError(
+                    {"submissions": ["An entered submission keeps its theme."]}
+                )
+        elif item["theme"].contest_id != contest.pk:
+            raise exceptions.ValidationError(
+                "All submissions must belong to the contest of the submission set."
+            )
+    file_ids = [pk for item in items for pk in item["files"]]
+    if len(set(file_ids)) != len(file_ids):
+        raise exceptions.ValidationError("Each file may only be used once.")
+    photos: Counter[Theme] = Counter()
+    for item in items:
+        photos[item["theme"]] += len(item["files"])
+    for theme, count in photos.items():
+        if count > theme.max_photos:
+            _refuse_too_many_photos(theme)
+    lock_files(user, file_ids, holders=entered.keys())
+    held = list(
+        File.objects.select_for_update()
+        .filter(submission__in=entered.keys())
+        .order_by("pk")
+    )
+    previous = {
+        pk: {file.pk for file in held if file.submission_id == pk} for pk in entered
+    }
+
+    author = _edit_author(user, submission_set, author_fields)
+    replaced = []
+    created = []
+    for item in items:
+        if "id" in item:
+            submission = entered[item["id"]]
+            submission.title = item.get("title")
+            submission.description = item.get("description")
+            submission.save(update_fields=["title", "description", "modified"])
+            if set(item["files"]) != previous[submission.pk]:
+                replaced.append(submission.pk)
+        else:
+            submission = Submission.objects.create(
+                user=user,
+                author=author,
+                theme=item["theme"],
+                title=item.get("title"),
+                description=item.get("description"),
+            )
+            created.append(submission)
+        File.objects.filter(pk__in=item["files"]).update(submission=submission)
+    submission_set.submissions.add(*created)
+
+    File.objects.filter(
+        pk__in=set().union(*previous.values()).difference(file_ids)
+    ).delete()
+    Submission.objects.filter(pk__in=entered.keys() - set(kept_ids)).delete()
+    if replaced:
+        photographs_replaced.send(sender=Submission, submission_ids=replaced)
+
+
+def _edit_author(
+    user: User, submission_set: SubmissionSet, fields: Mapping[str, Any]
+) -> Author:
+    """Give the set's author the details in the set's contest.
+
+    :param user: The account that owns the set.
+    :param submission_set: The set whose author to edit.
+    :param fields: The author's validated details, without the account.
+    :return: The author of the contest's entries after the edit, the set's
+        own author or a new one.
+    """
+    author = submission_set.author
+    contest_id = submission_set.contest_id
+    elsewhere = (
+        Submission.objects.filter(author=author)
+        .exclude(theme__contest=contest_id)
+        .exists()
+        or SubmissionSet.objects.filter(author=author)
+        .exclude(contest=contest_id)
+        .exists()
+    )
+    if not elsewhere:
+        for name, value in fields.items():
+            setattr(author, name, value)
+        author.save()
+        return author
+
+    # The copy starts from the author's details, the email too, which the
+    # API does not write, and takes the given ones, as an edit in place does.
+    details = {
+        field.name: getattr(author, field.name)
+        for field in Author._meta.concrete_fields
+        if field.name not in ("id", "user", "created", "modified")
+    }
+    copy = Author.objects.create(user=user, **{**details, **fields})
+    SubmissionSet.objects.filter(user=user, author=author, contest=contest_id).update(
+        author=copy
+    )
+    Submission.objects.filter(
+        user=user, author=author, theme__contest=contest_id
+    ).update(author=copy)
+    submission_set.author = copy
+    return copy
+
+
 def limit_photos(author: Author, theme: Theme, count: int) -> None:
     """Refuse more than the theme's number of photographs per author.
 
@@ -130,33 +307,52 @@ def limit_photos(author: Author, theme: Theme, count: int) -> None:
     """
     entered = File.objects.filter(submission__author=author, submission__theme=theme)
     if entered.count() + count > theme.max_photos:
-        raise exceptions.ValidationError(
-            {
-                "files": [
-                    f'Too many photographs for the theme "{theme.title}", '
-                    f"which accepts {theme.max_photos} per author."
-                ]
-            }
-        )
+        _refuse_too_many_photos(theme)
 
 
-def lock_files(user: User, files: Iterable[File]) -> None:
+def _refuse_too_many_photos(theme: Theme) -> NoReturn:
+    """Answer that the author's photographs exceed the theme's limit.
+
+    :param theme: The theme with too many photographs.
+    :raises ValidationError: Always.
+    """
+    raise exceptions.ValidationError(
+        {
+            "files": [
+                f'Too many photographs for the theme "{theme.title}", '
+                f"which accepts {theme.max_photos} per author."
+            ]
+        }
+    )
+
+
+def lock_files(
+    user: User, file_ids: Iterable[int], holders: Collection[int] = ()
+) -> list[File]:
     """Recheck attachment state under a lock to prevent concurrent file reuse.
 
-    :param user: The account that must own the files.
-    :param files: The files to attach.
+    A file may be the account's own upload that no submission holds yet, or
+    one already attached to a submission among ``holders``.
+
+    :param user: The account that must own the unattached files.
+    :param file_ids: The ids of the files to attach.
+    :param holders: The ids of the submissions whose files may be attached
+        again, as an edit moves them between its submissions.
+    :return: The locked files, ordered by id.
     :raises ValidationError: If a file is gone, someone else's, or attached
-        to a submission.
+        to a submission outside ``holders``.
     """
-    files = list(files)
+    file_ids = set(file_ids)
     locked = list(
-        File.objects.select_for_update()
-        .filter(pk__in=[file.pk for file in files])
-        .order_by("pk")
+        File.objects.select_for_update().filter(pk__in=file_ids).order_by("pk")
     )
-    if len(locked) != len(files) or any(
-        file.user_id != user.pk or file.submission_id is not None for file in locked
+    if len(locked) != len(file_ids) or not all(
+        file.submission_id in holders
+        if file.submission_id is not None
+        else file.user_id == user.pk
+        for file in locked
     ):
         raise exceptions.ValidationError(
             {"files": ["An upload is no longer available."]}
         )
+    return locked
