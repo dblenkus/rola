@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import '../../../../app/i18n/config';
@@ -28,8 +34,10 @@ function Field({
       image={image}
       {...(slot === undefined ? {} : { slot })}
       handleImageChange={({ file }) =>
+        // A choice replaces or removes an entered photograph.
         setImage({
-          ...image,
+          meta: image.meta,
+          errors: image.errors,
           file,
           url: file ? `blob:${file.name}` : '',
           size: file ? { width: 2000, height: 3000 } : undefined,
@@ -253,5 +261,99 @@ describe('photograph preview', () => {
       screen.getByLabelText<HTMLInputElement>('Select photograph').value,
     ).toBe('');
     await waitFor(() => expect(tile).toHaveFocus());
+  });
+});
+
+describe('entered photograph', () => {
+  const entered: ImageModel = {
+    ...empty,
+    stored: {
+      id: 21,
+      url: 'https://media.example/21.jpg',
+      thumbnail: 'https://media.example/21-thumbnail.jpg',
+    },
+  };
+
+  it('shows its thumbnail on the tile with the check mark', () => {
+    render(
+      <ImageField
+        image={entered}
+        slot={1}
+        complete
+        handleImageChange={vi.fn()}
+      />,
+    );
+    const tile = screen.getByRole('button', { name: 'Photo 01' });
+    expect(within(tile).getByRole('img', { name: 'Photo 01' })).toHaveAttribute(
+      'src',
+      'https://media.example/21-thumbnail.jpg',
+    );
+    expect(screen.getByRole('img', { name: 'OK' })).toBeInTheDocument();
+  });
+
+  it('shows the photograph on a tile without a thumbnail', () => {
+    render(
+      <ImageField
+        image={{
+          ...entered,
+          stored: {
+            id: 21,
+            url: 'https://media.example/21.jpg',
+            thumbnail: null,
+          },
+        }}
+        slot={1}
+        handleImageChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Photo 01' })).toHaveAttribute(
+      'src',
+      'https://media.example/21.jpg',
+    );
+  });
+
+  it('previews the photograph with its measured size and no file name', async () => {
+    const user = userEvent.setup();
+    render(<Field slot={1} initial={entered} />);
+    await user.click(screen.getByRole('button', { name: 'Photo 01' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Photo 01' });
+    const photo = within(dialog).getByRole('img', { name: 'Photo 01' });
+    expect(photo).toHaveAttribute('src', 'https://media.example/21.jpg');
+    expect(within(dialog).queryByText(/px$/)).not.toBeInTheDocument();
+    // jsdom loads no images; the browser sets the decoded size before load.
+    Object.defineProperty(photo, 'naturalWidth', { value: 3000 });
+    Object.defineProperty(photo, 'naturalHeight', { value: 2000 });
+    fireEvent.load(photo);
+    expect(within(dialog).getByText('3000 × 2000 px')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/21\.jpg/)).not.toBeInTheDocument();
+  });
+
+  it('empties the slot on Remove', async () => {
+    const user = userEvent.setup();
+    render(<Field slot={1} initial={entered} />);
+    const tile = screen.getByRole('button', { name: 'Photo 01' });
+    await user.click(tile);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+
+    expect(tile).toHaveAccessibleName('Add photo 01');
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('takes a new photograph on Change', async () => {
+    const user = userEvent.setup();
+    render(<Field slot={1} initial={entered} />);
+    await user.upload(
+      screen.getByLabelText('Select photograph'),
+      photograph('tower.jpg'),
+    );
+
+    expect(
+      screen.getByRole('img', { name: 'Photo 01, portrait' }),
+    ).toHaveAttribute('src', 'blob:tower.jpg');
   });
 });

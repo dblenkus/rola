@@ -10,19 +10,24 @@ interface ContestHeadProps {
   title: string;
   // When entries close, as the API sends it.
   endDate: string;
+  // The page's h1 in place of the contest's title, which then names the
+  // contest under it.
+  heading?: string;
 }
 
 // The upload page's header after the design system's contest head: the back
 // link to the contest, its title as the page's h1, and when entries close.
-// The API has no organiser, so the line under the title is left out.
+// The API has no organiser, so the line under the title names the contest
+// when the page has a heading of its own, and is left out otherwise.
 export default function ContestHead({
   contestId,
   title,
   endDate,
+  heading,
 }: ContestHeadProps) {
   const { t } = useTranslation();
   const deadline = useDeadline(endDate);
-  usePageTitle(title);
+  usePageTitle(heading ?? title);
 
   return (
     <header className="rl-contest-head">
@@ -35,7 +40,10 @@ export default function ContestHead({
           <Icon name="chevron-left" />
         </Link>
         <div className="rl-contest-head__titles">
-          <h1 className="rl-contest-head__title h3">{title}</h1>
+          <h1 className="rl-contest-head__title h3">{heading ?? title}</h1>
+          {heading !== undefined && (
+            <p className="rl-contest-head__org body-dense">{title}</p>
+          )}
         </div>
       </div>
       <p className="rl-contest-head__deadline small">

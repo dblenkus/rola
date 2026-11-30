@@ -38,6 +38,11 @@ export const pageRoutes: readonly PageRoute[] = [
     signedIn: true,
   },
   {
+    path: '/contest/:contestId/entries/:authorId/edit',
+    load: () => import('../features/upload/pages/EditEntries'),
+    signedIn: true,
+  },
+  {
     path: '/contest/:contestId/confirm',
     load: () => import('../features/upload/pages/UploadConfirm'),
     signedIn: true,

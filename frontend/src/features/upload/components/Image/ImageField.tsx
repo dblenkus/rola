@@ -7,6 +7,7 @@ import Button, { ButtonRow } from '../../../../shared/ui/Button';
 import Icon from '../../../../shared/ui/Icon';
 
 import { ImageModel, ImageSize } from '../../models';
+import { hasPhoto } from '../../utils/image';
 import {
   carriesFiles,
   droppedFiles,
@@ -46,7 +47,9 @@ const orientation = ({ width, height }: ImageSize): Orientation => {
 // fields, and the file's problem with the actions that fix it. An empty tile
 // opens the file picker, a filled one the photograph's preview, which holds
 // Change and Remove. The tile stays the same element as the slot fills and
-// empties, so focus stays on it.
+// empties, so focus stays on it. An entered photograph shows its thumbnail
+// on the tile and the photograph in the preview; its pixel size is not
+// stored, so only the preview, which loads the photograph, shows it.
 const ImageField: React.FC<ImageFieldProps> = ({
   image,
   handleImageChange,
@@ -60,8 +63,13 @@ const ImageField: React.FC<ImageFieldProps> = ({
   const errorId = useId();
   const [previewing, setPreviewing] = useState(false);
   const [dropTarget, setDropTarget] = useState(false);
-  const { file, url, size, errors, reading = false } = image;
+  const { file, url, size, errors, stored, reading = false } = image;
   const problem = errors.file;
+  const photographed = hasPhoto(image);
+  // A chosen file's preview, or an entered photograph; empty for an empty
+  // slot and for a file the browser cannot decode.
+  const photoSrc = stored ? stored.url : url;
+  const tileSrc = stored ? (stored.thumbnail ?? stored.url) : url;
 
   const pick = (): void => inputRef.current?.click();
 
@@ -100,12 +108,14 @@ const ImageField: React.FC<ImageFieldProps> = ({
     },
   };
 
-  const alt =
-    slot !== undefined && size !== undefined
-      ? t(`upload_photo_alt_${orientation(size)}`, {
-          slot: slotNumber(slot),
-        })
-      : t('selected_photo');
+  let alt = t('selected_photo');
+  if (slot !== undefined && size !== undefined) {
+    alt = t(`upload_photo_alt_${orientation(size)}`, {
+      slot: slotNumber(slot),
+    });
+  } else if (slot !== undefined && stored) {
+    alt = t('upload_preview_title', { slot: slotNumber(slot) });
+  }
 
   const describedBy = problem === null ? {} : { 'aria-describedby': errorId };
 
@@ -130,9 +140,14 @@ const ImageField: React.FC<ImageFieldProps> = ({
         {slotLabel}
       </>
     );
-  } else if (url) {
+  } else if (tileSrc) {
     tile = (
-      <img className="upload-card__photo" src={url} alt={alt} loading="eager" />
+      <img
+        className="upload-card__photo"
+        src={tileSrc}
+        alt={alt}
+        loading="eager"
+      />
     );
   } else if (file) {
     tile = <span className="upload-card__file mono-label">{file.name}</span>;
@@ -148,7 +163,7 @@ const ImageField: React.FC<ImageFieldProps> = ({
     );
   }
 
-  const technical = file && (
+  const technical = photographed && (
     <div className="upload-card__tech mono-label">
       {slot !== undefined && (
         <span className="upload-card__tech-slot">{slotNumber(slot)}</span>
@@ -188,10 +203,10 @@ const ImageField: React.FC<ImageFieldProps> = ({
         {...dropHandlers}
       >
         <AriaButton
-          className={`upload-card__tile${url || reading ? '' : ' upload-card__tile--empty'}`}
-          onPress={url ? () => setPreviewing(true) : pick}
+          className={`upload-card__tile${photoSrc || reading ? '' : ' upload-card__tile--empty'}`}
+          onPress={photoSrc ? () => setPreviewing(true) : pick}
           isPending={reading}
-          {...(url && !reading && { 'aria-haspopup': 'dialog' as const })}
+          {...(photoSrc && !reading && { 'aria-haspopup': 'dialog' as const })}
           {...describedBy}
         >
           {tile}
@@ -211,7 +226,7 @@ const ImageField: React.FC<ImageFieldProps> = ({
         {/* A sound photograph is changed or removed from its preview, so
             the cards show only the photographs; one with a problem keeps
             its actions beside the message, one press from the fix. */}
-        {file && problem !== null && (
+        {photographed && problem !== null && (
           <ButtonRow>
             <Button
               size="dense"
@@ -227,7 +242,7 @@ const ImageField: React.FC<ImageFieldProps> = ({
           </ButtonRow>
         )}
       </div>
-      {url && file && (
+      {photoSrc && photographed && (
         <PhotoPreview
           open={previewing}
           title={
@@ -235,10 +250,10 @@ const ImageField: React.FC<ImageFieldProps> = ({
               ? t('selected_photo')
               : t('upload_preview_title', { slot: slotNumber(slot) })
           }
-          src={url}
+          src={photoSrc}
           alt={alt}
           size={size}
-          fileName={file.name}
+          fileName={file?.name}
           onClose={() => setPreviewing(false)}
           onChange={pick}
           onRemove={handleRemove}

@@ -34,10 +34,13 @@ interface ContestFieldProps {
   handleFilesAdd: (theme_id: number, files: File[], from?: SlotRef) => number;
   handleSubmit: () => void;
   uploading: boolean;
+  // The form edits an entry instead of uploading a new one.
+  editing?: boolean;
 }
 
 // The upload form: the contest's header, the entrant's details, a section per
-// theme, and the sticky bar with the upload action.
+// theme, and the sticky bar with the upload action, or for an entry's edit
+// the save action.
 const ContestField: React.FC<ContestFieldProps> = ({
   contestId,
   contest,
@@ -47,6 +50,7 @@ const ContestField: React.FC<ContestFieldProps> = ({
   handleFilesAdd,
   handleSubmit,
   uploading,
+  editing = false,
 }) => {
   const { t } = useTranslation();
   const progressId = useId();
@@ -84,6 +88,7 @@ const ContestField: React.FC<ContestFieldProps> = ({
         contestId={contestId}
         title={contest.meta.title}
         endDate={contest.meta.endDate}
+        {...(editing && { heading: t('edit_entry') })}
       />
       {contest.meta.description && (
         <p className="upload-page__description body">
@@ -122,7 +127,7 @@ const ContestField: React.FC<ContestFieldProps> = ({
           </div>
         )}
         <ButtonBar
-          // Editing is not available yet; deleting is, until entries close.
+          // Entries can be edited and deleted until entries close.
           note={
             deadline.remaining !== null &&
             t('upload_bar_note', { date: deadline.date })
@@ -137,12 +142,12 @@ const ContestField: React.FC<ContestFieldProps> = ({
               aria-labelledby={progressId}
             >
               <span id={progressId} className="body">
-                {t('upload_uploading')}
+                {t(editing ? 'edit_saving' : 'upload_uploading')}
               </span>
             </div>
           ) : (
             <Button type="submit" variant="primary" size="large" block>
-              {t('upload')}
+              {t(editing ? 'save_changes' : 'upload')}
             </Button>
           )}
         </ButtonBar>

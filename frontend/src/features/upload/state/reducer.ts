@@ -1,13 +1,25 @@
 import { createSlice, isAnyOf, type PayloadAction } from '@reduxjs/toolkit';
 
-import { Contest } from '../../../shared/api/types';
-import { ContestMeta, ContestModel, ThemeModel } from '../models';
+import { Contest, SubmissionSet } from '../../../shared/api/types';
+import { AuthorModel, ContestMeta, ContestModel, ThemeModel } from '../models';
 
 import authorReducer, { authorUpdate } from './reducerAuthor';
 import { imageReading, imageStore } from './reducerImage';
+import { enteredAuthor, enteredThemes } from './editForm';
 import { submissionUpdate } from './reducerSubmission';
 import themeReducer, { themeInit } from './reducerTheme';
-import { getEmptyContest } from './utils';
+import { getEmptyAuthor, getEmptyContest } from './utils';
+
+// The entry an edit form changes: an author's entries in the form's contest,
+// saved through the author's newest submission set there.
+export interface EditTarget {
+  authorId: number;
+  setId: number;
+  // The entries as they were when the form opened. An edit saves the whole
+  // entry, so a form opened on entries that have changed since, in another
+  // tab for example, is another form.
+  version: string;
+}
 
 export interface UploadState {
   // The contest the form belongs to; null until it is opened for one.
@@ -20,6 +32,8 @@ export interface UploadState {
   uploadKey: string | null;
   // The form whose upload completed, for the view that showed it.
   uploadedKey: string | null;
+  // The entry the form edits; null for an upload form.
+  editing: EditTarget | null;
   contest: ContestModel;
   uploading: boolean;
 }
@@ -29,6 +43,7 @@ const initialState: UploadState = {
   owner: null,
   uploadKey: null,
   uploadedKey: null,
+  editing: null,
   contest: getEmptyContest(),
   uploading: false,
 };
@@ -59,6 +74,94 @@ const sameSubmissions = (kept: ThemeModel, fresh: ThemeModel): boolean =>
     );
   });
 
+const sameTarget = (
+  kept: EditTarget | null,
+  opened: EditTarget | null,
+): boolean =>
+  kept === null || opened === null
+    ? kept === opened
+    : kept.authorId === opened.authorId &&
+      kept.setId === opened.setId &&
+      kept.version === opened.version;
+
+// What the server last changed about the sets, their author and their
+// submissions; an edit changes the modification time of every submission it
+// keeps, and adds or removes ids.
+const entriesVersion = (sets: SubmissionSet[]): string =>
+  JSON.stringify(
+    [...sets]
+      .sort((a, b) => a.id - b.id)
+      .map((set) => [
+        set.id,
+        set.modified,
+        set.author.id,
+        set.author.modified,
+        set.submissions.map((submission) => [
+          submission.id,
+          submission.modified,
+          submission.files.map(({ id }) => id),
+        ]),
+      ]),
+  );
+
+interface OpenedForm {
+  contest: Contest;
+  owner: string;
+  uploadKey: string;
+  editing: EditTarget | null;
+  // What a new form starts with.
+  author: AuthorModel;
+  themes: ThemeModel[];
+}
+
+// The form opened for a contest and account, as an upload or as an edit of
+// one entry. The form is opened again after a forced re-login, for example;
+// it keeps what was entered for the same contest, account and purpose until
+// it is submitted. Another account on this device, another entry, or the
+// other purpose starts a new form.
+const openForm = (
+  state: UploadState,
+  { contest, owner, uploadKey, editing, author, themes }: OpenedForm,
+): UploadState => {
+  if (
+    state.contestId === contest.id &&
+    state.owner === owner &&
+    sameTarget(state.editing, editing)
+  ) {
+    // The contest may have changed since the form was opened; show its
+    // current fields and themes, keeping a theme's entries only while
+    // they still fit it.
+    return {
+      ...state,
+      contest: {
+        ...state.contest,
+        meta: contestMeta(contest),
+        themes: themes.map((fresh) => {
+          const kept = state.contest.themes.find(
+            (theme) => theme.meta.id === fresh.meta.id,
+          );
+          return kept && sameSubmissions(kept, fresh)
+            ? { ...kept, meta: fresh.meta }
+            : fresh;
+        }),
+      },
+    };
+  }
+  return {
+    ...initialState,
+    contestId: contest.id,
+    owner,
+    uploadKey,
+    editing,
+    contest: {
+      ...getEmptyContest(),
+      meta: contestMeta(contest),
+      author,
+      themes,
+    },
+  };
+};
+
 const uploadSlice = createSlice({
   name: 'upload',
   initialState,
@@ -76,39 +179,60 @@ const uploadSlice = createSlice({
         const themes = contest.themes.map((theme) =>
           themeReducer(undefined, themeInit(theme)),
         );
-        // The form is opened again after a forced re-login, for example; keep
-        // what was entered for the same contest and account until it is
-        // uploaded. Another account on this device starts an empty form.
-        if (state.contestId === contest.id && state.owner === owner) {
-          // The contest may have changed since the form was opened; show its
-          // current fields and themes, keeping a theme's entries only while
-          // they still fit it.
-          return {
-            ...state,
-            contest: {
-              ...state.contest,
-              meta: contestMeta(contest),
-              themes: themes.map((fresh) => {
-                const kept = state.contest.themes.find(
-                  (theme) => theme.meta.id === fresh.meta.id,
-                );
-                return kept && sameSubmissions(kept, fresh)
-                  ? { ...kept, meta: fresh.meta }
-                  : fresh;
-              }),
-            },
-          };
-        }
-        return {
-          ...initialState,
-          contestId: contest.id,
+        return openForm(state, {
+          contest,
           owner,
           uploadKey,
-          contest: { ...getEmptyContest(), meta: contestMeta(contest), themes },
-        };
+          editing: null,
+          author: getEmptyAuthor(),
+          themes,
+        });
       },
       prepare: (contest: Contest, owner: string) => ({
         payload: { contest, owner, uploadKey: crypto.randomUUID() },
+      }),
+    },
+    // Opens the form on an author's entries in the contest, given as all of
+    // the author's submission sets there.
+    uploadEdit: {
+      reducer: (
+        state,
+        action: PayloadAction<{
+          contest: Contest;
+          owner: string;
+          uploadKey: string;
+          sets: SubmissionSet[];
+        }>,
+      ) => {
+        const { contest, owner, uploadKey, sets } = action.payload;
+        const newest = sets.reduce<SubmissionSet | undefined>(
+          (found, set) => (found && found.id > set.id ? found : set),
+          undefined,
+        );
+        if (!newest) {
+          throw new Error('An edit form needs a submission set');
+        }
+        const themes = enteredThemes(
+          contest.themes.map((theme) =>
+            themeReducer(undefined, themeInit(theme)),
+          ),
+          sets.flatMap(({ submissions }) => submissions),
+        );
+        return openForm(state, {
+          contest,
+          owner,
+          uploadKey,
+          editing: {
+            authorId: newest.author.id,
+            setId: newest.id,
+            version: entriesVersion(sets),
+          },
+          author: enteredAuthor(newest.author),
+          themes,
+        });
+      },
+      prepare: (contest: Contest, owner: string, sets: SubmissionSet[]) => ({
+        payload: { contest, owner, uploadKey: crypto.randomUUID(), sets },
       }),
     },
     uploadSetContest: (state, action: PayloadAction<ContestModel>) => ({
@@ -157,6 +281,7 @@ const uploadSlice = createSlice({
 
 export const {
   uploadInit,
+  uploadEdit,
   uploadSetContest,
   uploadReset,
   uploadComplete,

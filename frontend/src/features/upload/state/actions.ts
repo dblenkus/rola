@@ -14,8 +14,9 @@ import {
   loadToken,
   rejectToken,
 } from '../../../shared/api/token';
+import { hasPhoto } from '../utils/image';
 import imageReader from '../utils/imageReader';
-import upload, { SessionChanged } from '../utils/upload';
+import upload, { saveEdit, SessionChanged } from '../utils/upload';
 import validate from '../utils/validate';
 
 import {
@@ -30,6 +31,7 @@ import type { ImageSize } from '../models';
 
 export {
   uploadComplete,
+  uploadEdit,
   uploadInit,
   uploadReset,
   uploadSetContest,
@@ -46,10 +48,10 @@ export { themeInit } from './reducerTheme';
 // starts only with a session that should outlast it.
 const uploadSessionMargin = 60 * 60_000;
 
-// Resolves to whether the photographs were uploaded.
+// Resolves to whether the form was uploaded, or for an edit form saved.
 export const uploadSubmit =
   (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
-    const { contest, uploadKey } = getState().upload;
+    const { contest, uploadKey, editing } = getState().upload;
     if (uploadKey === null) {
       throw new Error('No upload form is open');
     }
@@ -82,6 +84,14 @@ export const uploadSubmit =
         }
         return false;
       }
+      if (editing) {
+        await saveEdit(contest, session, editing.setId);
+        if (current()) {
+          dispatch(uploadComplete(uploadKey));
+        }
+        dispatch(addNotificationSuccess(i18n.t('edit_saved')));
+        return true;
+      }
       const alreadyStored = await upload(contest, session, uploadKey);
       if (current()) {
         dispatch(uploadComplete(uploadKey));
@@ -108,16 +118,19 @@ export const uploadSubmit =
         throw error;
       }
       // The server checks the contest's entry window when the submission
-      // set is created, and the contest may have closed since the form opened.
+      // set is created or edited, and the contest may have closed since the
+      // form opened.
+      const entryUrl = editing
+        ? `/submission-sets/${editing.setId}`
+        : '/submission-sets';
       const closed =
-        error.config?.url === '/submission-sets' &&
-        error.response?.status === 403;
+        error.config?.url === entryUrl && error.response?.status === 403;
+      let message = 'upload_failed';
+      if (closed) {
+        message = editing ? 'edit_contest_closed' : 'upload_contest_closed';
+      }
       if (current()) {
-        dispatch(
-          addNotificationError(
-            i18n.t(closed ? 'upload_contest_closed' : 'upload_failed'),
-          ),
-        );
+        dispatch(addNotificationError(i18n.t(message)));
       }
       return false;
     } finally {
@@ -215,7 +228,7 @@ export const themeFilesAdd =
       images.map((image) => ({
         submissionId: meta.id,
         imageId: image.meta.id,
-        taken: image.file !== undefined || image.reading === true,
+        taken: hasPhoto(image) || image.reading === true,
       })),
     );
     const start = from

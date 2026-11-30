@@ -704,7 +704,7 @@ describe('submit bar', () => {
     );
     expect(
       screen.getByText(
-        `You can delete your entry under Edit submissions until`,
+        `You can edit or delete your entry under Edit submissions until`,
         { exact: false },
       ),
     ).toBeInTheDocument();

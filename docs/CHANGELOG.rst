@@ -451,6 +451,13 @@ Interface changes
   file name, unless the entrant wrote one or the name is one a camera or
   app gave, such as ``IMG_1234.jpg``. A title taken from the file name
   changes with the photograph.
+* Entrants edit their entries while the contest accepts entries: Edit on
+  the Edit submissions page opens a form like the upload form with the
+  author's details, titles, descriptions and photographs filled in, where
+  a photograph can be changed or removed and new ones added. "Save changes"
+  saves the author's whole entry in the contest and returns to the list.
+  Edit used to be unavailable, with a note to delete the entry and upload it
+  again.
 * Results mark awards with an award mark and the award's name instead of
   gold, silver and bronze row backgrounds, and accepted entries with a check
   and the word. Only an accepted entry's title is a link; whole rows are no

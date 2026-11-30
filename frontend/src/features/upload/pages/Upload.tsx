@@ -84,6 +84,7 @@ class UploadView extends React.Component<UploadViewProps, UploadViewState> {
     const { account, match, uploadedKey } = this.props;
     const shown =
       prev.owner === account &&
+      prev.editing === null &&
       prev.contestId === Number(match.params.contestId);
     if (shown && prev.uploadKey !== null && uploadedKey === prev.uploadKey) {
       this.props.onUploaded();
@@ -115,9 +116,12 @@ class UploadView extends React.Component<UploadViewProps, UploadViewState> {
       handleSubmit,
       uploading,
     } = this.props;
-    // Until this contest loads, the store holds an empty form or another
-    // contest's, which must not be shown or submitted here.
-    if (contestId !== Number(this.props.match.params.contestId))
+    // Until this contest loads, the store holds an empty form, another
+    // contest's, or an edit form, which must not be shown or submitted here.
+    if (
+      contestId !== Number(this.props.match.params.contestId) ||
+      this.props.editing !== null
+    )
       return (
         <Waiting>
           <LoadingProgress />

@@ -36,7 +36,8 @@ const imageSlice = createSlice({
         const { file, url, errors, size } = action.payload;
         // The size belongs to the photograph it was measured on, so a choice
         // without one (a removal, an unreadable file) clears it. The choice
-        // ends the read that the slot showed.
+        // ends the read that the slot showed, and replaces or removes an
+        // entered photograph.
         return {
           meta: { ...state.meta, isChanged: true },
           file,

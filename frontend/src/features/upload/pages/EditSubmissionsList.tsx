@@ -22,7 +22,6 @@ import fetchAll from '../../../shared/api/fetchAll';
 import groupBy from '../../../shared/utils/groupBy';
 import { getActiveContests } from '../../contests';
 import { deleteSubmission, getSubmissionsByContest } from '../api';
-import './EditSubmissionsList.css';
 
 type EditSubmissionListProps = WithTranslation;
 
@@ -56,9 +55,6 @@ class EditSubmissionsList extends React.Component<
     showDialog: false,
     pendingSubmissions: [],
   };
-
-  // The class has no useId; one list is on screen at a time.
-  editReasonId = 'upload-edit-unavailable';
 
   async fetchSubmissions() {
     this.setState({ error: null });
@@ -211,14 +207,10 @@ class EditSubmissionsList extends React.Component<
                 </TableCell>
                 <TableCell align="end">
                   <ButtonRow>
-                    {/* Editing is not available yet. A locked button would
-                        put its reason in every row; the line under the
-                        table states it once. */}
                     <Button
                       variant="quiet"
                       size="dense"
-                      inert
-                      aria-describedby={this.editReasonId}
+                      to={`/contest/${group.contest.id}/entries/${group.author.id}/edit`}
                     >
                       {t('edit')}
                     </Button>
@@ -234,9 +226,6 @@ class EditSubmissionsList extends React.Component<
             ))}
           </TableBody>
         </Table>
-        <p id={this.editReasonId} className="upload-submissions__note small">
-          {t('upload_edit_unavailable')}
-        </p>
         <ConfirmDialog
           open={this.state.showDialog}
           title={t('delete_confirmation_title')}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Dialog, Heading, Modal } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 
@@ -14,8 +14,11 @@ export interface PhotoPreviewProps {
   title: string;
   src: string;
   alt: string;
+  // Measured from the shown photograph when not given, as for an entered
+  // photograph.
   size: ImageSize | undefined;
-  fileName: string;
+  // A chosen file's name; an entered photograph's name is the server's.
+  fileName?: string | undefined;
   // Called on Close, Escape and a press outside the dialog.
   onClose: () => void;
   // Called after the dialog closes, so focus is back on the slot.
@@ -24,7 +27,7 @@ export interface PhotoPreviewProps {
 }
 
 // A slot's photograph whole, as large as the window allows, with its pixel
-// size and file name and the slot's actions. Focus moves into the dialog and
+// size, the chosen file's name and the slot's actions. Focus moves into the dialog and
 // returns to the slot when it closes.
 const PhotoPreview: React.FC<PhotoPreviewProps> = ({
   open,
@@ -38,6 +41,18 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({
   onRemove,
 }) => {
   const { t } = useTranslation();
+  const [measured, setMeasured] = useState<{
+    src: string;
+    size: ImageSize;
+  } | null>(null);
+  const shownSize = size ?? (measured?.src === src ? measured.size : undefined);
+
+  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>): void => {
+    const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
+    if (width > 0 && height > 0) {
+      setMeasured({ src, size: { width, height } });
+    }
+  };
 
   // The file picker opens from the press, which browsers require.
   const handleChange = (): void => {
@@ -58,19 +73,28 @@ const PhotoPreview: React.FC<PhotoPreviewProps> = ({
             {title}
           </Heading>
           <div className="upload-preview__well">
-            <img className="upload-preview__photo" src={src} alt={alt} />
+            <img
+              className="upload-preview__photo"
+              src={src}
+              alt={alt}
+              onLoad={handleLoad}
+            />
           </div>
-          <p className="upload-preview__tech mono-label">
-            {size && (
-              <span>
-                {t('upload_pixel_size', {
-                  width: size.width,
-                  height: size.height,
-                })}
-              </span>
-            )}
-            <span className="upload-preview__name">{fileName}</span>
-          </p>
+          {(shownSize !== undefined || fileName !== undefined) && (
+            <p className="upload-preview__tech mono-label">
+              {shownSize && (
+                <span>
+                  {t('upload_pixel_size', {
+                    width: shownSize.width,
+                    height: shownSize.height,
+                  })}
+                </span>
+              )}
+              {fileName !== undefined && (
+                <span className="upload-preview__name">{fileName}</span>
+              )}
+            </p>
+          )}
           <ButtonRow>
             <Button onPress={handleChange}>{t('change')}</Button>
             <Button variant="quiet" onPress={handleRemove}>
