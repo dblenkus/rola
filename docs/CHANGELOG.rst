@@ -444,6 +444,14 @@ Interface changes
   validation, notifications and several page texts that were in English
   only are translated, and the page's ``lang`` follows the chosen language,
   so screen readers pronounce Slovenian text as Slovenian.
+* A language chosen in the header is kept in the browser and, when signed
+  in, saved to the account; after a login every device shows the account's
+  language, also over a choice made while signed out. Until a language is
+  chosen, the interface follows the browser's languages, also when they
+  change. The ``lang`` query parameter and cookie no longer choose the
+  language. A language that an earlier version kept in the browser becomes
+  the account's language at the next login; signed out, the interface
+  follows the browser until a language is chosen again.
 * Pages have main, banner and navigation landmarks, a skip link and one
   ``h1``, and focus moves to the main content after navigation.
 * An API request without an answer fails after 30 seconds with its own

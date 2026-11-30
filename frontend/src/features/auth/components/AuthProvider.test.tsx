@@ -2,14 +2,29 @@ import { useContext } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import type { InternalAxiosRequestConfig } from 'axios';
+import i18n, { startLanguage } from '../../../app/i18n/config';
+import {
+  followLanguageChoice,
+  isLanguage,
+  storeLanguage,
+} from '../../../app/i18n/languageChoice';
 import { onUnexpectedFailure } from '../../../shared/api/client';
 import { loadToken } from '../../../shared/api/token';
 import type { CurrentUser } from '../../../shared/api/types';
 import {
   blockStorage,
   httpError,
+  networkError,
   serveApi,
   withStatus,
 } from '../../../test/api';
@@ -26,6 +41,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  localStorage.clear();
+  // No language choice, and jsdom's English again.
+  followLanguageChoice(undefined);
 });
 
 function Session() {
@@ -466,5 +484,220 @@ describe('the signed-in account', () => {
     expect(screen.getByText('Status: failed')).toBeInTheDocument();
     expect(screen.queryByText(/^Account:/)).not.toBeInTheDocument();
     expect(unexpected).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the account's language", () => {
+  // Answers the account with the given language, and each language save with
+  // the account as it is saved.
+  function serveAccount(language: CurrentUser['language']) {
+    const saves: unknown[] = [];
+    serveApi({
+      'POST /tokens': () => withStatus(201, token),
+      'GET /users/current': () => account({ language }),
+      'PATCH /users/current': (config) => {
+        const body: unknown = JSON.parse(String(config.data));
+        saves.push({
+          authorization: config.headers.get('Authorization'),
+          body,
+        });
+        const saved =
+          typeof body === 'object' && body !== null && 'language' in body
+            ? body.language
+            : undefined;
+        return account({ language: isLanguage(saved) ? saved : null });
+      },
+    });
+    return saves;
+  }
+
+  it('applies at login, over a choice made while signed out', async () => {
+    const saves = serveAccount('sl');
+    storeLanguage('en');
+    const user = userEvent.setup();
+    renderAccount();
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await vi.waitFor(() => expect(i18n.resolvedLanguage).toBe('sl'));
+    expect(document.documentElement.lang).toBe('sl');
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    expect(saves).toEqual([]);
+  });
+
+  it('applies when a session loads again', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const saves = serveAccount('sl');
+    renderAccount();
+    await vi.waitFor(() => expect(i18n.resolvedLanguage).toBe('sl'));
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    expect(saves).toEqual([]);
+  });
+
+  it('is stored when the interface already shows it', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    serveAccount('en');
+    renderAccount();
+    await vi.waitFor(() =>
+      expect(localStorage.getItem('rola.language')).toBe('en'),
+    );
+    expect(i18n.resolvedLanguage).toBe('en');
+  });
+
+  it('is saved once from the interface when the account has none', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    storeLanguage('sl');
+    const saves = serveAccount(null);
+    renderAccount();
+    await vi.waitFor(() =>
+      expect(saves).toEqual([
+        { authorization: 'Bearer example-token', body: { language: 'sl' } },
+      ]),
+    );
+    expect(await screen.findByText('Status: ready')).toBeInTheDocument();
+    expect(i18n.resolvedLanguage).toBe('sl');
+    expect(saves).toHaveLength(1);
+  });
+
+  it('is saved as an earlier version stored it when the account has none', async () => {
+    onTestFinished(() => {
+      // Forgets the legacy language: storage no longer holds it.
+      startLanguage()();
+    });
+    localStorage.setItem('lang', 'sl');
+    startLanguage()();
+    expect(localStorage.getItem('lang')).toBeNull();
+    localStorage.setItem('token', JSON.stringify(session));
+    const saves = serveAccount(null);
+    renderAccount();
+    await vi.waitFor(() =>
+      expect(saves).toEqual([
+        { authorization: 'Bearer example-token', body: { language: 'sl' } },
+      ]),
+    );
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    expect(i18n.resolvedLanguage).toBe('sl');
+  });
+
+  it('is saved as the browser shows it when nothing was chosen', async () => {
+    const saves = serveAccount(null);
+    const user = userEvent.setup();
+    renderAccount();
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    await vi.waitFor(() =>
+      expect(saves).toEqual([
+        { authorization: 'Bearer example-token', body: { language: 'en' } },
+      ]),
+    );
+    expect(i18n.resolvedLanguage).toBe('en');
+  });
+});
+
+describe('a language chosen while the account loads', () => {
+  it('is kept over the answer to a request sent before it', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { answer } = heldAccounts({
+      'Bearer example-token': account({ language: 'en' }),
+    });
+    renderAccount();
+    // Another tab saves a click while this tab's request is out, and this
+    // tab follows it.
+    storeLanguage('sl');
+    await answer(0);
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    expect(i18n.resolvedLanguage).toBe('sl');
+  });
+
+  it('is kept when a new session of the account starts', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    const { answer } = heldAccounts({
+      'Bearer example-token': account({ language: 'sl' }),
+      'Bearer again-token': account({ language: 'en' }),
+    });
+    renderAccount();
+    await answer(0);
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    // A click in another tab, then a login there: the new session keeps the
+    // loaded account until its own answer arrives.
+    storeLanguage('en');
+    signInElsewhere('again-token', 'user@example.com');
+    expect(screen.getByText('Status: ready')).toBeInTheDocument();
+    expect(localStorage.getItem('rola.language')).toBe('en');
+    expect(i18n.resolvedLanguage).toBe('en');
+    await answer(1);
+    expect(localStorage.getItem('rola.language')).toBe('en');
+  });
+});
+
+describe('a click whose save failed', () => {
+  function Choose() {
+    const { saveLanguage } = useContext(userContext);
+    return (
+      <button
+        onClick={() => {
+          storeLanguage('sl');
+          saveLanguage('sl');
+        }}
+      >
+        Slovenian
+      </button>
+    );
+  }
+
+  it('is saved again when the account loads next', async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    onUnexpectedFailure(vi.fn());
+    const saves: unknown[] = [];
+    let fail = true;
+    serveApi({
+      'GET /users/current': () => account({ language: 'en' }),
+      'PATCH /users/current': (config) => {
+        saves.push(JSON.parse(String(config.data)));
+        if (fail) throw networkError(config);
+        return account({ language: 'sl' });
+      },
+    });
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AuthProvider>
+        <Account />
+        <Choose />
+      </AuthProvider>,
+    );
+    expect(await screen.findByText('Status: ready')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Slovenian' }));
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    unmount();
+
+    // The page loads again, and the account still has the older language.
+    fail = false;
+    renderAccount();
+    await vi.waitFor(() => expect(saves).toHaveLength(2));
+    expect(saves[1]).toEqual({ language: 'sl' });
+    expect(localStorage.getItem('rola.language')).toBe('sl');
+    expect(i18n.resolvedLanguage).toBe('sl');
+    await vi.waitFor(() =>
+      expect(localStorage.getItem('rola.language.unsaved')).toBeNull(),
+    );
+  });
+
+  it("gives way to another account's language", async () => {
+    localStorage.setItem('token', JSON.stringify(session));
+    localStorage.setItem('rola.language.unsaved', 'other@example.com');
+    storeLanguage('en');
+    const saves: unknown[] = [];
+    serveApi({
+      'GET /users/current': () => account({ language: 'sl' }),
+      'PATCH /users/current': (config) => {
+        saves.push(config.data);
+        return account({ language: 'sl' });
+      },
+    });
+    renderAccount();
+    expect(await screen.findByText('Status: ready')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(localStorage.getItem('rola.language')).toBe('sl'),
+    );
+    expect(localStorage.getItem('rola.language.unsaved')).toBeNull();
+    expect(saves).toEqual([]);
   });
 });
