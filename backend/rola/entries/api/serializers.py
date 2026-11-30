@@ -1,5 +1,7 @@
 """Serialize authors, photographs, submissions and submission sets."""
 
+from typing import Any
+
 from rest_framework import serializers
 
 from rola.common.ids import ID_RANGE
@@ -106,10 +108,15 @@ class SubmissionSetSerializer(BaseSerializer):
         fields = BaseSerializer.Meta.fields + ["submissions", "author", "contest"]
 
 
-def _id_field() -> serializers.IntegerField:
-    """Return a field for an id, refusing values the databases cannot store."""
+def _id_field(*, required: bool = True) -> serializers.IntegerField:
+    """Return a field for an id, refusing values the databases cannot store.
+
+    :param required: Whether the id must be given.
+    """
     return serializers.IntegerField(
-        min_value=ID_RANGE["min_value"], max_value=ID_RANGE["max_value"]
+        required=required,
+        min_value=ID_RANGE["min_value"],
+        max_value=ID_RANGE["max_value"],
     )
 
 
@@ -155,3 +162,34 @@ class SubmissionSetCreateSerializer(serializers.Serializer[None]):
             raise serializers.ValidationError(
                 "Author must exist and belong to you."
             ) from error
+
+
+class SubmissionEditSerializer(serializers.ModelSerializer[Submission]):
+    """One submission of an edited entry, with its theme and photographs as ids.
+
+    An entered submission names its ``id``; a new one leaves it out.
+    """
+
+    id = _id_field(required=False)
+    files = serializers.ListField(child=_id_field(), allow_empty=False)
+
+    class Meta:
+        """Serializer configuration."""
+
+        model = Submission
+        fields = ["id", "theme", "title", "description", "files"]
+
+
+class SubmissionSetEditSerializer(serializers.Serializer[None]):
+    """An edited entry: the author's details and all of the author's submissions.
+
+    The submissions are the author's whole entry in the set's contest, across
+    all of the author's sets there; those it leaves out are deleted.
+    """
+
+    author = AuthorSerializer()
+    submissions = SubmissionEditSerializer(many=True, allow_empty=False)
+
+    def validate_author(self, value: dict[str, Any]) -> dict[str, Any]:
+        """Leave out the account, which an author keeps."""
+        return {name: field for name, field in value.items() if name != "user"}

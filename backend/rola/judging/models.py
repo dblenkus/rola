@@ -6,10 +6,12 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.dispatch import receiver
 
 from rola.common.models import BaseModel
 from rola.contests.models import Contest, Organizer, Theme
 from rola.entries.models import Author, Submission
+from rola.entries.signals import photographs_replaced
 
 #: Why an account that organizes a contest cannot judge it.
 ORGANIZER_CANNOT_JUDGE = "An organizer of this contest cannot also judge it."
@@ -141,3 +143,17 @@ class AuthorReward(BaseModel):
     )
 
     label = models.CharField(max_length=100)
+
+
+@receiver(photographs_replaced)
+def forget_replaced_photographs(
+    sender: type[Submission], submission_ids: list[int], **kwargs: Any
+) -> None:
+    """Delete the ratings and rewards of submissions whose photographs changed.
+
+    They judged the photographs that the submission held before, so they
+    must not carry over to the new ones. The entries app cannot import
+    this one, so it sends the signal inside the edit's transaction.
+    """
+    Rating.objects.filter(submission__in=submission_ids).delete()
+    SubmissionReward.objects.filter(submission__in=submission_ids).delete()

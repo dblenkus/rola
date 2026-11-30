@@ -59,6 +59,9 @@ Entries
 .. automodule:: rola.entries.services
    :members:
 
+.. automodule:: rola.entries.signals
+   :members:
+
 .. automodule:: rola.entries.photos
    :members:
 

@@ -219,6 +219,28 @@ API changes
   upload. A key that is not a UUID answers 400. A retry after a lost
   response used to enter the submissions again and send a second
   confirmation email.
+* ``PUT /api/v1/submission-sets/{id}`` replaces the entries of the set's
+  author in its contest, across all of that author's sets there, and
+  answers 200 with the set as ``GET /api/v1/submission-sets/{id}`` answers
+  it. The body is ``author``, the author's details as ``POST /api/v1/authors``
+  takes them, and ``submissions``, a non-empty list of
+  ``SubmissionEditRequest`` items with ``theme``, ``title``, ``description``
+  and ``files``, and the ``id`` of an entered submission. An entered
+  submission keeps its theme and creation date; one without ``id`` is
+  created in a theme of the contest and added to the set; entered
+  submissions and photographs that the body leaves out are deleted, with
+  their ratings and rewards. A photograph is one of the author's entered
+  ones, which may move to another submission, or one of the requester's
+  unattached uploads. A kept submission whose photographs change loses its
+  ratings and reward. The author's details change in place, or, when the
+  author has entries in another contest, in a copy that this contest's
+  entries move to. The edit sends no email and leaves payments as they are.
+  Only the set's own account may edit it: another account's set answers 404,
+  also to the contest's organizers and to superusers. A closed contest
+  answers 403, and a changed theme, a theme of another contest, an
+  unavailable or repeated photograph, a submission outside the entry and
+  more than a theme's ``max_photos`` photographs answer 400. ``PATCH``
+  answers 405.
 * An upload's author and photographs must belong to the requester, and a
   photograph can belong to only one submission. Such requests answer 400.
 * Every error on a submission's ``files`` is a list of messages, as on the

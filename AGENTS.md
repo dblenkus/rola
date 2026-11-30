@@ -31,8 +31,9 @@ configuration:
   `api/permissions.py` (`ContestPermission`: who writes a contest).
 - `entries/`: what an entrant submits: Author, SubmissionSet, Submission and
   File (a photograph), with `photos.py` (validation, metadata stripping,
-  thumbnails, file names), `archive.py` (the contest download) and
-  `services.py` (the upload rules).
+  thumbnails, file names), `archive.py` (the contest download),
+  `services.py` (the upload and edit rules) and `signals.py` (what the
+  later apps handle, as judging does an edit's replaced photographs).
 - `payments/`: payments, `PAID_SUBMISSION`, the one "paid submission"
   filter, and `services.py` (setting a payment).
 - `judging/`: judges, ratings, theme results and rewards, with `services.py`

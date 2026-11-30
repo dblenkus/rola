@@ -46,6 +46,9 @@ apps before it in the order ``common``, ``accounts``, ``contests``,
 ``entries``, ``payments``, ``judging``, ``reports``, and ``config`` composes
 them. Where an earlier app needs a rule of a later one, the later app adds
 it: ``entries`` registers the contest admin with the contest download.
+Where an earlier app's change must reach a later app's data, the earlier app
+sends a signal that the later app handles: ``judging`` deletes the ratings and
+reward of a submission whose photographs an edit replaced.
 
 Each app has the same shape. ``models.py`` holds the models and a query set
 whose methods name the rules about which rows qualify, such as the contests

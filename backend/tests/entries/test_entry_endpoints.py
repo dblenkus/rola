@@ -384,7 +384,6 @@ def test_removed_entries_paths_are_not_served(world, method, path):
         ("get", "/api/v1/submissions/{submission}"),
         ("put", "/api/v1/submissions/{submission}"),
         ("patch", "/api/v1/submissions/{submission}"),
-        ("put", "/api/v1/submission-sets/{set}"),
         ("patch", "/api/v1/submission-sets/{set}"),
     ],
 )
@@ -403,7 +402,7 @@ def test_removed_entries_methods_are_not_allowed(world, method, path):
     assert item.title == "Original"
 
 
-def test_entries_operations_are_the_eight_in_use(schema):
+def test_entries_operations_are_the_nine_in_use(schema):
     operations = entries_operations(schema["paths"])
 
     assert set(operations) == {
@@ -414,6 +413,7 @@ def test_entries_operations_are_the_eight_in_use(schema):
         ("/api/v1/submission-sets", "post"),
         ("/api/v1/submission-sets", "get"),
         ("/api/v1/submission-sets/{id}", "get"),
+        ("/api/v1/submission-sets/{id}", "put"),
         ("/api/v1/submission-sets/{id}", "delete"),
     }
     assert query_parameters(operations["/api/v1/submissions", "get"]) == {
@@ -440,6 +440,7 @@ def test_entries_operations_are_the_eight_in_use(schema):
         ("/api/v1/submission-sets", "post"): ref("SubmissionSet"),
         ("/api/v1/submission-sets", "get"): ref("PaginatedSubmissionSetList"),
         ("/api/v1/submission-sets/{id}", "get"): ref("SubmissionSet"),
+        ("/api/v1/submission-sets/{id}", "put"): ref("SubmissionSet"),
     }
 
 
@@ -458,6 +459,18 @@ def test_an_upload_declares_its_body_answers_and_key(schema):
     assert key["name"] == "Idempotency-Key"
     assert key["schema"] == {"type": "string", "format": "uuid"}
     assert key.get("required", False) is False
+
+
+def test_an_edit_declares_its_body_and_answer(schema):
+    edit = schema["paths"]["/api/v1/submission-sets/{id}"]["put"]
+
+    assert edit["requestBody"]["content"] == {
+        "application/json": {"schema": ref("SubmissionSetEditRequest")}
+    }
+    assert edit["requestBody"]["required"] is True
+    assert {
+        status: json_schema(response) for status, response in edit["responses"].items()
+    } == {"200": ref("SubmissionSet")}
 
 
 def test_entries_components_have_their_names_and_shapes(schema):
@@ -484,6 +497,25 @@ def test_entries_components_have_their_names_and_shapes(schema):
     assert item["properties"]["theme"] == {"type": "integer"}
     assert item["properties"]["files"] == {"type": "array", "items": some_id}
     assert sorted(item["required"]) == ["files", "theme"]
+
+    edit_body = components["SubmissionSetEditRequest"]
+    assert edit_body["properties"] == {
+        "author": ref("AuthorRequest"),
+        "submissions": {"type": "array", "items": ref("SubmissionEditRequest")},
+    }
+    assert sorted(edit_body["required"]) == ["author", "submissions"]
+    edited = components["SubmissionEditRequest"]
+    assert set(edited["properties"]) == {
+        "id",
+        "theme",
+        "title",
+        "description",
+        "files",
+    }
+    assert edited["properties"]["id"] == some_id
+    assert edited["properties"]["theme"] == {"type": "integer"}
+    assert edited["properties"]["files"] == {"type": "array", "items": some_id}
+    assert sorted(edited["required"]) == ["files", "theme"]
 
     submission = components["Submission"]["properties"]
     assert list(submission) == [
