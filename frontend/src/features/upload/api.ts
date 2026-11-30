@@ -15,6 +15,8 @@ import { apiClient } from '../../shared/api/client';
 type AuthorCreatePayload = components['schemas']['AuthorRequest'];
 export type SubmissionSetCreatePayload =
   components['schemas']['SubmissionSetCreateRequest'];
+export type SubmissionSetEditPayload =
+  components['schemas']['SubmissionSetEditRequest'];
 
 export function createAuthor(
   user: AuthorCreatePayload,
@@ -94,4 +96,30 @@ export function getSubmissionsByContest(
   contentId: number,
 ): AxiosPromise<PaginatedResponse<Submission>> {
   return apiClient.get('/submissions', { params: { contest: contentId } });
+}
+
+// Replaces the author's whole entry in the set's contest, across all of the
+// author's sets there: what the payload leaves out is deleted.
+export function editSubmissionSet(
+  setId: number,
+  entry: SubmissionSetEditPayload,
+  authorization?: string,
+): AxiosPromise<SubmissionSet> {
+  return apiClient.put(
+    `/submission-sets/${setId}`,
+    entry,
+    authorization === undefined
+      ? {}
+      : { headers: { Authorization: authorization } },
+  );
+}
+
+// The requester's submission sets of an author in a contest, a page at a time.
+export function getAuthorSubmissionSets(
+  contestId: number,
+  authorId: number,
+): AxiosPromise<PaginatedResponse<SubmissionSet>> {
+  return apiClient.get('/submission-sets', {
+    params: { contest: contestId, author: authorId },
+  });
 }

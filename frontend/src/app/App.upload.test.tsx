@@ -6,7 +6,7 @@ import store from './store';
 import { deleteMessage } from '../features/notifications/state/actions';
 import { httpError, page, serveApi, signIn, withStatus } from '../test/api';
 import { open } from '../test/app';
-import { author, contest, submission } from '../test/fixtures';
+import { author, contest, submission, submissionSet } from '../test/fixtures';
 
 beforeEach(() => {
   localStorage.clear();
@@ -120,6 +120,33 @@ describe('submissions edit list', () => {
       [contest.title, 'Ana Novak', '1', '1', 'EditDelete'],
       [contest.title, 'Mia Zupan', '2', '3', 'EditDelete'],
     ]);
+  });
+
+  it("opens the edit form of a row's entry from its Edit link", async () => {
+    signIn();
+    serveApi({
+      'GET /contests': () => page([contest]),
+      'GET /contests/1': () => contest,
+      'GET /submissions': () => page([submission(11, 'Forest')]),
+      'GET /submission-sets': () => page([submissionSet]),
+    });
+    const user = userEvent.setup();
+    open('/user/submissions');
+    const row = await screen.findByRole('row', { name: /Ana Novak/ });
+    await user.click(within(row).getByRole('link', { name: 'Edit' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Save changes' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe(
+      `/contest/${contest.id}/entries/${author.id}/edit`,
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Edit entry' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Title of photo 01' }),
+    ).toHaveValue('Autumn trees');
   });
 
   it('reloads the list for another account that signs in from another tab', async () => {

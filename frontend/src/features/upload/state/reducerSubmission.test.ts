@@ -110,3 +110,79 @@ it('changes or clears a title the file name gave with the photograph', () => {
 it('leaves the title of a series to the entrant', () => {
   expect(choose(openSubmission(true), 'harbour_at_dawn.jpg').title).toBe('');
 });
+
+// A submission as an edit form opens it, with an entered photograph.
+const enteredSubmission = (title: string): SubmissionModel => {
+  const submission = openSubmission(false);
+  const [image] = submission.images;
+  if (!image) {
+    throw new Error('The submission has no slot');
+  }
+  return {
+    ...submission,
+    title,
+    images: [
+      {
+        ...image,
+        stored: {
+          id: 21,
+          url: 'https://media.example/21.jpg',
+          thumbnail: null,
+        },
+      },
+      ...submission.images.slice(1),
+    ],
+    meta: { ...submission.meta, serverId: 11, titleRequired: true },
+  };
+};
+
+it('keeps the title of an entered photograph that a new file replaces', () => {
+  const submission = choose(
+    enteredSubmission('Morning boats'),
+    'harbour_at_dawn.jpg',
+  );
+  expect(submission.title).toBe('Morning boats');
+  expect(submission.images[0]?.stored).toBeUndefined();
+});
+
+it('clears the texts of a removed entered photograph', () => {
+  const submission = choose(
+    { ...enteredSubmission('Morning boats'), description: 'At dawn' },
+    undefined,
+  );
+  expect(submission.title).toBe('');
+  expect(submission.description).toBe('');
+  expect(submission.images[0]?.stored).toBeUndefined();
+  expect(required(submission)).toEqual({ title: false, description: false });
+});
+
+it('keeps the texts of a series when an entered photograph is removed', () => {
+  const series = openSubmission(true);
+  const [first, second] = series.images;
+  if (!first || !second) {
+    throw new Error('The series has no two slots');
+  }
+  const stored = (id: number) => ({
+    id,
+    url: `https://media.example/${id}.jpg`,
+    thumbnail: null,
+  });
+  const entered: SubmissionModel = {
+    ...series,
+    title: 'Harbour',
+    description: 'Boats leaving',
+    images: [
+      { ...first, stored: stored(21) },
+      { ...second, stored: stored(22) },
+    ],
+    meta: { ...series.meta, serverId: 11 },
+  };
+  const submission = choose(entered, undefined);
+  expect(submission.title).toBe('Harbour');
+  expect(submission.description).toBe('Boats leaving');
+});
+
+it('counts an entered photograph as a photograph that needs a title', () => {
+  const submission = type(enteredSubmission('Morning boats'), 'title', '');
+  expect(required(submission)).toEqual({ title: true, description: false });
+});

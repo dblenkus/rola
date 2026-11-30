@@ -65,6 +65,8 @@ const validateImage = async (image: ImageModel): Promise<ImageModel> => {
     errors: { file: fileError, hasError: !!fileError },
   });
 
+  // An entered photograph passed the server's checks; only a chosen file is
+  // checked here.
   const { file } = image;
   if (file) {
     const problem = fileProblem(file);

@@ -30,13 +30,23 @@ export interface SubmissionFieldProps {
 }
 
 // Whether a photograph is selected, read, and within the limits validation
-// checks on upload. The cards show their check mark only then.
-const imageAcceptable = ({ file, size, errors }: ImageModel): boolean =>
-  file !== undefined &&
-  size !== undefined &&
-  errors.file === null &&
-  fileProblem(file) === null &&
-  sizeProblem(size) === null;
+// checks on upload, or already entered: the server accepted it. The cards
+// show their check mark only then.
+const imageAcceptable = ({
+  file,
+  size,
+  stored,
+  errors,
+}: ImageModel): boolean => {
+  if (errors.file !== null) return false;
+  if (stored) return true;
+  return (
+    file !== undefined &&
+    size !== undefined &&
+    fileProblem(file) === null &&
+    sizeProblem(size) === null
+  );
+};
 
 // A submission's photograph cards. A single photograph's card holds its
 // title; a series lists its photographs, then one title and description for

@@ -22,10 +22,22 @@ export interface ImageSize {
   height: number;
 }
 
+// A photograph already entered, as the server stores it.
+export interface StoredPhoto {
+  id: number;
+  url: string;
+  thumbnail: string | null;
+}
+
 export interface ImageModel {
   meta: ImageMeta;
+  // A photograph chosen in this form, to upload.
   file: File | undefined;
+  // The preview of the chosen file; empty for a stored photograph.
   url: string;
+  // The entered photograph that an edit form opens with, until the slot
+  // takes another choice. A slot never holds both it and a file.
+  stored?: StoredPhoto;
   errors: ImageError;
   // Measured when the photograph is read; absent until then, and for a file
   // the browser cannot decode.
@@ -42,6 +54,9 @@ export interface SubmissionError {
 
 export interface SubmissionMeta {
   id: number;
+  // The entered submission that an edit form opens with; absent for one the
+  // edit adds.
+  serverId?: number;
   imageNumber: number;
   isChanged: boolean;
   isNew: boolean;

@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import '../../../app/i18n/config';
 import { page, serveApi, signIn } from '../../../test/api';
 import { open } from '../../../test/app';
-import { contest, submission } from '../../../test/fixtures';
+import { author, contest, submission } from '../../../test/fixtures';
 
 beforeEach(() => {
   localStorage.clear();
@@ -33,16 +33,14 @@ it('labels each cell with its column for the phone layout', async () => {
   ).toBeInTheDocument();
 });
 
-it('says once why an entry cannot be edited yet', async () => {
+it("links each row's Edit to the form of that author's entry", async () => {
   open('/user/submissions');
-  const edit = await screen.findByRole('button', { name: 'Edit' });
-  expect(edit).toHaveAttribute('aria-disabled', 'true');
-  expect(edit).toHaveAccessibleDescription(
-    'Editing an entry is not available yet. To change one, delete it and upload it again.',
+  const row = await screen.findByRole('row', { name: /Ana Novak/ });
+  expect(within(row).getByRole('link', { name: 'Edit' })).toHaveAttribute(
+    'href',
+    `/contest/${contest.id}/entries/${author.id}/edit`,
   );
   expect(
-    screen.getAllByText(
-      'Editing an entry is not available yet. To change one, delete it and upload it again.',
-    ),
-  ).toHaveLength(1);
+    screen.queryByText(/not available yet/, { exact: false }),
+  ).not.toBeInTheDocument();
 });

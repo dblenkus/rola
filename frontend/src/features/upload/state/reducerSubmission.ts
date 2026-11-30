@@ -8,6 +8,7 @@ import imageReducer, {
   imageStore,
 } from './reducerImage';
 import { titleFromFileName } from '../utils/fileTitle';
+import { anyImage } from '../utils/image';
 import { getEmptySubmission } from './utils';
 
 // The submission an action is for; the upload and theme reducers route the
@@ -25,16 +26,16 @@ interface RequiredFields {
 // A selected photograph needs a title, and a series needs both texts once it
 // has a photograph or either text. Derived from the whole submission so that
 // clearing one field cannot lift a requirement the rest of it sets.
-const requiredFields = ({
+export const requiredFields = ({
   meta,
   title,
   description,
   images,
 }: SubmissionModel): RequiredFields => {
-  const anyImage = images.some((image) => !!image.file);
+  const photographed = anyImage(images);
   return {
-    titleRequired: anyImage || (meta.isSeries && !!description),
-    descriptionRequired: meta.isSeries && (anyImage || !!title),
+    titleRequired: photographed || (meta.isSeries && !!description),
+    descriptionRequired: meta.isSeries && (photographed || !!title),
   };
 };
 
@@ -44,7 +45,9 @@ const nameTitle = (file: File | undefined): string | null =>
 // The title after a single photograph's slot takes a file, or is emptied.
 // The file name gives the title unless the entrant wrote one: a title the
 // slot's earlier file gave follows the file, so a changed or removed
-// photograph does not keep it. A series' one title is the entrant's.
+// photograph does not keep it. A series' one title is the entrant's, and so
+// is the title of an entered photograph that a new file replaces, as it has
+// no file name.
 const fileTitle = (
   { meta, title, images }: SubmissionModel,
   imageId: number,
@@ -105,16 +108,32 @@ const submissionSlice = createSlice({
           ? imageReducer(image, action)
           : image;
       });
-      const title = imageStore.match(action)
-        ? fileTitle(state, action.meta.imageId, action.payload.file)
-        : state.title;
-      const submission = { ...state, title, images };
+      // A single photograph's entered texts belong to its entered
+      // photograph, and go with it when the slot is emptied.
+      const enteredRemoved =
+        imageStore.match(action) &&
+        action.payload.file === undefined &&
+        !state.meta.isSeries &&
+        state.images.some(
+          (image) =>
+            image.meta.id === action.meta.imageId && image.stored !== undefined,
+        );
+      let { title, description } = state;
+      if (enteredRemoved) {
+        title = '';
+        description = '';
+      } else if (imageStore.match(action)) {
+        title = fileTitle(state, action.meta.imageId, action.payload.file);
+      }
+      const submission = { ...state, title, description, images };
       return {
         ...submission,
         meta: {
           ...state.meta,
           ...requiredFields(submission),
-          ...(title !== state.title && { isChanged: true }),
+          ...((title !== state.title || description !== state.description) && {
+            isChanged: true,
+          }),
         },
       };
     });
