@@ -1,7 +1,7 @@
-{% autoescape off %}Hello!
+{% load i18n %}{% autoescape off %}{% translate "Hello!" %}
 
-Welcome to {{ app_name }}.
+{% blocktranslate %}Your {{ app_name }} account is almost ready.{% endblocktranslate %}
 
-To activate your account, please follow the link below:
+{% translate "To activate it, follow the link below:" %}
 
 {{ url }}{% endautoescape %}

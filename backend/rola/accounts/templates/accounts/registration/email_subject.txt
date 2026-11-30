@@ -1,1 +1,1 @@
-{% autoescape off %}Welcome to {{ app_name }}{% endautoescape %}
+{% load i18n %}{% autoescape off %}{% blocktranslate %}{{ app_name }}: activate your account{% endblocktranslate %}{% endautoescape %}

@@ -10,7 +10,6 @@ from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from rola.accounts.models import Email
 from rola.contests.models import Theme
 from rola.entries.models import Author, File, Submission, SubmissionSet
 from tests.factories import (
@@ -145,10 +144,6 @@ def test_a_theme_accepts_at_most_its_max_photos_per_author(world):
 def test_a_repeated_upload_returns_the_existing_set(
     world, mailoutbox, django_capture_on_commit_callbacks
 ):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     key = str(uuid.uuid4())
     other_client = APIClient()
     other_client.force_authenticate(world.other)
@@ -198,10 +193,6 @@ def test_a_repeated_upload_returns_the_existing_set(
 def test_a_repeated_upload_is_entered_again_after_its_submissions_are_deleted(
     world, mailoutbox, django_capture_on_commit_callbacks
 ):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     key = str(uuid.uuid4())
 
     def upload():
@@ -248,10 +239,6 @@ def test_a_repeated_upload_is_entered_again_after_its_submissions_are_deleted(
 )
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_uploads_with_one_key_create_one_set(world, mailoutbox):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     key = str(uuid.uuid4())
     first_data, retry_data = payload(world), payload(world)
     retry_client = APIClient()

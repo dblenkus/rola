@@ -130,7 +130,10 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "en"
+# The languages of the app, which an account keeps for its emails. Without
+# LocaleMiddleware, the API and the Django admin answer in LANGUAGE_CODE.
+LANGUAGES = [("en", "English"), ("sl", "Slovenščina")]
 TIME_ZONE = "UTC"
 USE_I18N = True
 # The catalogue covers the strings of several apps, so it is the project's.

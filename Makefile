@@ -21,7 +21,7 @@ export ROLA_POSTGRESQL_PASSWORD ?= rola
 .PHONY: check backend frontend db \
 	backend-sync backend-lock-check backend-test backend-test-postgresql \
 	backend-system-check backend-migrations-check backend-migrate \
-	backend-lint backend-format backend-types backend-audit docs \
+	backend-lint backend-format backend-types backend-audit docs messages \
 	api-schema api-types api-contract \
 	frontend-install frontend-lint frontend-format frontend-typecheck \
 	frontend-test frontend-build frontend-deps frontend-audit \
@@ -84,6 +84,12 @@ backend-audit:
 docs:
 	cd backend && $(UV) run sphinx-build -W --keep-going -b html ../docs \
 		"$(abspath $(DOCS_BUILD))"
+
+# Updates the Slovenian catalogue from the backend's strings and compiles it.
+# Needs GNU gettext.
+messages:
+	cd backend/rola && $(UV) run python ../manage.py makemessages -l sl
+	cd backend/rola && $(UV) run python ../manage.py compilemessages -l sl
 
 # drf-spectacular takes integer bounds from the database backend, so the schema
 # is generated with the production settings, which select PostgreSQL. No

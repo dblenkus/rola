@@ -1,1 +1,1 @@
-{% autoescape off %}{{ app_name }} account{% endautoescape %}
+{% load i18n %}{% autoescape off %}{% blocktranslate %}{{ app_name }} account{% endblocktranslate %}{% endautoescape %}

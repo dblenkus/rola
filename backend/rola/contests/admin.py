@@ -5,8 +5,7 @@ registers Contest with a subclass of :class:`ContestAdmin` that adds it.
 
 Superusers manage every contest and its organizers. A staff account that is
 not a superuser sees only the contests it manages and changes only the
-header image and the confirmation email, the settings that the app does not
-offer organizers yet.
+header image, the setting that the app does not offer organizers yet.
 
 The notice and the confirmation text are sanitized when they are saved.
 """
@@ -19,7 +18,7 @@ from rola.common.html import sanitize_html
 from rola.contests.models import Contest, Organizer, Theme
 
 #: The contest fields that a staff account which is not a superuser may change.
-STAFF_EDITABLE_FIELDS = ("header_image", "confirmation_email")
+STAFF_EDITABLE_FIELDS = ("header_image",)
 
 
 class OrganizerInline(admin.TabularInline):
@@ -96,7 +95,7 @@ class ContestAdmin(admin.ModelAdmin):
     fieldsets_new = [
         (None, {"fields": ("title", "description")}),
         ("Dates", {"fields": ("start_date", "end_date", "publish_date")}),
-        ("Details", {"fields": ("header_image", "notice_html", "confirmation_email")}),
+        ("Details", {"fields": ("header_image", "notice_html")}),
     ]
     fieldsets = [
         (None, {"fields": ("title", "description")}),
@@ -120,7 +119,6 @@ class ContestAdmin(admin.ModelAdmin):
                     "header_image",
                     "notice_html",
                     "confirmation_html",
-                    "confirmation_email",
                 )
             },
         ),

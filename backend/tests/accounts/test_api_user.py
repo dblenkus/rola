@@ -51,7 +51,7 @@ class RegistrationTest(APITestCase):
         self.assertFalse(user.is_active)
 
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("Welcome", mail.outbox[0].subject)
+        self.assertIn("activate your account", mail.outbox[0].subject)
         match = re.search(
             r"(?P<url>https?://.*\?token=(?P<token>.*))$", mail.outbox[0].body
         )

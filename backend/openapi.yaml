@@ -911,9 +911,30 @@ paths:
   /api/v1/users/current:
     get:
       operationId: users_current_retrieve
-      description: Answer with the caller's account and the roles it holds.
+      description: Answer with the caller's account and roles; a PATCH changes its
+        language first.
       tags:
       - users
+      security:
+      - tokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+          description: ''
+    patch:
+      operationId: users_current_partial_update
+      description: Answer with the caller's account and roles; a PATCH changes its
+        language first.
+      tags:
+      - users
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCurrentUserRequest'
       security:
       - tokenAuth: []
       responses:
@@ -1319,12 +1340,18 @@ components:
         is_superuser:
           type: boolean
           readOnly: true
+        language:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - email
       - first_name
       - id
       - is_organizer
       - is_superuser
+      - language
       - last_name
     DailySubmissions:
       type: object
@@ -1563,6 +1590,14 @@ components:
       - expected_ratings
       - judges
       - ratings
+    LanguageEnum:
+      enum:
+      - en
+      - sl
+      type: string
+      description: |-
+        * `en` - English
+        * `sl` - Slovenščina
     LoginRequest:
       type: object
       description: Authenticate an active account.
@@ -1578,6 +1613,9 @@ components:
       required:
       - email
       - password
+    NullEnum:
+      enum:
+      - null
     PaginatedContestAuthorList:
       type: object
       required:
@@ -1876,6 +1914,15 @@ components:
           type: boolean
         school_required:
           type: boolean
+    PatchedCurrentUserRequest:
+      type: object
+      description: Represent the signed-in account and the roles it holds.
+      properties:
+        language:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          - $ref: '#/components/schemas/NullEnum'
     Payment:
       type: object
       description: Serialize a payment, whose submission set the request path names.
@@ -1956,6 +2003,8 @@ components:
           type: string
           format: email
           minLength: 1
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
       required:
       - email
     StatisticsTotals:
@@ -2319,6 +2368,11 @@ components:
           type: string
           nullable: true
           maxLength: 150
+        language:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/LanguageEnum'
+          - $ref: '#/components/schemas/NullEnum'
         address:
           type: string
           minLength: 1

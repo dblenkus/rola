@@ -7,7 +7,7 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import NoReverseMatch, reverse
 
-from rola.accounts.models import Email, User
+from rola.accounts.models import User
 from tests.factories import PASSWORD, create_user
 
 pytestmark = pytest.mark.django_db
@@ -165,20 +165,16 @@ def test_staff_with_account_permissions_are_refused(staff, account):
     assert account.is_organizer is False
 
 
-def test_email_admin_is_superuser_only(superuser, staff):
-    email = Email.objects.create(subject="Thanks", body="Thank you.")
-    change = reverse("admin:accounts_email_change", args=[email.pk])
-
-    browser = signed_in(staff)
-    assert browser.get(reverse("admin:accounts_email_changelist")).status_code == 403
-    assert browser.get(change).status_code == 403
-    assert browser.get(reverse("admin:accounts_email_add")).status_code == 403
-
+def test_the_account_language_is_shown_read_only(superuser, account):
+    account.language = "sl"
+    account.save(update_fields=["language"])
     browser = signed_in(superuser)
-    assert browser.get(change).status_code == 200
-    response = browser.post(
-        reverse("admin:accounts_email_add"),
-        {"subject": "Welcome", "body": "Hello.", "html_body": "<p>Hello.</p>"},
-    )
+
+    response = browser.get(change_url(account))
+
+    assert set(response.context["adminform"].form.fields) == {"is_organizer"}
+    assert "Slovenščina" in response.text
+    response = browser.post(change_url(account), {"language": "en"})
     assert response.status_code == 302
-    assert Email.objects.filter(subject="Welcome").exists()
+    account.refresh_from_db()
+    assert account.language == "sl"

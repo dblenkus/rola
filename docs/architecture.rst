@@ -20,17 +20,18 @@ holds the project configuration and one Django app per domain:
    pagination, the sanitizer for the HTML that organizers write, and the
    ``readinesscheck`` command that the container health check runs.
 ``rola.accounts``
-   Accounts: registration, activation, token login, password recovery and the
-   account emails. It also installs the admin site, whose login and password
-   change share the API login's rate limit.
+   Accounts: registration, activation, token login, password recovery, the
+   account's language and the emails, which are written in it. It also
+   installs the admin site, whose login and password change share the API
+   login's rate limit.
 ``rola.contests``
    What an organizer sets up: contests, themes and institutions, the links
    between a contest and its organizers, and the rules of each stage of a
    contest for changing it and its themes.
 ``rola.entries``
    What an entrant submits: authors, submission sets, submissions and their
-   photographs, with the upload rules, the photograph processing and the
-   contest download.
+   photographs, with the upload rules, the upload confirmation email, the
+   photograph processing and the contest download.
 ``rola.payments``
    Payments, and the filter for paid submissions that judging and the results
    use.
@@ -69,6 +70,19 @@ at once and leaves the account's other tokens valid. The token is
 ``rola_st_`` followed by 64 hexadecimal digits. The ``accounts_token`` table
 stores its SHA-256 digest instead of the token, so a token cannot be read from
 the database or from a copy of it.
+
+Every email is written in one of the app's languages, English or Slovenian,
+which ``LANGUAGES`` in the settings lists. An account keeps its language in
+``User.language``: registration takes the language that the page shows, the
+app reports its language at a login when the account has none yet, and
+``PATCH /api/v1/users/current`` changes it when the user switches. An email
+to an account is written in ``User.email_language()``: the account's
+language, or while it is unknown the language that the request names, if
+any, or else ``LANGUAGE_CODE``, English. It is read and checked when the
+email is scheduled, and the request's language is never stored. :func:`rola.accounts.emails.send_templated_email` renders
+the subject and plain-text body of a template in that language from the
+Slovenian catalogue in ``rola/locale``. The API's messages and the Django
+admin stay in English.
 
 An account has up to four roles. Every active account is an entrant, who
 enters open contests and sees its own entries. A judge is an account that a
