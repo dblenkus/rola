@@ -425,6 +425,10 @@ Interface changes
   not fit.
 * Dialogs dim the page behind them with the viewing grey and lose their
   outline.
+* A single photograph chosen on the upload page takes its title from its
+  file name, unless the entrant wrote one or the name is one a camera or
+  app gave, such as ``IMG_1234.jpg``. A title taken from the file name
+  changes with the photograph.
 * Results mark awards with an award mark and the award's name instead of
   gold, silver and bronze row backgrounds, and accepted entries with a check
   and the word. Only an accepted entry's title is a link; whole rows are no
