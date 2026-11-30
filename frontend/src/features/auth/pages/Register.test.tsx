@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import i18n from '../../../app/i18n/config';
 import { httpError, serveApi, withStatus } from '../../../test/api';
 import Register from './Register';
 
@@ -127,4 +128,50 @@ it('confirms the registration with the address it was sent to', async () => {
     screen.getByText(/sent you to your ana@example\.com email address/),
   ).toBeInTheDocument();
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+});
+
+it('gives the new account the language the page shows', async () => {
+  onTestFinished(async () => {
+    await i18n.changeLanguage('en');
+  });
+  const sent: unknown[] = [];
+  serveApi({
+    'POST /users': (config) => {
+      sent.push(JSON.parse(String(config.data)));
+      return withStatus(202, '');
+    },
+  });
+  const user = userEvent.setup();
+  renderRegister();
+  const values: Record<string, string> = {
+    'First name': 'Ana',
+    'Last name': 'Novak',
+    Email: 'ana@example.com',
+    Address: 'Trubarjeva 1',
+    City: 'Ljubljana',
+    'Postal code': '1000',
+    Country: 'Slovenia',
+  };
+  for (const [name, value] of Object.entries(values)) {
+    await user.type(screen.getByRole('textbox', { name }), value);
+  }
+  await user.type(screen.getByLabelText(/^Password/), 'Example!73');
+  const submit = screen.getByRole('button', { name: 'Register' });
+  await act(async () => {
+    await i18n.changeLanguage('sl');
+  });
+  await user.click(submit);
+
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({
+    first_name: 'Ana',
+    last_name: 'Novak',
+    email: 'ana@example.com',
+    password: 'Example!73',
+    address: 'Trubarjeva 1',
+    city: 'Ljubljana',
+    postal_code: '1000',
+    country: 'Slovenia',
+    language: 'sl',
+  });
 });
