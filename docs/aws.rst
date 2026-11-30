@@ -1101,27 +1101,22 @@ root and stay too.
 Unproven so far
 ===============
 
-The dev stack has been applied, and ``infra/scripts/deploy.sh`` has deployed
-to it from a laptop with the administrator profile: a release, a release
-whose migrations fail, and a release whose tasks cannot start, which the
-circuit breaker rolled back. Neither the publish job nor the deploy workflow
-has run yet. These points are still open:
+The dev stack has been applied. The publish job has pushed the backend
+image from ``main``, and the deploy workflow has deployed a release to dev
+with the deploy role. Both roles therefore accept the ``job_workflow_ref``
+claim of an ordinary workflow job, and ECS authorizes the deploy role's
+``RegisterTaskDefinition`` against its stack's families. From a laptop with
+the administrator profile, ``infra/scripts/deploy.sh`` has also deployed a
+release whose migrations fail, and a release whose tasks cannot start, which
+the circuit breaker rolled back. These points are still open:
 
 * The weekly schedules naming the job family without a revision: the
   schedules exist, but none has run a task yet.
-* The ``job_workflow_ref`` claim in the token of an ordinary workflow job.
-  The publish and deploy roles require it to be
-  ``<repository>/.github/workflows/<file>@refs/heads/main``, and GitHub
-  documents the claim for reusable workflows. If the token carries another
-  value or none, both roles refuse it, and publishing and deploying fail
-  closed when they assume the role.
-* The deploy role's ``RegisterTaskDefinition`` scoped to its stack's
-  families, until the first deploy. If ECS authorizes the call against
-  ``*`` only, the deploy fails closed.
-* The deploy script with the deploy role's permissions, until the first
-  deploy by the workflow. From a laptop it ran with the administrator
-  profile, and ``make infra-test`` runs it against stand-ins; neither shows
-  what the role may do.
+* The deploy role adding the release tag to an image: the release that the
+  workflow deployed carried its tag already. If the role may not write the
+  tag, the deploy fails after the rollout and says so.
+* The publish job's frontend image: the job stops until the repository
+  variable ``VITE_SENTRY_DSN`` is set, so it has not pushed one yet.
 * What only production creates: the alarms and the backup plan.
 * The site over IPv6: the ``AAAA`` records exist, but no request has come
   from an IPv6 network.
