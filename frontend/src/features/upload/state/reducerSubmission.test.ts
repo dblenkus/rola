@@ -57,3 +57,56 @@ it('keeps both texts of a series required when its description is cleared', () =
 
   expect(required(submission)).toEqual({ title: true, description: true });
 });
+
+const choose = (
+  submission: SubmissionModel,
+  name: string | undefined,
+): SubmissionModel =>
+  reducer(
+    submission,
+    imageStore(2, 0, 0, {
+      file:
+        name === undefined
+          ? undefined
+          : new File(['jpeg'], name, { type: 'image/jpeg' }),
+      url: name ? `blob:${name}` : '',
+      errors: getEmptyImageError(),
+    }),
+  );
+
+it('titles a photograph after a meaningful file name', () => {
+  const submission = choose(openSubmission(false), 'harbour_at_dawn.jpg');
+
+  expect(submission.title).toBe('Harbour at dawn');
+  expect(submission.meta.isChanged).toBe(true);
+});
+
+it('takes no title from a file name a camera gave', () => {
+  expect(choose(openSubmission(false), 'IMG_1234.jpg').title).toBe('');
+});
+
+it('keeps a title the entrant wrote when the photograph changes', () => {
+  let submission = type(openSubmission(false), 'title', 'Morning boats');
+  submission = choose(submission, 'harbour_at_dawn.jpg');
+  expect(submission.title).toBe('Morning boats');
+
+  submission = choose(submission, undefined);
+  expect(submission.title).toBe('Morning boats');
+});
+
+it('changes or clears a title the file name gave with the photograph', () => {
+  let submission = choose(openSubmission(false), 'harbour_at_dawn.jpg');
+  submission = choose(submission, 'old-town-square.jpg');
+  expect(submission.title).toBe('Old town square');
+
+  submission = choose(submission, 'IMG_1234.jpg');
+  expect(submission.title).toBe('');
+
+  submission = choose(submission, 'harbour_at_dawn.jpg');
+  submission = choose(submission, undefined);
+  expect(submission.title).toBe('');
+});
+
+it('leaves the title of a series to the entrant', () => {
+  expect(choose(openSubmission(true), 'harbour_at_dawn.jpg').title).toBe('');
+});

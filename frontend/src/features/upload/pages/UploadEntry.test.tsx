@@ -247,13 +247,29 @@ describe('photo card', () => {
     if (!first) {
       throw new Error('The form has no photograph input');
     }
-    await user.upload(first, photograph('harbour.jpg'));
+    await user.upload(first, photograph('IMG_0001.jpg'));
     await within(row(0)).findByRole('img', { name: 'Photo 01, landscape' });
     expect(
       within(row(0)).queryByRole('img', { name: 'OK' }),
     ).not.toBeInTheDocument();
 
     await user.type(title, 'Harbour at dawn');
+    expect(within(row(0)).getByRole('img', { name: 'OK' })).toBeInTheDocument();
+  });
+
+  it('titles a photograph after its file name', async () => {
+    const user = userEvent.setup();
+    openForm();
+    const title = await screen.findByRole('textbox', {
+      name: 'Title of photo 01',
+    });
+    const [first] = screen.getAllByLabelText('Select photograph');
+    if (!first) {
+      throw new Error('The form has no photograph input');
+    }
+    await user.upload(first, photograph('harbour_at_dawn.jpg'));
+
+    await waitFor(() => expect(title).toHaveValue('Harbour at dawn'));
     expect(within(row(0)).getByRole('img', { name: 'OK' })).toBeInTheDocument();
   });
 
@@ -291,7 +307,7 @@ describe('photo card', () => {
     if (!first) {
       throw new Error('The form has no photograph input');
     }
-    await user.upload(first, photograph('harbour.jpg'));
+    await user.upload(first, photograph('IMG_0001.jpg'));
     await within(row(0)).findByRole('img', { name: 'Photo 01, landscape' });
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 

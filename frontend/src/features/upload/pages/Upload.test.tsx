@@ -228,7 +228,7 @@ describe('photograph upload', () => {
     ) {
       throw new Error('The form lacks a field of the two themes');
     }
-    await user.upload(dawn, photograph('dawn.jpg'));
+    await user.upload(dawn, photograph('IMG_0001.jpg'));
     await user.upload(street, photograph('street.jpg'));
     await user.upload(square, photograph('square.jpg'));
     await user.type(dawnTitle, 'Dawn');

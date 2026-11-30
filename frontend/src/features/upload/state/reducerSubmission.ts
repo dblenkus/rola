@@ -7,6 +7,7 @@ import imageReducer, {
   imageReading,
   imageStore,
 } from './reducerImage';
+import { titleFromFileName } from '../utils/fileTitle';
 import { getEmptySubmission } from './utils';
 
 // The submission an action is for; the upload and theme reducers route the
@@ -35,6 +36,25 @@ const requiredFields = ({
     titleRequired: anyImage || (meta.isSeries && !!description),
     descriptionRequired: meta.isSeries && (anyImage || !!title),
   };
+};
+
+const nameTitle = (file: File | undefined): string | null =>
+  file ? titleFromFileName(file.name) : null;
+
+// The title after a single photograph's slot takes a file, or is emptied.
+// The file name gives the title unless the entrant wrote one: a title the
+// slot's earlier file gave follows the file, so a changed or removed
+// photograph does not keep it. A series' one title is the entrant's.
+const fileTitle = (
+  { meta, title, images }: SubmissionModel,
+  imageId: number,
+  file: File | undefined,
+): string => {
+  const earlier = images.find((image) => image.meta.id === imageId)?.file;
+  if (meta.isSeries || (title !== '' && title !== nameTitle(earlier))) {
+    return title;
+  }
+  return nameTitle(file) ?? '';
 };
 
 const submissionSlice = createSlice({
@@ -85,10 +105,17 @@ const submissionSlice = createSlice({
           ? imageReducer(image, action)
           : image;
       });
-      const submission = { ...state, images };
+      const title = imageStore.match(action)
+        ? fileTitle(state, action.meta.imageId, action.payload.file)
+        : state.title;
+      const submission = { ...state, title, images };
       return {
         ...submission,
-        meta: { ...state.meta, ...requiredFields(submission) },
+        meta: {
+          ...state.meta,
+          ...requiredFields(submission),
+          ...(title !== state.title && { isChanged: true }),
+        },
       };
     });
   },
