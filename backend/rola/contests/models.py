@@ -132,10 +132,6 @@ class Contest(BaseModel):
     #: confirmation in HTML form
     confirmation_html = models.TextField(default="", blank=True)
 
-    confirmation_email = models.ForeignKey(
-        "accounts.Email", null=True, blank=True, on_delete=models.SET_NULL
-    )
-
     #: accounts that manage the contest, besides superusers
     organizers = models.ManyToManyField(
         settings.AUTH_USER_MODEL,

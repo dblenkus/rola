@@ -4,8 +4,8 @@ Contributing
 
 This page covers the development stack, the checks that CI runs, and the
 maintenance tasks with steps that are easy to get wrong: regenerating
-migrations, regenerating the API contract, updating dependencies and
-updating the design system.
+migrations, regenerating the API contract, updating the translations,
+updating dependencies and updating the design system.
 
 Development stack
 =================
@@ -39,7 +39,7 @@ backend log, and tick "Is organizer" on its page at
 http://localhost:8080/django-admin/accounts/user/. Its contests are the ones
 it creates and the ones whose admin page lists it under "Organizers".
 
-Account emails are printed to the backend log (``docker compose logs
+Emails are printed to the backend log (``docker compose logs
 backend``). Sentry reporting stays off unless ``.env`` sets
 ``VITE_SENTRY_DSN``. Put only this variable in a development ``.env``: the
 ``COMPOSE_FILE`` line of ``.env.example`` selects the production stack.
@@ -372,6 +372,28 @@ The apps' migrations depend on each other in the order of the apps:
    it.
 #. Delete the scratch module, then run ``make backend-migrations-check`` and
    ``make backend-test-postgresql``.
+
+Translations
+============
+
+The backend's translatable strings, the model names and the email templates,
+have their Slovenian translations in
+``backend/rola/locale/sl/LC_MESSAGES/django.po``. The compiled ``django.mo``
+beside it is committed too, because the wheel ships it. After adding or
+changing such a string, update the catalogue and compile it, from the
+repository root:
+
+.. code-block:: shell
+
+   make messages
+
+The target needs GNU gettext: ``brew install gettext`` on macOS, or the
+``gettext`` package on Debian and Ubuntu. Translate the new entries, check
+the ones that gettext marked ``fuzzy`` and remove the mark, then run
+``make messages`` again and commit both files. A ``fuzzy`` entry is not
+compiled, so its string stays in English. Use the terms of the frontend's
+Slovenian translations, such as "natečaj" for a contest and "prijava" for an
+entry.
 
 Dependencies
 ============

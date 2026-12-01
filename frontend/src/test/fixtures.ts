@@ -57,6 +57,7 @@ export function account(changes: Partial<CurrentUser> = {}): CurrentUser {
     last_name: 'Novak',
     is_organizer: false,
     is_superuser: false,
+    language: 'en',
     ...changes,
   };
 }

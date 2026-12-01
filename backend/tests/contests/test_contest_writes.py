@@ -7,7 +7,6 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from rola.accounts.models import Email
 from rola.contests import services
 from rola.contests.models import Contest, Organizer, Theme
 from tests.factories import create_user, organized_contest
@@ -275,7 +274,6 @@ def test_a_superuser_creates_a_contest_without_becoming_its_organizer(db, organi
 def test_fields_outside_the_contest_values_are_ignored(accounts):
     organizer = accounts["organizer"]
     other = accounts["other organizer"]
-    email = Email.objects.create(subject="Thanks", html_body="<p>Thanks</p>")
     ignored = {
         "id": 999,
         "user": other.pk,
@@ -283,7 +281,6 @@ def test_fields_outside_the_contest_values_are_ignored(accounts):
         "modified": "2020-01-01T00:00:00Z",
         "header_image": "https://example.org/header.jpg",
         "login_required": True,
-        "confirmation_email": email.pk,
         "organizers": [other.pk],
     }
 
@@ -303,7 +300,6 @@ def test_fields_outside_the_contest_values_are_ignored(accounts):
     assert list(contest.themes.values_list("title", flat=True)) == ["Nature"]
     assert not contest.header_image
     assert contest.login_required is False
-    assert contest.confirmation_email is None
     assert contest.created.year != 2020
 
 
@@ -487,5 +483,5 @@ def test_every_role_reads_the_same_fields(accounts, path):
     }
     assert len({tuple(value) for value in keys.values()}) == 1
     assert set(keys["anonymous"]) > WRITABLE
-    for hidden in ("login_required", "confirmation_email", "organizers", "user"):
+    for hidden in ("login_required", "organizers", "user"):
         assert hidden not in keys["anonymous"]

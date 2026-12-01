@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate %}{{ contest_title }}: entry received{% endblocktranslate %}{% endautoescape %}

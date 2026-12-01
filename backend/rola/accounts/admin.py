@@ -1,11 +1,11 @@
-"""Register accounts and host-managed email templates in the Django admin."""
+"""Register accounts in the Django admin."""
 
 from django.contrib import admin
 from django.db.models import Model, QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 
-from rola.accounts.models import Email, User
+from rola.accounts.models import User
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -38,15 +38,6 @@ class SuperuserOnlyAdmin(admin.ModelAdmin):
         return request.user.is_superuser
 
 
-@admin.register(Email)
-class EmailAdmin(SuperuserOnlyAdmin):
-    """Contest confirmation emails.
-
-    Superusers only: ``html_body`` goes to entrants as it is stored, without
-    sanitizing.
-    """
-
-
 @admin.register(User)
 class AccountAdmin(SuperuserOnlyAdmin):
     """Accounts, of which a superuser changes only the organizer flag.
@@ -76,6 +67,7 @@ class AccountAdmin(SuperuserOnlyAdmin):
         "is_organizer",
         "is_staff",
         "is_superuser",
+        "language",
         "date_joined",
         "last_login",
     )

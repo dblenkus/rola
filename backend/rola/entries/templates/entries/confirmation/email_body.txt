@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello!" %}
+
+{% blocktranslate %}We have received your entry to the contest {{ contest_title }}.{% endblocktranslate %}
+
+{% translate "You can edit or delete your entry until entries close. To edit it, follow the link below:" %}
+
+{{ edit_url }}
+
+{% translate "All your entries are listed here:" %}
+
+{{ list_url }}{% endautoescape %}

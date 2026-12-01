@@ -1,5 +1,7 @@
-import { Fragment } from 'react';
+import { Fragment, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
+import { userContext } from '../../features/auth';
+import { storeLanguage, type Language } from '../i18n/languageChoice';
 
 // Each language is named in itself, as the person who needs it reads it.
 const languages = [
@@ -7,9 +9,16 @@ const languages = [
   { code: 'en', short: 'EN', name: 'English' },
 ] as const;
 
-// "SL / EN": both languages, the current one pressed.
+// "SL / EN": both languages, the current one pressed. A click is stored in
+// this browser and, when signed in, saved to the account, which every device
+// and the account's emails follow.
 export default function LanguageSwitch() {
   const { i18n, t } = useTranslation();
+  const { isLoggedIn, saveLanguage } = useContext(userContext);
+  const choose = (language: Language) => {
+    storeLanguage(language);
+    if (isLoggedIn()) saveLanguage(language);
+  };
   return (
     <div
       className="rl-appbar__lang"
@@ -29,7 +38,7 @@ export default function LanguageSwitch() {
             lang={code}
             aria-label={name}
             aria-pressed={i18n.resolvedLanguage === code}
-            onClick={() => void i18n.changeLanguage(code)}
+            onClick={() => choose(code)}
           >
             {short}
           </button>

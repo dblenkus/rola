@@ -1,8 +1,8 @@
 """Validate account and token API payloads."""
 
-from functools import partial
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
@@ -11,6 +11,7 @@ from django.db import IntegrityError, models, transaction
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from rola.accounts.emails import send_on_commit
 from rola.accounts.models import Location, Token, User
 from rola.accounts.services import change_password
 from rola.accounts.utils.signing import (
@@ -55,10 +56,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         """Define the account fields, which precede the address fields."""
 
         model = User
-        fields = ["password", "email", "first_name", "last_name"]
+        fields = ["password", "email", "first_name", "last_name", "language"]
         extra_kwargs: dict[str, dict[str, Any]] = {
             "first_name": {"required": True},
             "last_name": {"required": True},
+            "language": {"allow_blank": False},
             "password": {"write_only": True, "trim_whitespace": False},
             # Without this, ModelSerializer adds a validator for the unique
             # email, whose error would tell which addresses have an account.
@@ -94,6 +96,11 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         PostgreSQL logs a failed insert with the registrant's details. A
         registration racing another one for the same address meets the
         database's unique index instead and takes the existing-account path.
+
+        A new account keeps the submitted language, in which its activation
+        email is written. An existing account keeps its own, so a
+        registration never changes another account; the submitted language
+        only writes its email while the account's own is unknown.
         """
         location_data = validated_data.pop("location")
         email = validated_data["email"]
@@ -111,9 +118,15 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
                 if existing is None:
                     raise
             else:
-                transaction.on_commit(partial(send_activation_email, user))
+                send_on_commit(
+                    send_activation_email, user, language=user.email_language()
+                )
                 return user
-        transaction.on_commit(partial(send_existing_account_email, existing))
+        send_on_commit(
+            send_existing_account_email,
+            existing,
+            language=existing.email_language(validated_data.get("language")),
+        )
         return existing
 
 
@@ -134,7 +147,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
     """Represent the signed-in account and the roles it holds."""
 
     class Meta:
-        """Define the account fields and roles, none of them writable."""
+        """Define the account fields and roles, of which only the language is writable."""
 
         model = User
         fields = [
@@ -144,8 +157,25 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             "last_name",
             "is_organizer",
             "is_superuser",
+            "language",
         ]
-        read_only_fields = fields
+        read_only_fields = [field for field in fields if field != "language"]
+        # Required, so that the response always holds it; a PATCH may leave
+        # it out all the same. Null while the app has not reported it yet.
+        extra_kwargs: dict[str, dict[str, Any]] = {
+            "language": {"allow_blank": False, "required": True}
+        }
+
+    def update(self, instance, validated_data):
+        """Save only the changed fields.
+
+        Saving every field would write back the values loaded when the
+        request was authenticated, such as a password that changed since.
+        """
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
 
 
 class LoginSerializer(serializers.Serializer):
@@ -189,15 +219,25 @@ class RequestPasswordResetSerializer(serializers.Serializer):
     """Request recovery without exposing whether an account exists."""
 
     email = serializers.EmailField()
+    # The language that the app shows, for an account whose own is unknown.
+    language = serializers.ChoiceField(choices=settings.LANGUAGES, required=False)
 
     def save(self, **kwargs):
-        """Send a recovery message only for an active account."""
+        """Send a recovery message only for an active account.
+
+        The message is in the account's language, or else in the submitted
+        one, which the account does not keep.
+        """
         user = User.objects.filter(
             email__iexact=User.objects.normalize_email(self.validated_data["email"]),
             is_active=True,
         ).first()
         if user is not None:
-            transaction.on_commit(partial(send_reset_email, user))
+            send_on_commit(
+                send_reset_email,
+                user,
+                language=user.email_language(self.validated_data.get("language")),
+            )
         return user
 
 

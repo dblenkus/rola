@@ -11,7 +11,6 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from rola.accounts.models import Email
 from rola.contests.models import Contest, Organizer, Theme
 from rola.entries.models import Author, File, Submission, SubmissionSet
 from rola.judging.models import Judge, Rating, SubmissionReward
@@ -107,11 +106,9 @@ def file_ids(submission):
     return set(submission.files.values_list("pk", flat=True))
 
 
-def test_titles_change_in_place_and_keep_payment_ratings_and_mail(world, mailoutbox):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
+def test_titles_change_in_place_and_keep_payment_ratings_and_mail(
+    world, mailoutbox, django_capture_on_commit_callbacks
+):
     item, _ = enter(world, description="Before")
     payment = pay(item)
     group = payment.submission_set
@@ -119,7 +116,8 @@ def test_titles_change_in_place_and_keep_payment_ratings_and_mail(world, mailout
     created = item.created
     photographs = file_ids(item)
 
-    response = edit(world, group, kept(item, title="Dawn", description="After"))
+    with django_capture_on_commit_callbacks(execute=True):
+        response = edit(world, group, kept(item, title="Dawn", description="After"))
 
     assert response.status_code == 200, response.data
     assert response.json() == (

@@ -29,6 +29,9 @@ Accounts
 .. automodule:: rola.accounts.utils.signing
    :members:
 
+.. automodule:: rola.accounts.emails
+   :members:
+
 Contests
 ========
 
@@ -57,6 +60,9 @@ Entries
    :members:
 
 .. automodule:: rola.entries.services
+   :members:
+
+.. automodule:: rola.entries.emails
    :members:
 
 .. automodule:: rola.entries.signals

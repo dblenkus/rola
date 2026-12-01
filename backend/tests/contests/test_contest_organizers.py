@@ -11,7 +11,6 @@ from django.db.models import ProtectedError
 from django.test import Client
 from django.utils import timezone
 
-from rola.accounts.models import Email
 from rola.contests.models import Contest, Organizer, Theme
 from rola.judging.models import Judge
 from tests.factories import create_user, organized_contest
@@ -76,7 +75,6 @@ def superuser_form_data(contest, *organizers):
         **split_datetime("publish_date", contest.publish_date),
         "notice_html": "",
         "confirmation_html": "",
-        "confirmation_email": "",
         **management_form("organizer_links", total=len(organizers)),
         **management_form("themes"),
     }
@@ -309,18 +307,17 @@ def test_staff_cannot_add_or_delete_contests():
     assert Contest.objects.filter(pk=contest.pk).exists()
 
 
-def test_staff_change_only_the_header_image_and_the_confirmation_email():
+def test_staff_change_only_the_header_image():
     organizer = staff("organizer")
     contest = organized_contest(organizer, title="Original")
     theme = Theme.objects.create(contest=contest, title="Nature", max_photos=4)
-    email = Email.objects.create(subject="Thanks", body="Thanks")
     browser = browser_of(organizer)
 
     response = browser.get(change_url(contest))
 
     assert response.status_code == 200
     form = response.context["adminform"].form
-    assert set(form.fields) == {"header_image", "confirmation_email"}
+    assert set(form.fields) == {"header_image"}
     assert "Download" in response.text
     (themes,) = response.context["inline_admin_formsets"]
     assert themes.formset.prefix == "themes"
@@ -333,7 +330,6 @@ def test_staff_change_only_the_header_image_and_the_confirmation_email():
     data = {
         "title": "Changed",
         "notice_html": "<p>Changed</p>",
-        "confirmation_email": str(email.pk),
         **management_form("themes", total=1, initial=1),
         "themes-0-id": str(theme.pk),
         "themes-0-contest": str(contest.pk),
@@ -350,7 +346,6 @@ def test_staff_change_only_the_header_image_and_the_confirmation_email():
     theme.refresh_from_db()
     assert contest.title == "Original"
     assert contest.notice_html == ""
-    assert contest.confirmation_email == email
     assert (theme.title, theme.max_photos) == ("Nature", 4)
     assert list(contest.organizers.all()) == [organizer]
 

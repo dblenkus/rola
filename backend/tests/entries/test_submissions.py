@@ -6,9 +6,8 @@ from smtplib import SMTPException
 from unittest.mock import patch
 
 import pytest
-from django.utils import timezone
+from django.utils import timezone, translation
 
-from rola.accounts.models import Email
 from rola.contests.models import Contest
 from rola.entries.models import File, Submission, SubmissionSet
 from tests.factories import entry, payload, submitted
@@ -20,10 +19,6 @@ pytestmark = pytest.mark.django_db
 def test_submission_creates_set_and_sends_one_confirmation_after_commit(
     world, count, mailoutbox, django_capture_on_commit_callbacks
 ):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     data = payload(world, *(entry(world) for _ in range(count)))
     with django_capture_on_commit_callbacks(execute=True):
         response = world.client.post("/api/v1/submission-sets", data, format="json")
@@ -42,10 +37,6 @@ def test_submission_creates_set_and_sends_one_confirmation_after_commit(
 def test_rejected_submission_sends_no_confirmation(
     world, mailoutbox, django_capture_on_commit_callbacks
 ):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
         response = world.client.post(
             "/api/v1/submission-sets",
@@ -61,13 +52,9 @@ def test_rejected_submission_sends_no_confirmation(
 def test_confirmation_failure_keeps_the_committed_submission(
     world, caplog, django_capture_on_commit_callbacks
 ):
-    world.contest.confirmation_email = Email.objects.create(
-        subject="Thank you", body="Submitted"
-    )
-    world.contest.save()
     with (
         patch(
-            "rola.accounts.models.send_mail", side_effect=SMTPException("unavailable")
+            "rola.accounts.emails.send_mail", side_effect=SMTPException("unavailable")
         ),
         django_capture_on_commit_callbacks(execute=True) as callbacks,
     ):
@@ -78,6 +65,106 @@ def test_confirmation_failure_keeps_the_committed_submission(
     assert len(callbacks) == 1
     assert SubmissionSet.objects.get().submissions.count() == 1
     assert [record.levelno for record in caplog.records] == [logging.ERROR]
+    assert "SMTPException" in caplog.text
+    assert world.owner.email not in caplog.text
+
+
+def test_a_failing_confirmation_is_logged_after_the_commit(
+    world, caplog, django_capture_on_commit_callbacks
+):
+    with (
+        patch(
+            "rola.entries.emails.send_templated_email",
+            side_effect=ValueError("broken template"),
+        ),
+        django_capture_on_commit_callbacks(execute=True) as callbacks,
+    ):
+        response = world.client.post(
+            "/api/v1/submission-sets", payload(world), format="json"
+        )
+
+    assert response.status_code == 201, response.data
+    assert len(callbacks) == 1
+    assert SubmissionSet.objects.get().submissions.count() == 1
+    assert [record.levelno for record in caplog.records] == [logging.ERROR]
+    assert "broken template" in caplog.text
+    assert world.owner.email not in caplog.text
+
+
+def upload(world, **headers):
+    """Upload one entry of the fixture author."""
+    return world.client.post(
+        "/api/v1/submission-sets", payload(world), format="json", **headers
+    )
+
+
+def test_confirmation_links_to_the_entry_and_the_list_of_entries(
+    world, settings, mailoutbox, django_capture_on_commit_callbacks
+):
+    settings.ROLA_FRONTEND_URL = "https://photos.example.com/"
+    world.contest.title = "Salon & Co"
+    world.contest.save(update_fields=["title"])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = upload(world)
+
+    assert response.status_code == 201, response.data
+    (message,) = mailoutbox
+    assert message.to == [world.owner.email]
+    assert message.subject == "Salon & Co: entry received"
+    assert message.alternatives == []
+    lines = message.body.splitlines()
+    assert "We have received your entry to the contest Salon & Co." in lines
+    edit = (
+        f"https://photos.example.com/contest/{world.contest.pk}"
+        f"/entries/{world.author.pk}/edit"
+    )
+    assert [line for line in lines if line.startswith("https://")] == [
+        edit,
+        "https://photos.example.com/user/submissions",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("language", "subject"),
+    [
+        ("sl", "Salon: prijava prejeta"),
+        ("en", "Salon: entry received"),
+        (None, "Salon: entry received"),
+    ],
+)
+def test_confirmation_is_in_the_account_language(
+    world, mailoutbox, django_capture_on_commit_callbacks, language, subject
+):
+    world.owner.language = language
+    world.owner.save(update_fields=["language"])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = upload(
+            world, HTTP_ACCEPT_LANGUAGE="en" if language == "sl" else "sl"
+        )
+
+    assert response.status_code == 201, response.data
+    (message,) = mailoutbox
+    assert message.subject == subject
+
+
+def test_confirmation_language_is_taken_when_the_email_is_scheduled(
+    world, mailoutbox, django_capture_on_commit_callbacks
+):
+    world.owner.language = "sl"
+    world.owner.save(update_fields=["language"])
+
+    with django_capture_on_commit_callbacks() as callbacks:
+        response = upload(world)
+    with translation.override("en"):
+        for callback in callbacks:
+            callback()
+
+    assert response.status_code == 201, response.data
+    (message,) = mailoutbox
+    assert message.subject == "Salon: prijava prejeta"
+    assert "Prejeli smo tvojo prijavo na natečaj Salon." in message.body
 
 
 def test_submission_database_failure_rolls_back_files_and_records(

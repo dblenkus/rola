@@ -104,9 +104,11 @@ class UserViewSet(AnonymousViewSet):
     # Like the logout, the account authenticates as every other endpoint
     # does, and is throttled only as they are, unlike the anonymous
     # registration.
+    # A PATCH changes only the language, the one writable field; PUT is
+    # refused, as a whole account is never written here.
     @action(
         detail=False,
-        methods=["get"],
+        methods=["get", "patch"],
         url_path="current",
         serializer_class=CurrentUserSerializer,
         authentication_classes=api_settings.DEFAULT_AUTHENTICATION_CLASSES,
@@ -114,7 +116,14 @@ class UserViewSet(AnonymousViewSet):
         throttle_classes=api_settings.DEFAULT_THROTTLE_CLASSES,
     )
     def current(self, request):
-        """Answer with the caller's account and the roles it holds."""
+        """Answer with the caller's account and roles; a PATCH changes its language first."""
+        if request.method == "PATCH":
+            serializer = self.get_serializer(
+                request.user, data=request.data, partial=True
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
         return Response(self.get_serializer(request.user).data)
 
 

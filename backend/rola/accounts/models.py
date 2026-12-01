@@ -1,7 +1,6 @@
 """User models."""
 
 import hashlib
-import logging
 import secrets
 import uuid
 
@@ -20,9 +19,8 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils.timezone import now
 
+from .emails import require_email_language
 from .settings import accounts_settings
-
-logger = logging.getLogger(__name__)
 
 # Every login token starts with this; the authenticator refuses any other string.
 TOKEN_PREFIX = "rola_st_"
@@ -77,29 +75,6 @@ class UserManager(BaseUserManager["User"]):
         return self._create_user(email, password, **extra_fields)
 
 
-class Email(models.Model):
-    """E-mail model."""
-
-    subject = models.CharField(max_length=100)
-
-    body = models.TextField()
-
-    html_body = models.TextField(null=True, blank=True)
-
-    def send(self, address):
-        """Send email to give address."""
-        subject = "".join(self.subject.splitlines())
-
-        email_kwargs = {}
-        if self.html_body:
-            email_kwargs["html_message"] = self.html_body
-
-        try:
-            send_mail(subject, self.body, None, [address], **email_kwargs)
-        except Exception as error:
-            logger.error("Unable to send contest email (%s).", type(error).__name__)
-
-
 class Location(models.Model):
     """Location model."""
 
@@ -149,6 +124,12 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     password_reset_counter = models.IntegerField(default=0)
 
+    # The language of the interface that the account uses, and of the emails
+    # it gets. Unknown until the app first reports it.
+    language = models.CharField(
+        max_length=2, choices=settings.LANGUAGES, null=True, blank=True
+    )
+
     objects = UserManager()
 
     EMAIL_FIELD = "email"
@@ -194,6 +175,22 @@ class User(AbstractBaseUser, PermissionsMixin):
     def get_short_name(self):
         """Return the short name for the user."""
         return (self.first_name or "").strip()
+
+    def email_language(self, fallback: str | None = None) -> str:
+        """Return the language of the account's emails.
+
+        Emails are scheduled to run after the transaction commits, so the
+        language is checked here, while a failure still rolls the request
+        back.
+
+        :param fallback: The language of the request, used while the
+            account's is unknown, as ``settings.LANGUAGE_CODE`` is without it.
+            It is not stored.
+        :raises ValueError: If the language is not one of ``settings.LANGUAGES``.
+        """
+        return require_email_language(
+            self.language or fallback or settings.LANGUAGE_CODE
+        )
 
     def email_user(self, subject, message, from_email=None, **kwargs):
         """Send an email to this user."""
