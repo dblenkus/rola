@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 import uuid
+from urllib.parse import urlsplit, urlunsplit
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password
@@ -100,9 +101,11 @@ class Site(models.Model):
     One deployment answers under several host names. A request to a host
     name that has a site sees the site's contests; a request to any other
     host name that the deployment accepts sees the contests of the main
-    site, those without a site. The main host name therefore has no row, and
-    a row for it would hide the main site's contests. Accounts are shared by
-    all sites, and the account emails link back to the site of the request.
+    site, those without a site. The main host name therefore has no row:
+    :meth:`clean` refuses the host name of ``settings.ROLA_FRONTEND_URL``,
+    since a row for it would hide the main site's contests. Accounts are
+    shared by all sites, and the account emails link back to the site of
+    the request.
     """
 
     host_name = models.CharField(
@@ -110,7 +113,7 @@ class Site(models.Model):
         unique=True,
         validators=[validate_host_name],
         help_text="The host name without a scheme or port, for example "
-        "club.example.org. Never the main site's host name.",
+        "club.example.org. The main site's host name is refused.",
     )
 
     class Meta:
@@ -136,20 +139,48 @@ class Site(models.Model):
         """Return the host name."""
         return self.host_name
 
+    def clean(self) -> None:
+        """Refuse the main site's host name, which would hide its contests.
+
+        :raises ValidationError: If the host name is that of
+            ``settings.ROLA_FRONTEND_URL``.
+        """
+        super().clean()
+        if self.host_name == _main_host_name():
+            raise ValidationError(
+                {
+                    "host_name": "This is the main site's host name, which "
+                    "needs no site; a site for it would hide the main site's "
+                    "contests."
+                }
+            )
+
+
+def _main_host_name() -> str:
+    """Return the host name of ``settings.ROLA_FRONTEND_URL``, as a site names it."""
+    return split_domain_port(urlsplit(settings.ROLA_FRONTEND_URL).netloc)[0]
+
 
 def frontend_url(site: Site | None) -> str:
     """Return the address of the app on a site, without a trailing slash.
 
-    The links in emails start with it, so that they lead back to the host
-    name that the person used. It never comes from a request's ``Host``
-    header, which the client chooses.
+    A site is reached the way the main site is, under its own host name:
+    the address is ``settings.ROLA_FRONTEND_URL`` with the host name
+    replaced, keeping its scheme, port and path. The links in emails start
+    with it, so that they lead back to the host name that the person used.
+    It never comes from a request's ``Host`` header, which the client
+    chooses.
 
     :param site: The site, or ``None`` for the main site, whose address is
         ``settings.ROLA_FRONTEND_URL``.
     """
+    main = urlsplit(settings.ROLA_FRONTEND_URL)
     if site is None:
-        return settings.ROLA_FRONTEND_URL.rstrip("/")
-    return f"https://{site.host_name}"
+        address = main
+    else:
+        port = f":{main.port}" if main.port is not None else ""
+        address = main._replace(netloc=f"{site.host_name}{port}")
+    return urlunsplit(address).rstrip("/")
 
 
 class Location(models.Model):

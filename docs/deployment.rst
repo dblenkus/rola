@@ -113,8 +113,9 @@ as a secret key or a password, in single quotes.
    * - ``ROLA_FRONTEND_URL``
      - always
      - The main site's absolute ``https://`` address, used in the links of
-       emails sent from the main site's host names and about its contests;
-       an additional site's emails link to its own host name. The backend
+       emails sent from the main site's host names and about its contests.
+       An additional site's emails link to the same address with the site's
+       host name instead, keeping the scheme, port and path. The backend
        refuses anything but an absolute http or https URL.
    * - ``ROLA_POSTGRESQL_PASSWORD``
      - always
@@ -527,7 +528,10 @@ everything in them: their themes, entries, payments, judging, results and
 reports. A contest of another site answers 404, is left out of every list,
 and its themes are refused in an upload. Accounts are shared by all sites,
 so one login works on each, and the emails about an account link back to
-the host name that the person used. The institutions are shared too. The
+the host name that the person used. A site is reached the way the main site
+is, under its own host name: its links are ``ROLA_FRONTEND_URL`` with the
+host name replaced, so they keep its scheme, port and path, for example
+``http://club.localhost:8080`` under ``compose.yaml``. The institutions are shared too. The
 Django admin lists the contests of every site, whichever host name it is
 opened on.
 
@@ -545,8 +549,10 @@ is another name of the main site and sees the contests without a site, as
    contest's site, and a site with contests cannot be deleted.
 
 Add the site before its host name reaches the deployment: until then the
-host name shows the main site's contests. Never add a site for the main
-site's host name, which would hide the main site's contests there.
+host name shows the main site's contests. The Django admin refuses a site
+for the host name of ``ROLA_FRONTEND_URL``, which would hide the main
+site's contests there; do not add one for the main site's other host names
+either.
 
 Contest content
 ===============
