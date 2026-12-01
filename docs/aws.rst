@@ -80,12 +80,13 @@ The account root
        ``rola-ses-bounce-rate`` and ``rola-ses-complaint-rate``, also
        imported, notify it.
    * - Budget ``rola-monthly``
-     - Imported. ``budget_limit_usd`` sets its limit, 120 USD by default; it
+     - Imported. ``budget_limit_usd`` sets its limit, 150 USD by default; it
        mails at 80 and 100 % of the actual cost and at 100 % of the
-       forecast. Production is expected to cost about 90 USD a month and
-       dev a few dollars while it is off, so the first notification, at
-       96 USD, means that something costs more than planned. The budget is
-       an alert, not a cap.
+       forecast. Production is expected to cost about 90 USD a month before
+       tax and dev a few dollars while it is off. The budget counts tax, and
+       the account is charged 22 % VAT, so production comes to about
+       110 USD, and the first notification, at 120 USD, means that something
+       costs more than planned. The budget is an alert, not a cap.
    * - Anomaly monitor ``rola-services``
      - Imported, with the subscription ``rola-daily-anomalies``, which mails
        once a day about anomalies of 10 USD or more.
