@@ -20,8 +20,9 @@ module "stack" {
   db_password_version = 2
   web_concurrency     = 2
 
-  # Versioning goes on before the photographs are transferred.
-  media_versioning = false
+  # The photographs have no other backup. The bucket's lifecycle rule keeps earlier versions
+  # for 30 days.
+  media_versioning = true
 
   # The rate rule only counts until real traffic shows a safe limit.
   waf_rate_action = "count"

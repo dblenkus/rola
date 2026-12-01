@@ -48,6 +48,12 @@ resource "aws_s3_bucket_lifecycle_configuration" "media" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+
+    # A deleted object leaves a delete marker, which nothing else removes once the object's
+    # versions have expired.
+    expiration {
+      expired_object_delete_marker = true
+    }
   }
 
   rule {
