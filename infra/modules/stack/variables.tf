@@ -72,7 +72,7 @@ variable "extra_sites" {
     host_name = string
     plan_tier = optional(string, "FREE")
   }))
-  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the flat-rate plan tier as in plan_tier."
+  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the tier of its flat-rate plan, FREE when left out. An extra site is always on a plan."
   default     = {}
 
   validation {
@@ -377,13 +377,13 @@ variable "origin_secret_active" {
 
 variable "ipv6_enabled" {
   type        = bool
-  description = "Whether the distribution accepts IPv6 viewers and the site gets an AAAA record."
+  description = "Whether the distributions accept IPv6 viewers and the site gets an AAAA record."
   default     = true
 }
 
 variable "plan_tier" {
   type        = string
-  description = "CloudFront flat-rate plan tier of the distribution. Null means pay-as-you-go without a plan."
+  description = "CloudFront flat-rate plan tier of the site's distribution. Null means pay-as-you-go without a plan. An extra site names its own tier in extra_sites."
   default     = "FREE"
 
   validation {
@@ -394,13 +394,13 @@ variable "plan_tier" {
 
 variable "plan_attach_zone" {
   type        = bool
-  description = "Whether the flat-rate plan also covers the hosted zone."
+  description = "Whether the site's flat-rate plan also covers the hosted zone."
   default     = true
 }
 
 variable "waf_rate_limit" {
   type        = number
-  description = "Requests per client address in 5 minutes above which the web ACL's rate rule acts."
+  description = "Requests per client address in 5 minutes above which a web ACL's rate rule acts. Each site's web ACL counts on its own."
   default     = 2000
 
   validation {
@@ -411,7 +411,7 @@ variable "waf_rate_limit" {
 
 variable "waf_rate_action" {
   type        = string
-  description = "Action of the web ACL's rate rule: \"count\" only measures, \"block\" refuses."
+  description = "Action of every web ACL's rate rule: \"count\" only measures, \"block\" refuses."
   default     = "count"
 
   validation {
