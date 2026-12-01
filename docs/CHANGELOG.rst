@@ -744,6 +744,7 @@ Deployment changes
   production stack, each CloudFront on the Free plan in front of a load
   balancer, ECS on Fargate, RDS PostgreSQL 18, S3 and SES, in its own VPC.
   It is applied by hand, as ``docs/aws.rst`` describes.
+* The production database on AWS is encrypted with a customer managed key.
 * CI publishes the backend and frontend production images of the head
   commit of every push to ``main`` that passes its checks, for
   ``linux/arm64``, to Amazon ECR, tagged with the commit's full SHA. A

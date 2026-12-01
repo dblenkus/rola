@@ -43,11 +43,13 @@ Four roots, each with its own state in the bucket
      - The zone ``dev.rola.si`` and its CAA record, and the dev stack.
    * - ``infra/envs/production``
      - ``envs/production/terraform.tfstate``
-     - The zone ``staging.rola.si`` and its CAA record, and the production
-       stack. The site stays on ``staging.rola.si`` until the launch.
+     - The zone ``staging.rola.si`` and its CAA record, the key of the
+       production database, and the production stack. The site stays on
+       ``staging.rola.si`` until the launch.
 
-``infra/modules/stack`` is the stack. The environment roots differ only in
-the arguments they pass to it in their ``main.tf``.
+``infra/modules/stack`` is the stack. Apart from their zones and the
+production database's key, the environment roots differ only in the
+arguments they pass to it in their ``main.tf``.
 
 The account root
 ----------------
@@ -173,9 +175,15 @@ A request takes this path:
        separation needs one account per environment.
    * - Database
      - RDS ``rola-<env>``: PostgreSQL 18 on ``db.t4g.micro``, 20 GiB of gp3
-       that grows to 50 GiB, encrypted, TLS only. Point-in-time recovery
-       for 14 days, 1 day in dev. Production has deletion protection and
-       keeps a final snapshot on deletion. Backups run at 01:00 UTC and
+       that grows to 50 GiB, encrypted, TLS only. In production the
+       instance, its snapshots and its backups are encrypted with the
+       customer managed key ``alias/rola-production-database``, which the
+       production root holds, so that it stays when the stack is destroyed.
+       Snapshots under it can be shared with another account once the
+       key's policy admits that account; snapshots under the AWS managed
+       key of RDS, which dev uses, cannot. Point-in-time recovery for 14
+       days, 1 day in dev. Production has deletion protection and keeps a
+       final snapshot on deletion. Backups run at 01:00 UTC and
        maintenance on Tuesdays at 02:00 UTC. In production a change to the
        instance other than its password waits for that maintenance window;
        dev applies changes at once.
@@ -864,9 +872,9 @@ The tasks do not use the origin secret, so no deployment is needed.
 Database password
 -----------------
 
-Set ``db_password_version = 2`` (one more than the current generation),
-apply (in dev, which must already be on, with ``-var running=true``), then
-start a new deployment.
+Raise ``db_password_version`` in the root's ``main.tf`` by one (a root that
+does not set it is at ``1``), apply (in dev, which must already be on, with
+``-var running=true``), then start a new deployment.
 PostgreSQL has one password, and Django keeps a connection for up to 60
 seconds, so the running tasks fail new database connections until they are
 replaced, for a minute or two. If the apply fails between RDS and the

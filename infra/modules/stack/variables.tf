@@ -210,6 +210,12 @@ variable "db_skip_final_snapshot" {
   default     = false
 }
 
+variable "db_kms_key_arn" {
+  type        = string
+  description = "ARN of the customer managed key that encrypts the database. Null uses the AWS managed key of RDS. Changing it replaces the database: bump db_password_version in the same apply, because a new instance gets a new password."
+  default     = null
+}
+
 variable "db_apply_immediately" {
   type        = bool
   description = "Whether database changes are applied at once instead of in the maintenance window."

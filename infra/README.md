@@ -11,7 +11,7 @@ and teardown.
   budget.
 - `modules/stack/`: everything one environment needs.
 - `envs/dev/` and `envs/production/`: each environment's Route 53 zone and
-  its call of the module.
+  its call of the module; production also holds its database's key.
 - `scripts/deploy.sh`: deploys a published release to a stack. The
   workflow `.github/workflows/deploy.yml` runs it, and it also runs from a
   laptop.
