@@ -21,9 +21,9 @@ holds the project configuration and one Django app per domain:
    ``readinesscheck`` command that the container health check runs.
 ``rola.accounts``
    Accounts: registration, activation, token login, password recovery, the
-   account's language and the emails, which are written in it. It also
-   installs the admin site, whose login and password change share the API
-   login's rate limit.
+   account's language and the emails, which are written in it, and the sites,
+   the host names whose emails link back to them. It also installs the admin
+   site, whose login and password change share the API login's rate limit.
 ``rola.contests``
    What an organizer sets up: contests, themes and institutions, the links
    between a contest and its organizers, and the rules of each stage of a
@@ -109,6 +109,22 @@ the contest and its themes in one transaction. The
 contest admin and its download apply the same rule, and the jury workflow
 and participant messaging are to reuse it, so that an organizer's access is
 decided in one place.
+
+One deployment serves several sites, each under its own host name. A
+``Site`` row names an additional site's host name, and a contest's ``site``
+names the site it belongs to, or none for the main site. On a host name, the
+API knows only that site's contests: a host name with a ``Site`` row sees
+its contests, and every other host name that ``ALLOWED_HOSTS`` accepts sees
+the contests without a site. Every API module therefore starts from
+:func:`rola.contests.api.querysets.site_contests`, which filters by the
+request's host name in a subquery, and names ``Contest.objects`` nowhere
+else; ``tests/project/test_site_isolation.py`` checks both, and that each
+endpoint on the router either serves only its site's contests or nothing of
+a contest. The same rule holds for every role, superusers included. Accounts
+and institutions are shared by all sites, the Django admin shows every
+site's contests, and an email links to the site it is about, as
+:func:`rola.accounts.models.frontend_url` decides, never built from the request's
+``Host`` header.
 
 PostgreSQL holds all state. The ``rola_cache`` table, created by
 ``createcachetable``, keeps the rate-limit counters, so every Gunicorn worker

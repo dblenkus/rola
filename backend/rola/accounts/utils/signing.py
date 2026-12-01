@@ -2,12 +2,11 @@
 
 from urllib.parse import urlencode
 
-from django.conf import settings
 from django.core import signing
 from rest_framework import exceptions
 
 from rola.accounts.emails import send_templated_email
-from rola.accounts.models import User
+from rola.accounts.models import Site, User, frontend_url
 from rola.accounts.settings import accounts_settings
 
 USER_ACTIVATION_SALT = "user_activation"
@@ -29,6 +28,7 @@ def generate_reset_token(user: User) -> str:
 
 def _send_user_email(
     user: User,
+    site: Site | None,
     template: str,
     path: str,
     token: str,
@@ -36,12 +36,15 @@ def _send_user_email(
     language: str,
     **context: str,
 ) -> None:
-    """Email the user a frontend link that carries a signed token.
+    """Email the user a link to the site's app that carries a signed token.
 
+    :param site: The site of the request that sent the email, ``None`` for
+        the main site; the link leads back to it, as
+        :func:`~rola.accounts.models.frontend_url` decides.
     :param language: The language of the email.
     :param context: Template variables besides ``app_name`` and ``url``.
     """
-    base_url = settings.ROLA_FRONTEND_URL.rstrip("/")
+    base_url = frontend_url(site)
     context |= {
         "app_name": accounts_settings.APP_NAME,
         "url": f"{base_url}{path}?{urlencode({'token': token})}",
@@ -49,12 +52,13 @@ def _send_user_email(
     send_templated_email(user.email, f"accounts/{template}", context, language=language)
 
 
-def send_activation_email(user: User, *, language: str) -> None:
-    """Send an activation link pointing to the configured frontend."""
+def send_activation_email(user: User, site: Site | None, *, language: str) -> None:
+    """Send an activation link to the app on the site, ``None`` for the main one."""
     # Anyone can register any address, so the name is the registrant's text,
     # not the recipient's, and stays out of the mail.
     _send_user_email(
         user,
+        site,
         "registration",
         "/register/activate",
         generate_activation_token(user),
@@ -62,10 +66,11 @@ def send_activation_email(user: User, *, language: str) -> None:
     )
 
 
-def send_reset_email(user: User, *, language: str) -> None:
-    """Send a recovery link pointing to the configured frontend."""
+def send_reset_email(user: User, site: Site | None, *, language: str) -> None:
+    """Send a recovery link to the app on the site, ``None`` for the main one."""
     _send_user_email(
         user,
+        site,
         "password_reset",
         "/password-reset",
         generate_reset_token(user),
@@ -74,12 +79,18 @@ def send_reset_email(user: User, *, language: str) -> None:
     )
 
 
-def send_existing_account_email(user: User, *, language: str) -> None:
-    """Send a recovery link to an account whose address registered again."""
+def send_existing_account_email(
+    user: User, site: Site | None, *, language: str
+) -> None:
+    """Send a recovery link to an account whose address registered again.
+
+    The link leads to the app on the site, ``None`` for the main one.
+    """
     # An inactive account's name is the text of whoever registered the
     # address first, so it stays out of the mail.
     _send_user_email(
         user,
+        site,
         "existing_account",
         "/password-reset",
         generate_reset_token(user),
