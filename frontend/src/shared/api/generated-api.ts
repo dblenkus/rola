@@ -49,8 +49,8 @@ export interface paths {
          * @description List the authors of a contest that the caller manages, with their entries.
          *
          *     The ``contest`` filter is required. A contest that the caller does not
-         *     manage answers 404, as an unknown one does, and a caller without a valid
-         *     login token gets 401.
+         *     manage, or of another site than the request's, answers 404, as an
+         *     unknown one does, and a caller without a valid login token gets 401.
          */
         get: operations["contest_authors_list"];
         put?: never;
@@ -91,6 +91,10 @@ export interface paths {
          *     Anyone reads contests. Organizers and superusers create contests with
          *     their themes, and change the ones they manage, themes included, within
          *     the rules of the contest's stage.
+         *
+         *     Only the contests of the site that the request's host name belongs to
+         *     are listed and retrieved; any other contest answers 404. A created
+         *     contest belongs to that site.
          */
         get: operations["contests_list"];
         put?: never;
@@ -100,6 +104,10 @@ export interface paths {
          *     Anyone reads contests. Organizers and superusers create contests with
          *     their themes, and change the ones they manage, themes included, within
          *     the rules of the contest's stage.
+         *
+         *     Only the contests of the site that the request's host name belongs to
+         *     are listed and retrieved; any other contest answers 404. A created
+         *     contest belongs to that site.
          */
         post: operations["contests_create"];
         delete?: never;
@@ -121,6 +129,10 @@ export interface paths {
          *     Anyone reads contests. Organizers and superusers create contests with
          *     their themes, and change the ones they manage, themes included, within
          *     the rules of the contest's stage.
+         *
+         *     Only the contests of the site that the request's host name belongs to
+         *     are listed and retrieved; any other contest answers 404. A created
+         *     contest belongs to that site.
          */
         get: operations["contests_retrieve"];
         put?: never;
@@ -134,6 +146,10 @@ export interface paths {
          *     Anyone reads contests. Organizers and superusers create contests with
          *     their themes, and change the ones they manage, themes included, within
          *     the rules of the contest's stage.
+         *
+         *     Only the contests of the site that the request's host name belongs to
+         *     are listed and retrieved; any other contest answers 404. A created
+         *     contest belongs to that site.
          */
         patch: operations["contests_partial_update"];
         trace?: never;
@@ -179,7 +195,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List contests assigned to the requesting judge. */
+        /**
+         * @description List contests assigned to the requesting judge.
+         *
+         *     Only the contests of the request's site are listed.
+         */
         get: operations["judging_contests_list"];
         put?: never;
         post?: never;
@@ -196,7 +216,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List the caller's ratings and set the caller's rating of a submission. */
+        /**
+         * @description List the caller's ratings and set the caller's rating of a submission.
+         *
+         *     Only the ratings of the contests of the request's site are listed and
+         *     set; a submission of another site answers as an unknown one does.
+         */
         get: operations["judging_ratings_list"];
         put?: never;
         post?: never;
@@ -243,7 +268,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List paid submissions assigned to an active judge. */
+        /**
+         * @description List paid submissions assigned to an active judge.
+         *
+         *     Only the submissions of the contests of the request's site are listed.
+         */
         get: operations["judging_submissions_list"];
         put?: never;
         post?: never;
@@ -299,7 +328,9 @@ export interface paths {
          *
          *     Organizers list the payments of the contests they manage; any other
          *     account that is neither an organizer nor a superuser is refused with
-         *     403. Only superusers set a payment.
+         *     403. Only superusers set a payment. Only the payments of the contests of
+         *     the request's site are listed and set; the submission set of another
+         *     site's contest answers 404.
          */
         get: operations["payments_list"];
         put?: never;
@@ -321,7 +352,8 @@ export interface paths {
         /**
          * @description Set whether a submission set is paid, creating its payment if needed.
          *
-         *     Answers 201 when the payment is created and 200 when it existed.
+         *     Answers 201 when the payment is created and 200 when it existed, and
+         *     404 for a set that is unknown or of another site's contest.
          */
         put: operations["payments_update"];
         post?: never;
@@ -338,7 +370,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List and retrieve the paid submissions of published theme results. */
+        /**
+         * @description List and retrieve the paid submissions of published theme results.
+         *
+         *     Only the results of the contests of the request's site are listed and
+         *     retrieved; any other submission answers 404.
+         */
         get: operations["results_submissions_list"];
         put?: never;
         post?: never;
@@ -355,7 +392,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List and retrieve the paid submissions of published theme results. */
+        /**
+         * @description List and retrieve the paid submissions of published theme results.
+         *
+         *     Only the results of the contests of the request's site are listed and
+         *     retrieved; any other submission answers 404.
+         */
         get: operations["results_submissions_retrieve"];
         put?: never;
         post?: never;
@@ -377,7 +419,9 @@ export interface paths {
          *
          *     The managers of a contest also list and retrieve its sets of other
          *     accounts, but edit and delete only their own, as every other account
-         *     does.
+         *     does. Only the sets of the contests of the request's site are reached;
+         *     any other set answers 404, and an upload takes only the themes of those
+         *     contests.
          */
         get: operations["submission_sets_list"];
         put?: never;
@@ -385,7 +429,8 @@ export interface paths {
          * @description Enter an upload's submissions and their set atomically.
          *
          *     A request that repeats the Idempotency-Key of the requester's earlier
-         *     upload creates nothing and returns that upload's set. Once all of its
+         *     upload creates nothing and returns that upload's set, or answers 400
+         *     if that upload is to a contest of another site. Once all of its
          *     submissions are deleted, the request is entered as a new upload.
          */
         post: operations["submission_sets_create"];
@@ -407,7 +452,9 @@ export interface paths {
          *
          *     The managers of a contest also list and retrieve its sets of other
          *     accounts, but edit and delete only their own, as every other account
-         *     does.
+         *     does. Only the sets of the contests of the request's site are reached;
+         *     any other set answers 404, and an upload takes only the themes of those
+         *     contests.
          */
         get: operations["submission_sets_retrieve"];
         /**
@@ -445,7 +492,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List and delete the requester's own submissions. */
+        /**
+         * @description List and delete the requester's own submissions.
+         *
+         *     Only the submissions to the contests of the request's site are listed
+         *     and deleted; any other submission answers 404.
+         */
         get: operations["submissions_list"];
         put?: never;
         post?: never;
@@ -465,7 +517,12 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description List and delete the requester's own submissions. */
+        /**
+         * @description List and delete the requester's own submissions.
+         *
+         *     Only the submissions to the contests of the request's site are listed
+         *     and deleted; any other submission answers 404.
+         */
         delete: operations["submissions_destroy"];
         options?: never;
         head?: never;
@@ -1244,7 +1301,7 @@ export interface operations {
     contest_authors_list: {
         parameters: {
             query: {
-                /** @description The contest whose authors to list. Answers 404 unless the caller organizes the contest or is a superuser. */
+                /** @description The contest whose authors to list. Answers 404 unless the contest is of the request's site and the caller organizes it or is a superuser. */
                 contest: number;
                 /** @description A page number within the paginated result set. */
                 page?: number;

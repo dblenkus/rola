@@ -107,12 +107,15 @@ as a secret key or a password, in single quotes.
        previous deployment do not work either way; see :doc:`transfer`.
    * - ``ALLOWED_HOSTS``
      - always
-     - Comma-separated host names that the site answers to.
+     - Comma-separated host names that the deployment answers to: the main
+       site's, and those of the additional sites (see `Additional host
+       names`_).
    * - ``ROLA_FRONTEND_URL``
      - always
-     - The site's absolute ``https://`` address, used in the links of
-       emails. The backend refuses anything but an absolute http or https
-       URL.
+     - The main site's absolute ``https://`` address, used in the links of
+       emails sent from the main site's host names and about its contests;
+       an additional site's emails link to its own host name. The backend
+       refuses anything but an absolute http or https URL.
    * - ``ROLA_POSTGRESQL_PASSWORD``
      - always
      - The database password; the ``db`` service is initialized with it.
@@ -514,6 +517,36 @@ organizer. Even with the ``contests.change_contest`` permission it changes
 only their header image, the one setting that the organizer section does not
 offer yet; it cannot add or delete contests, or
 change their texts, dates, themes or organizers.
+
+Additional host names
+=====================
+
+One deployment can serve several sites, each under its own host name, from
+one database. The API on a host name knows only that site's contests and
+everything in them: their themes, entries, payments, judging, results and
+reports. A contest of another site answers 404, is left out of every list,
+and its themes are refused in an upload. Accounts are shared by all sites,
+so one login works on each, and the emails about an account link back to
+the host name that the person used. The institutions are shared too. The
+Django admin lists the contests of every site, whichever host name it is
+opened on.
+
+The main site has no row: a host name in ``ALLOWED_HOSTS`` without a site
+is another name of the main site and sees the contests without a site, as
+``localhost`` does. To add a site:
+
+#. In the Django admin, at ``/django-admin/accounts/site/``, a superuser
+   adds the site with its host name, in lower case and without a scheme or
+   port, for example ``club.example.org``.
+#. Add the host name to ``ALLOWED_HOSTS``, and route it to the deployment
+   through the TLS terminator (see `TLS terminator`_).
+#. Create the site's contests in the app on its host name, or choose the
+   site in a contest's Django admin page. Only superusers choose a
+   contest's site, and a site with contests cannot be deleted.
+
+Add the site before its host name reaches the deployment: until then the
+host name shows the main site's contests. Never add a site for the main
+site's host name, which would hide the main site's contests there.
 
 Contest content
 ===============

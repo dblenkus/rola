@@ -27,7 +27,7 @@ def test_mail_failure_logs_exception_type_without_recipient(monkeypatch, caplog,
     monkeypatch.setattr("rola.accounts.emails.send_mail", fail)
     with caplog.at_level(logging.ERROR):
         if kind == "account":
-            send_reset_email(User(email=recipient), language="en")
+            send_reset_email(User(email=recipient), None, language="en")
         else:
             send_confirmation_email(
                 User(email=recipient),

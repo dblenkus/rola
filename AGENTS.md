@@ -20,9 +20,12 @@ configuration:
   sanitizer for organizer-written HTML (`html.py`, the server twin of
   `shared/ui/SanitizedHtml.tsx`), and the `readinesscheck` command.
 - `accounts/`: users, login tokens, registration, activation, password
-  resets and account emails; the password change that the password reset
-  and the admin share (`services.py`); the admin site (`sites.py`) and its
-  password-change form (`forms.py`).
+  resets and account emails; Site, the host name of an additional site,
+  whose contests only it shows and whose emails link back to it (no row is
+  the main site); the request's host name and site (`api/site.py`); the
+  password change that the password reset and the admin share
+  (`services.py`); the admin site (`sites.py`) and its password-change form
+  (`forms.py`).
 - `contests/`: what an organizer sets up: Contest, Theme, Institution, and
   Organizer, which links a contest to the accounts that manage it
   (`Contest.objects.managed_by()`, `Contest.is_managed_by()`), with
@@ -169,6 +172,13 @@ untracked `local.auto.tfvars`, never from a committed file.
   checks it with `ContestPermission`; reuse them instead of comparing
   `contest.user` or the flags. An organizer-only page sets `organizer: true`
   in `pageRoutes`, which wraps it in `OrganizerRoute`.
+- Contests in the API: only ever through `site_contests(request)` in
+  `contests/api/querysets.py`, which keeps every endpoint to the contests
+  of the request's host name, for every role; no module under an `api/`
+  package names `Contest.objects` (but for an empty `queryset` that the
+  schema reads). A new endpoint gets a probe in
+  `tests/project/test_site_isolation.py`, or a place in its `GLOBAL` if it
+  serves nothing of a contest.
 - Endpoint: a viewset in the app's `api/views.py` with its serializer, and a
   line in the app's `api/routes.py`.
 - Management command: the app's `management/commands/`.

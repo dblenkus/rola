@@ -49,15 +49,15 @@ paths:
         List the authors of a contest that the caller manages, with their entries.
 
         The ``contest`` filter is required. A contest that the caller does not
-        manage answers 404, as an unknown one does, and a caller without a valid
-        login token gets 401.
+        manage, or of another site than the request's, answers 404, as an
+        unknown one does, and a caller without a valid login token gets 401.
       parameters:
       - in: query
         name: contest
         schema:
           type: integer
-        description: The contest whose authors to list. Answers 404 unless the caller
-          organizes the contest or is a superuser.
+        description: The contest whose authors to list. Answers 404 unless the contest
+          is of the request's site and the caller organizes it or is a superuser.
         required: true
       - name: page
         required: false
@@ -133,6 +133,10 @@ paths:
         Anyone reads contests. Organizers and superusers create contests with
         their themes, and change the ones they manage, themes included, within
         the rules of the contest's stage.
+
+        Only the contests of the site that the request's host name belongs to
+        are listed and retrieved; any other contest answers 404. A created
+        contest belongs to that site.
       parameters:
       - in: query
         name: is_active
@@ -176,6 +180,10 @@ paths:
         Anyone reads contests. Organizers and superusers create contests with
         their themes, and change the ones they manage, themes included, within
         the rules of the contest's stage.
+
+        Only the contests of the site that the request's host name belongs to
+        are listed and retrieved; any other contest answers 404. A created
+        contest belongs to that site.
       tags:
       - contests
       requestBody:
@@ -202,6 +210,10 @@ paths:
         Anyone reads contests. Organizers and superusers create contests with
         their themes, and change the ones they manage, themes included, within
         the rules of the contest's stage.
+
+        Only the contests of the site that the request's host name belongs to
+        are listed and retrieved; any other contest answers 404. A created
+        contest belongs to that site.
       parameters:
       - in: path
         name: id
@@ -235,6 +247,10 @@ paths:
         Anyone reads contests. Organizers and superusers create contests with
         their themes, and change the ones they manage, themes included, within
         the rules of the contest's stage.
+
+        Only the contests of the site that the request's host name belongs to
+        are listed and retrieved; any other contest answers 404. A created
+        contest belongs to that site.
       parameters:
       - in: path
         name: id
@@ -318,7 +334,10 @@ paths:
   /api/v1/judging/contests:
     get:
       operationId: judging_contests_list
-      description: List contests assigned to the requesting judge.
+      description: |-
+        List contests assigned to the requesting judge.
+
+        Only the contests of the request's site are listed.
       parameters:
       - name: page
         required: false
@@ -346,7 +365,11 @@ paths:
   /api/v1/judging/ratings:
     get:
       operationId: judging_ratings_list
-      description: List the caller's ratings and set the caller's rating of a submission.
+      description: |-
+        List the caller's ratings and set the caller's rating of a submission.
+
+        Only the ratings of the contests of the request's site are listed and
+        set; a submission of another site answers as an unknown one does.
       parameters:
       - name: page
         required: false
@@ -443,7 +466,10 @@ paths:
   /api/v1/judging/submissions:
     get:
       operationId: judging_submissions_list
-      description: List paid submissions assigned to an active judge.
+      description: |-
+        List paid submissions assigned to an active judge.
+
+        Only the submissions of the contests of the request's site are listed.
       parameters:
       - name: page
         required: false
@@ -515,7 +541,9 @@ paths:
 
         Organizers list the payments of the contests they manage; any other
         account that is neither an organizer nor a superuser is refused with
-        403. Only superusers set a payment.
+        403. Only superusers set a payment. Only the payments of the contests of
+        the request's site are listed and set; the submission set of another
+        site's contest answers 404.
       parameters:
       - name: page
         required: false
@@ -555,7 +583,8 @@ paths:
       description: |-
         Set whether a submission set is paid, creating its payment if needed.
 
-        Answers 201 when the payment is created and 200 when it existed.
+        Answers 201 when the payment is created and 200 when it existed, and
+        404 for a set that is unknown or of another site's contest.
       parameters:
       - in: path
         name: submission_set
@@ -589,7 +618,11 @@ paths:
   /api/v1/results/submissions:
     get:
       operationId: results_submissions_list
-      description: List and retrieve the paid submissions of published theme results.
+      description: |-
+        List and retrieve the paid submissions of published theme results.
+
+        Only the results of the contests of the request's site are listed and
+        retrieved; any other submission answers 404.
       parameters:
       - name: page
         required: false
@@ -622,7 +655,11 @@ paths:
   /api/v1/results/submissions/{id}:
     get:
       operationId: results_submissions_retrieve
-      description: List and retrieve the paid submissions of published theme results.
+      description: |-
+        List and retrieve the paid submissions of published theme results.
+
+        Only the results of the contests of the request's site are listed and
+        retrieved; any other submission answers 404.
       parameters:
       - in: path
         name: id
@@ -650,7 +687,9 @@ paths:
 
         The managers of a contest also list and retrieve its sets of other
         accounts, but edit and delete only their own, as every other account
-        does.
+        does. Only the sets of the contests of the request's site are reached;
+        any other set answers 404, and an upload takes only the themes of those
+        contests.
       parameters:
       - in: query
         name: author
@@ -689,7 +728,8 @@ paths:
         Enter an upload's submissions and their set atomically.
 
         A request that repeats the Idempotency-Key of the requester's earlier
-        upload creates nothing and returns that upload's set. Once all of its
+        upload creates nothing and returns that upload's set, or answers 400
+        if that upload is to a contest of another site. Once all of its
         submissions are deleted, the request is entered as a new upload.
       parameters:
       - in: header
@@ -730,7 +770,9 @@ paths:
 
         The managers of a contest also list and retrieve its sets of other
         accounts, but edit and delete only their own, as every other account
-        does.
+        does. Only the sets of the contests of the request's site are reached;
+        any other set answers 404, and an upload takes only the themes of those
+        contests.
       parameters:
       - in: path
         name: id
@@ -812,7 +854,11 @@ paths:
   /api/v1/submissions:
     get:
       operationId: submissions_list
-      description: List and delete the requester's own submissions.
+      description: |-
+        List and delete the requester's own submissions.
+
+        Only the submissions to the contests of the request's site are listed
+        and deleted; any other submission answers 404.
       parameters:
       - in: query
         name: contest
@@ -844,7 +890,11 @@ paths:
   /api/v1/submissions/{id}:
     delete:
       operationId: submissions_destroy
-      description: List and delete the requester's own submissions.
+      description: |-
+        List and delete the requester's own submissions.
+
+        Only the submissions to the contests of the request's site are listed
+        and deleted; any other submission answers 404.
       parameters:
       - in: path
         name: id

@@ -55,6 +55,11 @@ differences that decide how the data is copied:
   account that created a contest was its organizer. The copy leaves the
   table empty, and `Grant the organizer role`_ fills it from the contests'
   creators.
+* ``accounts_site`` is a new table, which names the host names of the
+  additional sites. The old database has no such table, so the copy leaves
+  it empty. ``contests_contest`` has a new column, ``site_id``, which names
+  the site of each contest. The old data has no such column, so the copied
+  contests get ``NULL``: they all belong to the main site.
 * Renaming a table keeps the names of its sequence, keys and indexes, and
   the old database names them after the old tables. The submission table
   started as ``core_photo``, so its sequence, keys and indexes are named
@@ -878,8 +883,8 @@ Verify and switch
 
    Only the tables that are not copied may differ: ``django_admin_log``,
    ``django_migrations``, ``django_session`` and ``accounts_token``, the
-   new ``rola_cache`` and ``contests_organizer``, and ``backup_filebackup``
-   if the old database has it. ``auth_permission`` and
+   new ``rola_cache``, ``contests_organizer`` and ``accounts_site``, and
+   ``backup_filebackup`` if the old database has it. ``auth_permission`` and
    ``django_content_type`` may differ by the permissions and models that no
    longer exist, and the two permission tables by the rows that the
    remapping listed.

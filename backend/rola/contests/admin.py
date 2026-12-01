@@ -7,6 +7,9 @@ Superusers manage every contest and its organizers. A staff account that is
 not a superuser sees only the contests it manages and changes only the
 header image, the setting that the app does not offer organizers yet.
 
+The admin lists the contests of every site, whatever host name it is
+opened on, and only superusers choose a contest's site.
+
 The notice and the confirmation text are sanitized when they are saved.
 """
 
@@ -93,12 +96,12 @@ class ContestAdmin(admin.ModelAdmin):
 
     form = ContestAdminForm
     fieldsets_new = [
-        (None, {"fields": ("title", "description")}),
+        (None, {"fields": ("title", "description", "site")}),
         ("Dates", {"fields": ("start_date", "end_date", "publish_date")}),
         ("Details", {"fields": ("header_image", "notice_html")}),
     ]
     fieldsets = [
-        (None, {"fields": ("title", "description")}),
+        (None, {"fields": ("title", "description", "site")}),
         ("Dates", {"fields": ("start_date", "end_date", "publish_date")}),
         (
             "Author informations",
@@ -128,12 +131,13 @@ class ContestAdmin(admin.ModelAdmin):
 
     list_display: tuple[str, ...] = (
         "title",
+        "site",
         "start_date",
         "end_date",
         "is_active",
         "number_of_photos",
     )
-    list_filter = ["start_date", "end_date", "publish_date"]
+    list_filter = ["site", "start_date", "end_date", "publish_date"]
     search_fields = ["title"]
 
     def get_queryset(self, request):

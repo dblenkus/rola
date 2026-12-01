@@ -2,10 +2,13 @@
 
 from typing import Any
 
+from django.db.models import QuerySet
 from rest_framework import serializers
 
 from rola.common.ids import ID_RANGE
 from rola.common.serializers import BaseSerializer
+from rola.contests.api.querysets import site_contests
+from rola.contests.models import Theme
 from rola.entries.models import Author, File, Submission, SubmissionSet
 
 
@@ -120,9 +123,21 @@ def _id_field(*, required: bool = True) -> serializers.IntegerField:
     )
 
 
+class SiteThemeField(serializers.PrimaryKeyRelatedField[Theme]):
+    """A theme of a contest of the request's site, by its id.
+
+    The theme of any other contest is refused as an unknown id is.
+    """
+
+    def get_queryset(self) -> QuerySet[Theme]:
+        """Return the themes of the contests of the request's site."""
+        return Theme.objects.filter(contest__in=site_contests(self.context["request"]))
+
+
 class SubmissionCreateSerializer(serializers.ModelSerializer[Submission]):
     """One submission of an upload, with its theme and photographs as ids."""
 
+    theme = SiteThemeField()
     files = serializers.ListField(child=_id_field(), allow_empty=False)
 
     class Meta:

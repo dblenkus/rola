@@ -23,6 +23,9 @@ Accounts
 .. automodule:: rola.accounts.api.views
    :members:
 
+.. automodule:: rola.accounts.api.site
+   :members:
+
 .. automodule:: rola.accounts.api.routes
    :members:
 
@@ -42,6 +45,9 @@ Contests
    :members:
 
 .. automodule:: rola.contests.api.views
+   :members:
+
+.. automodule:: rola.contests.api.querysets
    :members:
 
 .. automodule:: rola.contests.api.filters

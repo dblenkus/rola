@@ -12,11 +12,13 @@ from django.contrib.auth.models import (
     PermissionsMixin,
 )
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import models
 from django.db.models.functions import Lower
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
+from django.http.request import split_domain_port
 from django.utils.timezone import now
 
 from .emails import require_email_language
@@ -73,6 +75,81 @@ class UserManager(BaseUserManager["User"]):
             raise ValueError("Superuser must have is_superuser=True.")
 
         return self._create_user(email, password, **extra_fields)
+
+
+def validate_host_name(value: str) -> None:
+    """Accept a host name as a request's ``Host`` header names it, without its port.
+
+    The value must be the host name that :func:`rola.accounts.api.site.request_host`
+    reads from a request: in lower case, without a port, a trailing dot or a
+    scheme.
+
+    :raises ValidationError: If the value is empty or is not written that way.
+    """
+    if not value or split_domain_port(value)[0] != value:
+        raise ValidationError(
+            "Enter a host name in lower case, without a scheme, a port or a "
+            "trailing dot, for example club.example.org.",
+            code="invalid_host_name",
+        )
+
+
+class Site(models.Model):
+    """A host name under which the API serves its own contests.
+
+    One deployment answers under several host names. A request to a host
+    name that has a site sees the site's contests; a request to any other
+    host name that the deployment accepts sees the contests of the main
+    site, those without a site. The main host name therefore has no row, and
+    a row for it would hide the main site's contests. Accounts are shared by
+    all sites, and the account emails link back to the site of the request.
+    """
+
+    host_name = models.CharField(
+        max_length=253,
+        unique=True,
+        validators=[validate_host_name],
+        help_text="The host name without a scheme or port, for example "
+        "club.example.org. Never the main site's host name.",
+    )
+
+    class Meta:
+        """Site's meta options."""
+
+        ordering = ("host_name",)
+        constraints = [
+            # A row written without the form's validator, through save() or a
+            # shell, could otherwise store a host name that no request
+            # matches, such as one in upper case or an empty one, and hide
+            # the site's contests. With the unique index, lower case alone
+            # also makes the host names unique regardless of case. The
+            # validator keeps checking the port, trailing dot and scheme,
+            # which an IPv6 literal such as [::1] makes hard to say here.
+            models.CheckConstraint(
+                condition=models.Q(host_name=Lower("host_name"))
+                & ~models.Q(host_name=""),
+                name="accounts_site_host_name_canonical",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return the host name."""
+        return self.host_name
+
+
+def frontend_url(site: Site | None) -> str:
+    """Return the address of the app on a site, without a trailing slash.
+
+    The links in emails start with it, so that they lead back to the host
+    name that the person used. It never comes from a request's ``Host``
+    header, which the client chooses.
+
+    :param site: The site, or ``None`` for the main site, whose address is
+        ``settings.ROLA_FRONTEND_URL``.
+    """
+    if site is None:
+        return settings.ROLA_FRONTEND_URL.rstrip("/")
+    return f"https://{site.host_name}"
 
 
 class Location(models.Model):

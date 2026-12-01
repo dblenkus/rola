@@ -4,9 +4,11 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
+from rola.accounts.api.site import request_site
 from rola.contests import services
 from rola.contests.api.filters import ContestFilter
 from rola.contests.api.permissions import ContestPermission
+from rola.contests.api.querysets import site_contests
 from rola.contests.api.serializers import ContestSerializer, InstitutionSerializer
 from rola.contests.models import Contest, Institution
 
@@ -40,9 +42,14 @@ class ContestViewSet(
     Anyone reads contests. Organizers and superusers create contests with
     their themes, and change the ones they manage, themes included, within
     the rules of the contest's stage.
+
+    Only the contests of the site that the request's host name belongs to
+    are listed and retrieved; any other contest answers 404. A created
+    contest belongs to that site.
     """
 
-    queryset = Contest.objects.prefetch_related("themes")
+    # The schema reads the model from here; requests use get_queryset().
+    queryset = Contest.objects.none()
     serializer_class = ContestSerializer
     filterset_class = ContestFilter
     # IsAuthenticatedOrReadOnly answers 401 to an anonymous write before
@@ -53,11 +60,17 @@ class ContestViewSet(
     # contests are deleted only in the Django admin.
     http_method_names = ["get", "post", "patch", "head", "options"]
 
+    def get_queryset(self):
+        """Return the contests of the request's site with their themes."""
+        return site_contests(self.request).prefetch_related("themes")
+
     def perform_create(self, serializer):
-        """Create the contest and its themes under the creation rules."""
+        """Create the contest and its themes in the request's site."""
         values = self._fields(serializer)
         themes = values.pop("themes")
-        serializer.instance = services.create_contest(self.request.user, values, themes)
+        serializer.instance = services.create_contest(
+            self.request.user, request_site(self.request), values, themes
+        )
 
     def perform_update(self, serializer):
         """Change the contest, and its themes if sent, under its stage's rules."""

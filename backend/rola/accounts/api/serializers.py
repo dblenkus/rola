@@ -11,6 +11,7 @@ from django.db import IntegrityError, models, transaction
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from rola.accounts.api.site import request_site
 from rola.accounts.emails import send_on_commit
 from rola.accounts.models import Location, Token, User
 from rola.accounts.services import change_password
@@ -97,6 +98,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         registration racing another one for the same address meets the
         database's unique index instead and takes the existing-account path.
 
+        The email links back to the site of the request's host name.
+
         A new account keeps the submitted language, in which its activation
         email is written. An existing account keeps its own, so a
         registration never changes another account; the submitted language
@@ -104,6 +107,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         """
         location_data = validated_data.pop("location")
         email = validated_data["email"]
+        site = request_site(self.context["request"])
         existing = User.objects.filter(email__iexact=email).first()
         if existing is not None:
             # The hash is discarded; computing it keeps the response time alike.
@@ -119,12 +123,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
                     raise
             else:
                 send_on_commit(
-                    send_activation_email, user, language=user.email_language()
+                    send_activation_email, user, site, language=user.email_language()
                 )
                 return user
         send_on_commit(
             send_existing_account_email,
             existing,
+            site,
             language=existing.email_language(validated_data.get("language")),
         )
         return existing
@@ -226,7 +231,8 @@ class RequestPasswordResetSerializer(serializers.Serializer):
         """Send a recovery message only for an active account.
 
         The message is in the account's language, or else in the submitted
-        one, which the account does not keep.
+        one, which the account does not keep. Its link leads back to the
+        site of the request's host name.
         """
         user = User.objects.filter(
             email__iexact=User.objects.normalize_email(self.validated_data["email"]),
@@ -236,6 +242,7 @@ class RequestPasswordResetSerializer(serializers.Serializer):
             send_on_commit(
                 send_reset_email,
                 user,
+                request_site(self.context["request"]),
                 language=user.email_language(self.validated_data.get("language")),
             )
         return user

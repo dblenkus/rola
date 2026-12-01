@@ -19,6 +19,9 @@ from rola.payments.models import Payment
 
 PASSWORD = "test-only-passphrase-A9!"
 
+#: The host name of the additional site that the ``club_site`` fixture creates.
+CLUB_HOST = "club.example.org"
+
 
 def create_user(name, *, superuser=False, organizer=False):
     """Create an active account with the address ``<name>@example.org``."""
@@ -56,6 +59,23 @@ def client_sending(authorization):
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=authorization)
     return client
+
+
+def on_host(client, host=CLUB_HOST):
+    """Send every API call of the client to the given host name."""
+    client.defaults["HTTP_HOST"] = host
+    return client
+
+
+def api_client(account=None, *, host=None):
+    """Return an API client of the account, anonymous for None, on the host name.
+
+    Without ``host`` it calls the test client's host name, the main site's.
+    """
+    client = APIClient()
+    if account is not None:
+        client.force_authenticate(account)
+    return client if host is None else on_host(client, host)
 
 
 def bearer_client(key):

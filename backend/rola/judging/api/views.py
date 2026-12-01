@@ -21,6 +21,7 @@ from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.response import Response
 
 from rola.common.ids import ID_PATH_PATTERN
+from rola.contests.api.querysets import site_contests
 from rola.contests.models import Contest, Theme
 from rola.entries.models import Submission
 from rola.judging import services
@@ -45,7 +46,11 @@ IS_ACCEPTED = Q(rating_total__gte=F("theme__results__accepted_threshold"))
 
 
 class RatingViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """List the caller's ratings and set the caller's rating of a submission."""
+    """List the caller's ratings and set the caller's rating of a submission.
+
+    Only the ratings of the contests of the request's site are listed and
+    set; a submission of another site answers as an unknown one does.
+    """
 
     queryset = Rating.objects.none()
     serializer_class = RatingSerializer
@@ -57,8 +62,14 @@ class RatingViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     lookup_value_regex = ID_PATH_PATTERN
 
     def get_queryset(self):
-        """Restrict ratings to those of the caller's judges, as the PUT sets them."""
-        return Rating.objects.filter(judge__judge=self.request.user).order_by("pk")
+        """Restrict ratings to those of the caller's judges in the request's site.
+
+        The PUT sets only these.
+        """
+        return Rating.objects.filter(
+            judge__judge=self.request.user,
+            submission__theme__contest__in=site_contests(self.request),
+        ).order_by("pk")
 
     @extend_schema(
         parameters=[
@@ -89,6 +100,7 @@ class RatingViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         rating, created = services.set_rating(
             request.user,
+            site_contests(request),
             int(self.kwargs[self.lookup_field]),
             serializer.validated_data["rating"],
         )
@@ -119,12 +131,17 @@ class RatingViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         PUT: 404 when the caller cannot rate the submission as a judge, and
         403 once the contest's results are published.
         """
-        services.clear_rating(request.user, int(self.kwargs[self.lookup_field]))
+        services.clear_rating(
+            request.user, site_contests(request), int(self.kwargs[self.lookup_field])
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class JudgingSubmissionViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """List paid submissions assigned to an active judge."""
+    """List paid submissions assigned to an active judge.
+
+    Only the submissions of the contests of the request's site are listed.
+    """
 
     queryset = Submission.objects.all()
     serializer_class = JudgeSubmissionSerializer
@@ -135,7 +152,7 @@ class JudgingSubmissionViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         """Return queryset for submissions that can be shown to judge."""
         judge_qs = Judge.objects.filter(judge=self.request.user)
         theme_qs = Theme.objects.filter(contest__in=judge_qs.values("contest")).filter(
-            contest__in=Contest.objects.in_judging()
+            contest__in=site_contests(self.request).in_judging()
         )
         return (
             Submission.objects.filter(PAID_SUBMISSION, theme__in=theme_qs)
@@ -150,9 +167,13 @@ class JudgingSubmissionViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
 
 class JudgingContestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """List contests assigned to the requesting judge."""
+    """List contests assigned to the requesting judge.
 
-    queryset = Contest.objects.all()
+    Only the contests of the request's site are listed.
+    """
+
+    # The schema reads the model from here; requests use get_queryset().
+    queryset = Contest.objects.none()
     serializer_class = JudgeContestSerializer
     permission_classes = (IsActiveJudge,)
 
@@ -175,7 +196,8 @@ class JudgingContestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             ),
         ).order_by("pk")
         return (
-            Contest.objects.filter(pk__in=judge_qs.values("contest"))
+            site_contests(self.request)
+            .filter(pk__in=judge_qs.values("contest"))
             .in_judging()
             .prefetch_related(Prefetch("themes", queryset=themes))
         )
@@ -184,7 +206,11 @@ class JudgingContestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 class SubmissionResultsViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
 ):
-    """List and retrieve the paid submissions of published theme results."""
+    """List and retrieve the paid submissions of published theme results.
+
+    Only the results of the contests of the request's site are listed and
+    retrieved; any other submission answers 404.
+    """
 
     queryset = (
         Submission.objects.filter(IS_PAID, theme__results__isnull=False)
@@ -213,7 +239,7 @@ class SubmissionResultsViewSet(
     filterset_class = SubmissionThemeFilter
 
     def get_queryset(self):
-        """Return paid submissions of published contests' theme results."""
+        """Return paid submissions of the theme results of the site's published contests."""
         return self.queryset.filter(
-            theme__contest__in=Contest.objects.results_published()
+            theme__contest__in=site_contests(self.request).results_published()
         )

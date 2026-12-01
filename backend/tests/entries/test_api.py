@@ -1,6 +1,6 @@
 import io
 from datetime import timedelta
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test.utils import override_settings
@@ -84,7 +84,9 @@ class SubmissionViewSetTest(APITestCase):
         viewset = SubmissionViewSet()
         viewset.action = "list"
 
-        viewset.request = Mock(user=self.user2)
+        request = APIRequestFactory().get("/")
+        request.user = self.user2
+        viewset.request = request
         self.assertEqual(len(viewset.get_queryset()), 2)
 
         self.contest.publish_date = timezone.now() - timedelta(days=1)
