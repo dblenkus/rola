@@ -137,7 +137,14 @@ class ContestAdmin(admin.ModelAdmin):
         "is_active",
         "number_of_photos",
     )
-    list_filter = ["site", "start_date", "end_date", "publish_date"]
+    # Only the sites of the contests that the account sees: staff may not
+    # read the list of every site.
+    list_filter = [
+        ("site", admin.RelatedOnlyFieldListFilter),
+        "start_date",
+        "end_date",
+        "publish_date",
+    ]
     search_fields = ["title"]
 
     def get_queryset(self, request):
