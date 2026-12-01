@@ -102,6 +102,32 @@ def test_an_upload_to_another_sites_theme_is_refused_as_an_unknown_one(club_worl
     assert not SubmissionSet.objects.exists()
 
 
+def test_an_edit_naming_another_sites_theme_is_refused_as_an_unknown_one(
+    world, club_site
+):
+    _item, group = entered(world)
+    club = organized_contest(title="Club", site=club_site)
+    club_theme = Theme.objects.create(contest=club, title="Club", max_photos=4)
+
+    def edit(theme_id):
+        body = {
+            "author": {"first_name": "Alice", "last_name": "Photographer"},
+            "submissions": [
+                {"theme": theme_id, "title": "Added", "files": [photo(world.owner).pk]}
+            ],
+        }
+        return api_client(world.owner).put(f"{SETS}/{group.pk}", body, format="json")
+
+    other_site = edit(club_theme.pk)
+    unknown = edit(999_999)
+
+    assert other_site.status_code == unknown.status_code == 400
+    assert set(other_site.data) == set(unknown.data) == {"submissions"}
+    assert other_site.data["submissions"][0]["theme"][0].code == "does_not_exist"
+    assert unknown.data["submissions"][0]["theme"][0].code == "does_not_exist"
+    assert group.submissions.count() == 1
+
+
 def test_an_upload_to_the_sites_theme_is_entered(club_world):
     on_club = api_client(club_world.owner, host=CLUB_HOST)
 
@@ -136,8 +162,9 @@ def test_an_upload_key_of_another_sites_upload_is_refused(club_world, world):
 
 
 def test_the_confirmation_links_to_the_contests_site(
-    club_world, mailoutbox, django_capture_on_commit_callbacks
+    club_world, settings, mailoutbox, django_capture_on_commit_callbacks
 ):
+    settings.ROLA_FRONTEND_URL = "https://photos.example.org"
     with django_capture_on_commit_callbacks(execute=True):
         response = api_client(club_world.owner, host=CLUB_HOST).post(
             SETS, payload(club_world), format="json"

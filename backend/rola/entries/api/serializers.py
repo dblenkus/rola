@@ -186,6 +186,7 @@ class SubmissionEditSerializer(serializers.ModelSerializer[Submission]):
     """
 
     id = _id_field(required=False)
+    theme = SiteThemeField()
     files = serializers.ListField(child=_id_field(), allow_empty=False)
 
     class Meta:

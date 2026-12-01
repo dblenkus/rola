@@ -17,9 +17,18 @@ from django.utils import timezone
 
 import rola
 from rola.config.urls import router
-from rola.contests.models import Organizer
+from rola.contests.models import Organizer, Theme
+from rola.entries.models import SubmissionSet
 from rola.judging.models import Judge, Rating, ThemeResults
-from tests.factories import CLUB_HOST, api_client, create_user, pay, submitted
+from tests.factories import (
+    CLUB_HOST,
+    api_client,
+    create_user,
+    organized_contest,
+    pay,
+    photo,
+    submitted,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -151,6 +160,36 @@ def submission_set_probe(club):
     assert listed(club.organizer, "/api/v1/submission-sets") == (0, 1)
     url = f"/api/v1/submission-sets/{club.group.pk}"
     assert statuses(club.world.owner, "get", url) == (404, 200)
+
+    # A write body that names the club's theme: an upload on each host name,
+    # and an edit of a set of a main-site contest, which only the main host
+    # name reaches, against one of the club's set.
+    owner, author = club.world.owner, club.world.author
+
+    def body(**extra):
+        item = {"theme": club.item.theme_id, "title": "New", **extra}
+        return {
+            "author": author.pk,
+            "submissions": [{**item, "files": [photo(owner).pk]}],
+        }
+
+    def theme_refused(response):
+        assert response.status_code == 400, response.data
+        return response.data["submissions"][0]["theme"][0].code == "does_not_exist"
+
+    sets = "/api/v1/submission-sets"
+    assert theme_refused(api_client(owner).post(sets, body(), format="json"))
+    on_club = api_client(owner, host=CLUB_HOST).post(sets, body(), format="json")
+    assert on_club.status_code == 201, on_club.data
+
+    main = organized_contest(title="Main")
+    Theme.objects.create(contest=main, title="City", max_photos=4)
+    main_set = SubmissionSet.objects.create(user=owner, author=author, contest=main)
+    edit = {**body(), "author": {"first_name": "Alice", "last_name": "Photographer"}}
+    response = api_client(owner).put(f"{sets}/{main_set.pk}", edit, format="json")
+    assert theme_refused(response)
+    response = api_client(owner, host=CLUB_HOST).put(url, edit, format="json")
+    assert response.status_code == 200, response.data
 
 
 def test_every_endpoint_is_global_or_probed():
