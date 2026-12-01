@@ -1083,6 +1083,10 @@ through the topic ``rola-production-alerts`` in its Region:
      - More than 5 % of the site's responses had a 5xx status in each of two
        5-minute periods. Each extra site's distribution has its own,
        ``rola-production-<key>-cloudfront-5xx``.
+   * - ``rola-production-<key>-certificate-expiry`` (in ``us-east-1``)
+     - An extra site's certificate expires in less than 45 days. ACM renews
+       60 days before the expiry, so the renewal failed, most likely
+       because the site's validation record is gone (see `Extra sites`_).
 
 The account's own alarms notify ``rola-alerts``:
 ``rola-ses-bounce-rate`` fires at a bounce rate of 4 %, and
@@ -1184,7 +1188,9 @@ site's two records. Add a site in this order:
 
 The validation record must stay: ACM renews the certificate through it. If
 the other zone drops it, that site's certificate stops renewing and the
-site fails once it expires; the other sites are not affected.
+site fails once it expires; the other sites are not affected. In
+production the alarm ``rola-production-<key>-certificate-expiry`` fires 45
+days before that.
 
 To remove a site, have its CNAME removed, then remove the site from
 ``extra_sites`` and apply. The plan cancels the site's plan first, as

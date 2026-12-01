@@ -159,3 +159,25 @@ resource "aws_cloudwatch_metric_alarm" "cloudfront_5xx" {
   alarm_actions       = [aws_sns_topic.alerts_us_east_1[0].arn]
   ok_actions          = [aws_sns_topic.alerts_us_east_1[0].arn]
 }
+
+# ACM renews a certificate 60 days before it expires, through a validation record that an
+# extra site keeps in DNS that someone else runs. A certificate with fewer days left was
+# not renewed, most likely because that record is gone.
+resource "aws_cloudwatch_metric_alarm" "extra_site_certificate" {
+  for_each = { for key, site in var.extra_sites : key => site if var.alarms_enabled }
+
+  region              = "us-east-1"
+  alarm_name          = "${local.sites[each.key].name}-certificate-expiry"
+  alarm_description   = "The certificate of ${each.value.host_name} expires in less than 45 days and was not renewed."
+  namespace           = "AWS/CertificateManager"
+  metric_name         = "DaysToExpiry"
+  dimensions          = { CertificateArn = aws_acm_certificate.viewer[each.key].arn }
+  statistic           = "Minimum"
+  period              = 86400
+  evaluation_periods  = 1
+  comparison_operator = "LessThanThreshold"
+  threshold           = 45
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts_us_east_1[0].arn]
+  ok_actions          = [aws_sns_topic.alerts_us_east_1[0].arn]
+}
