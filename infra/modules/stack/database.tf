@@ -1,6 +1,7 @@
 # The password is generated anew on every run and never stored in state. RDS and the SSM
-# parameter in parameters.tf receive it only when db_password_version changes, both from the
-# same run, so they always hold the same value.
+# parameter in parameters.tf receive it when db_password_version changes, both from the same
+# run, so they hold the same value. A newly created instance receives it too, whatever the
+# version: bump db_password_version in any apply that creates the instance again.
 ephemeral "random_password" "db" {
   length = 40
   # RDS refuses /, @, " and spaces in a master password.
@@ -59,6 +60,7 @@ resource "aws_db_instance" "main" {
   allocated_storage     = 20
   max_allocated_storage = 50
   storage_encrypted     = true
+  kms_key_id            = var.db_kms_key_arn
 
   db_name             = "rola"
   username            = "rola"

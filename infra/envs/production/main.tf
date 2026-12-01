@@ -15,8 +15,10 @@ module "stack" {
   running       = true
   desired_count = var.desired_count
 
-  db_multi_az     = false
-  web_concurrency = 2
+  db_multi_az         = false
+  db_kms_key_arn      = aws_kms_key.database.arn
+  db_password_version = 2
+  web_concurrency     = 2
 
   # Versioning goes on before the photographs are transferred.
   media_versioning = false
