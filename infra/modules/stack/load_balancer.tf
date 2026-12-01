@@ -50,6 +50,10 @@ resource "aws_lb" "main" {
 
   # Access logs stay off: they record full request URLs, which can carry tokens.
   enable_deletion_protection = var.alb_deletion_protection
+
+  # ELB refuses an internet-facing load balancer in a VPC without an attached gateway, and
+  # nothing else orders the two in a stack whose first apply already runs.
+  depends_on = [aws_internet_gateway.main]
 }
 
 resource "aws_lb_listener" "https" {
