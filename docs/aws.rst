@@ -1104,6 +1104,10 @@ covers its distribution, its web ACL and, while ``plan_attach_zone`` is
 true, the stack's hosted zone. An extra site's covers its distribution and
 its web ACL, and no zone.
 
+Each web ACL counts its rate rule on its own, so an address can send the
+limit's number of requests through every site's host name before the rule
+acts.
+
 An account gets three Free plans. Dev and production take two, so one
 extra site in the account can be on the Free plan; another needs a paid
 ``plan_tier`` or the end of dev's plan.
@@ -1178,13 +1182,25 @@ site's two records. Add a site in this order:
    definitions in `One stack`_), and until the deploy, Django refuses
    requests for it with 400.
 
+#. Check that the site answers before anyone points the host name at it.
+   The deploy's own check asks only the main site. This request reaches the
+   new distribution under the site's host name and must answer 200:
+
+   .. code-block:: shell
+
+      curl --silent --output /dev/null --write-out '%{http_code}\n' \
+        --connect-to contests.example.org:443:<distribution_domain_name>:443 \
+        https://contests.example.org/api/v1/contests
+
 #. Have the host name pointed at ``distribution_domain_name`` from the
    ``extra_sites`` output with a CNAME. The CNAME may also point at a name
    of ours that points at the distribution, so that we can move the site
    later without the other party. For a host name that is a CNAME, ACM
    reads the CAA records at the CNAME's target, and then at the host name's
    own parents, never at the target's parents; if such a record exists, it
-   must allow ``amazon.com``.
+   must allow ``amazon.com``. A zone's apex cannot be a CNAME, so an extra
+   site is a name below the apex unless the other DNS offers an alias
+   record for it.
 
 The validation record must stay: ACM renews the certificate through it. If
 the other zone drops it, that site's certificate stops renewing and the
@@ -1209,6 +1225,10 @@ are emptied on deletion. From ``infra/envs/dev``:
 .. code-block:: shell
 
    tofu destroy -target=module.stack
+
+If dev has extra sites, have their CNAMEs removed first, as `Extra sites`_
+describes: the destroy deletes their distributions, and a CNAME in someone
+else's zone would keep pointing at a distribution name that is gone.
 
 The zone ``dev.rola.si`` and its CAA record stay, so the delegation from
 Cloudflare keeps working; the zone also refuses deletion through
