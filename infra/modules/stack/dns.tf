@@ -1,10 +1,11 @@
-# Validation records of both certificates. They are keyed by domain name because ACM gives
-# one validation record per domain name in an account, so the site name's record serves both
-# certificates.
+# Validation records of the main site's viewer certificate and the load balancer's
+# certificate; an extra site's record is outside the zone. They are keyed by domain name
+# because ACM gives one validation record per domain name in an account, so the site name's
+# record serves both certificates.
 resource "aws_route53_record" "validation" {
   for_each = merge(
     {
-      for option in aws_acm_certificate.viewer.domain_validation_options : option.domain_name => option
+      for option in aws_acm_certificate.viewer["main"].domain_validation_options : option.domain_name => option
     },
     {
       for option in aws_acm_certificate.origin.domain_validation_options : option.domain_name => option
@@ -25,8 +26,8 @@ resource "aws_route53_record" "site_a" {
   type    = "A"
 
   alias {
-    name                   = aws_cloudfront_distribution.site.domain_name
-    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    name                   = aws_cloudfront_distribution.site["main"].domain_name
+    zone_id                = aws_cloudfront_distribution.site["main"].hosted_zone_id
     evaluate_target_health = false
   }
 }
@@ -39,8 +40,8 @@ resource "aws_route53_record" "site_aaaa" {
   type    = "AAAA"
 
   alias {
-    name                   = aws_cloudfront_distribution.site.domain_name
-    zone_id                = aws_cloudfront_distribution.site.hosted_zone_id
+    name                   = aws_cloudfront_distribution.site["main"].domain_name
+    zone_id                = aws_cloudfront_distribution.site["main"].hosted_zone_id
     evaluate_target_health = false
   }
 }

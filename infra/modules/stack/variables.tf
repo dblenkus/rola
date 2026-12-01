@@ -67,6 +67,53 @@ variable "site_name" {
   }
 }
 
+variable "extra_sites" {
+  type = map(object({
+    host_name = string
+    plan_tier = optional(string, "FREE")
+  }))
+  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the flat-rate plan tier as in plan_tier."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for key in keys(var.extra_sites) : can(regex("^[a-z][a-z0-9-]{0,15}$", key)) && key != "main"
+    ])
+    error_message = "Each key of extra_sites must be 1 to 16 lower-case letters, digits or hyphens, start with a letter, and not be \"main\"."
+  }
+
+  validation {
+    condition = alltrue([
+      for site in values(var.extra_sites) :
+      can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", site.host_name))
+    ])
+    error_message = "Each host_name in extra_sites must be a lower-case DNS name without a trailing dot."
+  }
+
+  validation {
+    condition = alltrue([
+      for site in values(var.extra_sites) : !(
+        site.host_name == trimsuffix(var.zone_name, ".") ||
+        endswith(site.host_name, ".${trimsuffix(var.zone_name, ".")}")
+      )
+    ])
+    error_message = "Each host_name in extra_sites must be outside the zone; a name inside it is site_name."
+  }
+
+  validation {
+    condition     = length(distinct([for site in values(var.extra_sites) : site.host_name])) == length(var.extra_sites)
+    error_message = "The host names in extra_sites must be distinct."
+  }
+
+  validation {
+    # An omitted or null plan_tier is "FREE", so every extra site is on a plan.
+    condition = alltrue([
+      for site in values(var.extra_sites) : contains(["FREE", "PRO", "BUSINESS", "PREMIUM"], site.plan_tier)
+    ])
+    error_message = "Each plan_tier in extra_sites must be \"FREE\", \"PRO\", \"BUSINESS\" or \"PREMIUM\"."
+  }
+}
+
 # Network.
 
 variable "vpc_cidr" {
