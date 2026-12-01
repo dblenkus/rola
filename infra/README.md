@@ -7,8 +7,8 @@ and teardown.
 
 - `bootstrap/`: the state bucket, which holds every root's state.
 - `account/`: what exists once per account: the image repositories, the
-  GitHub publish role, account settings, SES, the account alerts and the
-  budget.
+  GitHub publish role, account settings, SES, the account alerts, the
+  budget and the audit trail.
 - `modules/stack/`: everything one environment needs.
 - `envs/dev/` and `envs/production/`: each environment's Route 53 zone and
   its call of the module; production also holds its database's key.

@@ -142,11 +142,11 @@ light values, as the judge's scoring view does, sits inside
 `infra/` is the OpenTofu configuration of the AWS stacks, described in
 `docs/aws.rst`. It has four roots, each with its own state:
 `bootstrap/` (the state bucket), `account/` (what exists once per account:
-image repositories, the publish role, SES, account alerts, the budget), and
-`envs/dev/` and `envs/production/`, which each hold their Route 53 zone and
-call `modules/stack/`, everything one environment needs; production also
-holds its database's key, which must outlive the stack. Nothing in
-`infra/` is applied by CI: CI runs only `make infra-fmt`,
+image repositories, the publish role, SES, account alerts, the budget, the
+audit trail), and `envs/dev/` and `envs/production/`, which each hold their
+Route 53 zone and call `modules/stack/`, everything one environment needs;
+production also holds its database's key, which must outlive the stack.
+Nothing in `infra/` is applied by CI: CI runs only `make infra-fmt`,
 `make infra-validate` and `make infra-test`, and the operator applies by
 hand. The publish job of `.github/workflows/build.yml` pushes the images
 of the head commit of every push to `main`, and
