@@ -6,8 +6,13 @@ output "site_url" {
 }
 
 output "distribution_id" {
-  description = "ID of the CloudFront distribution."
+  description = "ID of the main site's CloudFront distribution."
   value       = module.stack.distribution_id
+}
+
+output "extra_sites" {
+  description = "Per extra site, what whoever runs its DNS needs: the host name, the record that validates its certificate, and the distribution name that the host name's CNAME points to; and the ID of its CloudFront distribution."
+  value       = module.stack.extra_sites
 }
 
 output "cluster_name" {
