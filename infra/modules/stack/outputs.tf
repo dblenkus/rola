@@ -8,8 +8,26 @@ output "site_url" {
 }
 
 output "distribution_id" {
-  description = "ID of the CloudFront distribution."
-  value       = aws_cloudfront_distribution.site.id
+  description = "ID of the main site's CloudFront distribution."
+  value       = aws_cloudfront_distribution.site["main"].id
+}
+
+output "extra_sites" {
+  description = "Per extra site, what whoever runs its DNS needs: the host name, the record that validates its certificate, and the distribution name that the host name's CNAME points to; and the ID of its CloudFront distribution."
+  value = {
+    for key, site in var.extra_sites : key => {
+      host_name = site.host_name
+      validation_record = one([
+        for option in aws_acm_certificate.viewer[key].domain_validation_options : {
+          name  = option.resource_record_name
+          type  = option.resource_record_type
+          value = option.resource_record_value
+        }
+      ])
+      distribution_domain_name = aws_cloudfront_distribution.site[key].domain_name
+      distribution_id          = aws_cloudfront_distribution.site[key].id
+    }
+  }
 }
 
 # ECS.

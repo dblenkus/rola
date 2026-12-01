@@ -1,11 +1,17 @@
 # CloudFront in front of the load balancer, on the flat-rate plan, with nothing cached. The
-# distribution, the web ACL, the certificates and the plan stay while the stack is off, so
+# distributions, the web ACLs, the certificates and the plans stay while the stack is off, so
 # switching it on or off never redeploys CloudFront.
+#
+# Each site has its own distribution, because a flat-rate plan covers one distribution with
+# the names of one apex domain: a host name of another apex cannot be an alias of the main
+# distribution while it is on a plan. All distributions pass requests to the same origin.
 
 # CloudFront accepts viewer certificates from us-east-1 only.
 resource "aws_acm_certificate" "viewer" {
+  for_each = local.sites
+
   region            = "us-east-1"
-  domain_name       = local.site_name
+  domain_name       = each.value.host_name
   validation_method = "DNS"
 
   lifecycle {
@@ -13,16 +19,28 @@ resource "aws_acm_certificate" "viewer" {
   }
 }
 
+# Only the main site's validation record is in the zone. An extra site's is in DNS that someone
+# else runs, so its validation only waits until ACM has found that record and issued the
+# certificate.
 resource "aws_acm_certificate_validation" "viewer" {
+  for_each = local.sites
+
   region          = "us-east-1"
-  certificate_arn = aws_acm_certificate.viewer.arn
-  validation_record_fqdns = [
-    for option in aws_acm_certificate.viewer.domain_validation_options : aws_route53_record.validation[option.domain_name].fqdn
-  ]
+  certificate_arn = aws_acm_certificate.viewer[each.key].arn
+  validation_record_fqdns = each.key == "main" ? [
+    for option in aws_acm_certificate.viewer["main"].domain_validation_options : aws_route53_record.validation[option.domain_name].fqdn
+  ] : null
+
+  # An extra site's record exists before the apply, so ACM issues within minutes. Without
+  # the record, the apply would hold the state lock for the provider's 75 minutes.
+  timeouts {
+    create = each.key == "main" ? null : "30m"
+  }
 }
 
 # The load balancer's certificate covers the origin name that CloudFront connects to and the
-# site name, which CloudFront checks because it forwards the viewer's Host header.
+# site name, which CloudFront checks because it forwards the viewer's Host header. CloudFront
+# accepts a certificate that matches either, so an extra site's name is not needed in it.
 resource "aws_acm_certificate" "origin" {
   domain_name               = local.origin_name
   subject_alternative_names = [local.site_name]
@@ -42,9 +60,13 @@ resource "aws_acm_certificate_validation" "origin" {
 
 # The flat-rate plan requires a web ACL and allows five rules, rule groups counted as one.
 # Its name must never change: the plan blocks replacing the web ACL while it is subscribed.
+# The main site's web ACL therefore keeps the stack's name, and an extra site's key, which is
+# part of its web ACL's name, must not change either.
 resource "aws_wafv2_web_acl" "site" {
+  for_each = local.sites
+
   region = "us-east-1"
-  name   = local.name
+  name   = each.value.name
   scope  = "CLOUDFRONT"
 
   default_action {
@@ -68,7 +90,7 @@ resource "aws_wafv2_web_acl" "site" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${local.name}-ip-reputation"
+      metric_name                = "${each.value.name}-ip-reputation"
       sampled_requests_enabled   = false
     }
   }
@@ -90,7 +112,7 @@ resource "aws_wafv2_web_acl" "site" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${local.name}-known-bad-inputs"
+      metric_name                = "${each.value.name}-known-bad-inputs"
       sampled_requests_enabled   = false
     }
   }
@@ -123,7 +145,7 @@ resource "aws_wafv2_web_acl" "site" {
 
     visibility_config {
       cloudwatch_metrics_enabled = true
-      metric_name                = "${local.name}-rate-per-address"
+      metric_name                = "${each.value.name}-rate-per-address"
       sampled_requests_enabled   = false
     }
   }
@@ -131,7 +153,7 @@ resource "aws_wafv2_web_acl" "site" {
   # Sampled requests would keep viewers' addresses and request details for three hours.
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = local.name
+    metric_name                = each.value.name
     sampled_requests_enabled   = false
   }
 }
@@ -144,13 +166,15 @@ locals {
 }
 
 resource "aws_cloudfront_distribution" "site" {
+  for_each = local.sites
+
   enabled         = true
-  comment         = local.name
-  aliases         = [local.site_name]
+  comment         = each.value.name
+  aliases         = [each.value.host_name]
   price_class     = "PriceClass_All"
   http_version    = "http2"
   is_ipv6_enabled = var.ipv6_enabled
-  web_acl_id      = aws_wafv2_web_acl.site.arn
+  web_acl_id      = aws_wafv2_web_acl.site[each.key].arn
 
   # The origin is a stable name in the stack's zone, not the load balancer's own name, which
   # changes every time the stack is switched on.
@@ -194,21 +218,22 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.viewer.certificate_arn
+    acm_certificate_arn      = aws_acm_certificate_validation.viewer[each.key].certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
 }
 
 # The subscription depends on the distribution and the web ACL, so it is created last and
-# cancelled first; a Free plan is cancelled at once.
+# cancelled first; a Free plan is cancelled at once. Only the main site's plan can cover the
+# zone, because an extra site's host name is not in it.
 resource "aws_pricingplanmanager_subscription" "site" {
-  count = var.plan_tier == null ? 0 : 1
+  for_each = { for key, site in local.sites : key => site if site.plan_tier != null }
 
   plan_family = "CloudFront"
-  plan_tier   = var.plan_tier
+  plan_tier   = each.value.plan_tier
   resource_arns = concat(
-    [aws_cloudfront_distribution.site.arn, aws_wafv2_web_acl.site.arn],
-    var.plan_attach_zone ? ["arn:aws:route53:::hostedzone/${var.zone_id}"] : [],
+    [aws_cloudfront_distribution.site[each.key].arn, aws_wafv2_web_acl.site[each.key].arn],
+    each.key == "main" && var.plan_attach_zone ? ["arn:aws:route53:::hostedzone/${var.zone_id}"] : [],
   )
 }
