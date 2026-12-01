@@ -190,8 +190,10 @@ A request takes this path:
    * - Storage
      - Private buckets ``rola-<env>-media-<suffix>`` for the photographs and
        ``rola-<env>-export-<suffix>`` for contest exports, which are deleted
-       after 7 days. The task role reads, writes and deletes in the media
-       bucket and may only upload to the export bucket.
+       after 7 days. In production the media bucket keeps an earlier version
+       of an object for 30 days after it is replaced or deleted; dev keeps
+       none. The task role reads, writes and deletes in the media bucket and
+       may only upload to the export bucket.
    * - Mail
      - IAM user ``rola-<env>-smtp``, whose SMTP credentials may send only
        from ``no-reply@rola.si`` (production) or ``no-reply@dev.rola.si``

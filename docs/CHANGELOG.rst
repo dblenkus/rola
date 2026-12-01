@@ -745,6 +745,8 @@ Deployment changes
   balancer, ECS on Fargate, RDS PostgreSQL 18, S3 and SES, in its own VPC.
   It is applied by hand, as ``docs/aws.rst`` describes.
 * The production database on AWS is encrypted with a customer managed key.
+* The production media bucket on AWS keeps earlier versions of the
+  photographs for 30 days.
 * CI publishes the backend and frontend production images of the head
   commit of every push to ``main`` that passes its checks, for
   ``linux/arm64``, to Amazon ECR, tagged with the commit's full SHA. A
