@@ -666,7 +666,8 @@ answering ``yes``.
       tofu init
       tofu apply -var desired_count=0
 
-   Confirm the two subscriptions to ``rola-production-alerts``, one in
+   The database is created empty: only a deploy runs migrations. Confirm
+   the two subscriptions to ``rola-production-alerts``, one in
    ``eu-central-1`` and one in ``us-east-1``, from the messages sent to
    ``alert_email``. Run the deploy workflow for production, then start the
    task:
@@ -675,8 +676,18 @@ answering ``yes``.
 
       tofu apply
 
-   Until then, the alarms ``rola-production-no-healthy-host`` and
-   ``rola-production-no-running-task`` are in alarm.
+   Until then, pass ``-var desired_count=0`` to every plan and apply of
+   this root: with a task, the service keeps trying to start the template,
+   whose image does not exist. The alarms
+   ``rola-production-no-healthy-host`` and
+   ``rola-production-no-running-task`` are in alarm, and
+   ``rola-production-cloudfront-5xx`` fires whenever the site is requested,
+   because the load balancer answers 503 without a task.
+
+   The database's password is generated in the run that creates the
+   database and its parameter. If that run stops after one of the two was
+   created, the next run gives the other a different password: raise
+   ``db_password_version`` for it, as for a rotation (see `Secrets`_).
 
 Production always passes ``running = true`` to the module, so no
 command-line variable can switch it off.
@@ -1101,9 +1112,9 @@ root and stay too.
 Unproven so far
 ===============
 
-The dev stack has been applied. The publish job has pushed the backend
-image from ``main``, and the deploy workflow has deployed a release to dev
-with the deploy role. Both roles therefore accept the ``job_workflow_ref``
+Both stacks have been applied; production has no release yet. The publish
+job has pushed both images from ``main``, and the deploy workflow has
+deployed a release to dev with the deploy role. Both roles therefore accept the ``job_workflow_ref``
 claim of an ordinary workflow job, and ECS authorizes the deploy role's
 ``RegisterTaskDefinition`` against its stack's families. From a laptop with
 the administrator profile, ``infra/scripts/deploy.sh`` has also deployed a
@@ -1115,8 +1126,7 @@ the circuit breaker rolled back. These points are still open:
 * The deploy role adding the release tag to an image: the release that the
   workflow deployed carried its tag already. If the role may not write the
   tag, the deploy fails after the rollout and says so.
-* The publish job's frontend image: the job stops until the repository
-  variable ``VITE_SENTRY_DSN`` is set, so it has not pushed one yet.
-* What only production creates: the alarms and the backup plan.
+* What only production has: its alarms have notified nobody yet, and its
+  backup plan has not run.
 * The site over IPv6: the ``AAAA`` records exist, but no request has come
   from an IPv6 network.
