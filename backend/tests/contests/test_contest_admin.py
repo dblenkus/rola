@@ -1,12 +1,16 @@
 """Set up a contest in the Django admin."""
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.test import Client
 from django.utils import timezone
 
 from rola.contests.models import Contest
+from tests.factories import CLUB_HOST, create_user, organized_contest
 
 pytestmark = pytest.mark.django_db
+
+CHANGELIST = "/django-admin/contests/contest/"
 
 
 def split_datetime(prefix, value):
@@ -183,3 +187,21 @@ def test_contest_add_form_sanitizes_the_notice(world):
     assert response.status_code == 302
     contest = Contest.objects.get(title="New contest")
     assert contest.notice_html == "Notice"
+
+
+def test_the_site_filter_offers_only_the_sites_of_the_listed_contests(club_site):
+    organizer = create_user("organizer", organizer=True)
+    organizer.is_staff = True
+    organizer.save()
+    organizer.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="contests")
+    )
+    organized_contest(organizer, title="Main")
+    organized_contest(title="Club", site=club_site)
+    staff = Client()
+    staff.force_login(organizer)
+    superuser = Client()
+    superuser.force_login(create_user("admin", superuser=True))
+
+    assert CLUB_HOST not in staff.get(CHANGELIST).text
+    assert CLUB_HOST in superuser.get(CHANGELIST).text

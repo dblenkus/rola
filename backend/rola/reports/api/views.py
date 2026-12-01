@@ -5,6 +5,7 @@ from rest_framework import mixins, permissions, viewsets
 from rest_framework.response import Response
 
 from rola.common.ids import ID_PATH_PATTERN
+from rola.contests.api.querysets import site_contests
 from rola.contests.models import Contest
 from rola.entries.models import Author, Submission
 from rola.reports.api.filters import ContestAuthorFilter
@@ -18,8 +19,9 @@ from rola.reports.statistics import contest_statistics
 class ContestStatisticsViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """Retrieve the statistics of a contest that the caller manages.
 
-    A contest that the caller does not manage answers 404, as an unknown one
-    does, and a caller without a valid login token gets 401.
+    A contest that the caller does not manage, or of another site than the
+    request's, answers 404, as an unknown one does, and a caller without a
+    valid login token gets 401.
     """
 
     queryset = Contest.objects.none()
@@ -28,8 +30,8 @@ class ContestStatisticsViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
     lookup_value_regex = ID_PATH_PATTERN
 
     def get_queryset(self):
-        """Return the contests that the caller manages."""
-        return Contest.objects.managed_by(self.request.user)
+        """Return the contests of the request's site that the caller manages."""
+        return site_contests(self.request).managed_by(self.request.user)
 
     @extend_schema(
         parameters=[
@@ -51,8 +53,8 @@ class ContestAuthorViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """List the authors of a contest that the caller manages, with their entries.
 
     The ``contest`` filter is required. A contest that the caller does not
-    manage answers 404, as an unknown one does, and a caller without a valid
-    login token gets 401.
+    manage, or of another site than the request's, answers 404, as an
+    unknown one does, and a caller without a valid login token gets 401.
     """
 
     queryset = Author.objects.none()
@@ -61,11 +63,11 @@ class ContestAuthorViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     filterset_class = ContestAuthorFilter
 
     def get_queryset(self):
-        """Return the authors with a submission in a contest the caller manages.
+        """Return the authors with a submission in a contest of the site the caller manages.
 
         The ``contest`` filter narrows them to one contest; this restriction
         keeps other contests' authors out even without it.
         """
-        managed = Contest.objects.managed_by(self.request.user)
+        managed = site_contests(self.request).managed_by(self.request.user)
         entered = Submission.objects.filter(theme__contest__in=managed)
         return Author.objects.filter(pk__in=entered.values("author"))

@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404
 from django_filters import rest_framework as filters
 
 from rola.common.filters import IdFilter
-from rola.contests.models import Contest
+from rola.contests.api.querysets import site_contests
 from rola.reports.statistics import PAID_STATES, contest_authors
 
 
@@ -20,7 +20,8 @@ class ContestAuthorFilter(filters.FilterSet):
         method="filter_contest",
         required=True,
         help_text="The contest whose authors to list. Answers 404 unless the "
-        "caller organizes the contest or is a superuser.",
+        "contest is of the request's site and the caller organizes it or is a "
+        "superuser.",
     )
     search = filters.CharFilter(
         method="filter_search",
@@ -36,11 +37,11 @@ class ContestAuthorFilter(filters.FilterSet):
     def filter_contest(self, queryset, name, value: int):
         """Return the contest's authors with their counts.
 
-        :raises Http404: If the caller does not manage the contest, or there
-            is no such contest.
+        :raises Http404: If the caller does not manage the contest, it is of
+            another site than the request's, or there is no such contest.
         """
         contest = get_object_or_404(
-            Contest.objects.managed_by(self.request.user), pk=value
+            site_contests(self.request).managed_by(self.request.user), pk=value
         )
         return contest_authors(queryset, contest)
 

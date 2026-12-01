@@ -421,6 +421,17 @@ API changes
 * ``backend/openapi.yaml`` describes the API, generated with the PostgreSQL
   backend's integer bounds; the backend serves no schema at runtime. Its
   security scheme ``tokenAuth`` is the HTTP ``bearer`` scheme.
+* Every contest endpoint answers for the site of the request's host name
+  only, whatever the caller's role. A contest of another site, and its
+  submissions, submission sets, payments, ratings, results, statistics and
+  authors, answer 404 or are left out of lists; the judging lists answer 403
+  to a judge of another site's contests only; an upload to another site's
+  theme answers 400 as an unknown theme does, and an ``Idempotency-Key``
+  of the caller's upload to another site answers 400. A contest created
+  through ``POST /api/v1/contests`` belongs to the request's site. The
+  activation, password-reset and existing-account emails, and the upload
+  confirmation, link to the site they are about instead of always to
+  ``ROLA_FRONTEND_URL``.
 
 Interface changes
 -----------------
@@ -808,6 +819,10 @@ Deployment changes
 * Dev is off by default: ``tofu apply -var running=true`` in
   ``infra/envs/dev`` switches it on, and a plain ``tofu apply`` removes its
   load balancer, scales its service to zero and stops its database.
+* One deployment serves additional sites under their own host names: a
+  superuser adds each in the Django admin before its host name goes into
+  ``ALLOWED_HOSTS``, as "Additional host names" in ``docs/deployment.rst``
+  describes. A host name without a site shows the main site's contests.
 
 Fixes
 -----

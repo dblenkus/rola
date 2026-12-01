@@ -23,7 +23,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import exceptions
 
-from rola.accounts.models import User
+from rola.accounts.models import Site, User
 from rola.contests.models import Contest, Organizer, Theme
 
 logger = logging.getLogger(__name__)
@@ -63,7 +63,10 @@ Errors = dict[str, list[str]]
 
 
 def create_contest(
-    user: User, values: Mapping[str, Any], themes: Sequence[Mapping[str, Any]]
+    user: User,
+    site: Site | None,
+    values: Mapping[str, Any],
+    themes: Sequence[Mapping[str, Any]],
 ) -> Contest:
     """Create a contest that still takes entries, together with its themes.
 
@@ -78,6 +81,9 @@ def create_contest(
     creator.
 
     :param user: The organizer or superuser who creates the contest.
+    :param site: The site of the contest, ``None`` for the main site. It is
+        not one of ``values``, which a contest change can name too: a
+        contest stays in its site.
     :param values: The contest's fields, all three dates included.
     :param themes: The fields of each theme, in the order to store them.
     :return: The created contest.
@@ -104,7 +110,7 @@ def create_contest(
         raise exceptions.ValidationError({**errors, **theme_errors})
 
     with transaction.atomic():
-        contest = Contest.objects.create(user=user, **values)
+        contest = Contest.objects.create(user=user, site=site, **values)
         if user.is_organizer and not user.is_superuser:
             Organizer.objects.create(contest=contest, organizer=user)
         added = Theme.objects.bulk_create(
