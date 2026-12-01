@@ -30,6 +30,12 @@ resource "aws_acm_certificate_validation" "viewer" {
   validation_record_fqdns = each.key == "main" ? [
     for option in aws_acm_certificate.viewer["main"].domain_validation_options : aws_route53_record.validation[option.domain_name].fqdn
   ] : null
+
+  # An extra site's record exists before the apply, so ACM issues within minutes. Without
+  # the record, the apply would hold the state lock for the provider's 75 minutes.
+  timeouts {
+    create = each.key == "main" ? null : "30m"
+  }
 }
 
 # The load balancer's certificate covers the origin name that CloudFront connects to and the

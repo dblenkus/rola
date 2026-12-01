@@ -1166,10 +1166,10 @@ site's two records. Add a site in this order:
    the same record under ``validation_record``.
 
 #. Add the site to ``extra_sites`` and apply. The apply waits until ACM has
-   found the validation record and issued the certificate, up to the
-   provider's timeout of 75 minutes, so the record must exist before the
-   apply; then it creates the distribution. An apply that ran before the
-   record existed fails at the timeout. The certificate stays, and
+   found the validation record and issued the certificate, for at most 30
+   minutes, so the record must exist before the apply; then it creates the
+   distribution. An apply that ran before the record existed fails at that
+   timeout. The certificate stays, and
    ``tofu state show 'module.stack.aws_acm_certificate.viewer["<key>"]'``
    shows its record under ``domain_validation_options``.
 
