@@ -37,7 +37,7 @@ Four roots, each with its own state in the bucket
      - ``account/terraform.tfstate``
      - What exists once per account: the image repositories, GitHub's OIDC
        provider and the publish role, the account settings, SES, the account
-       alerts and the budget.
+       alerts, the budget and the audit trail.
    * - ``infra/envs/dev``
      - ``envs/dev/terraform.tfstate``
      - The zone ``dev.rola.si`` and its CAA record, and the dev stack.
@@ -90,6 +90,12 @@ The account root
    * - Anomaly monitor ``rola-services``
      - Imported, with the subscription ``rola-daily-anomalies``, which mails
        once a day about anomalies of 10 USD or more.
+   * - Trail ``rola-audit``
+     - Multi-Region, with the global services' events and log file
+       validation. It records management events only: data events, such as
+       each request for a photograph, are not recorded. The logs go to the
+       bucket ``rola-si-audit-trail``, which keeps them for 365 days and is
+       private, encrypted and TLS only.
 
 The imported resources were made by hand. ``infra/account/imports.tf``
 brings them into the state on the first apply, except the email
