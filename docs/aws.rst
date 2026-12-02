@@ -218,12 +218,16 @@ A request takes this path:
        site: Amazon's IP reputation list, the known bad inputs, and a rate
        rule of 2,000 requests per address in 5 minutes that only counts.
        Each also has its own viewer certificate in ``us-east-1`` and its own
-       Free plan subscription. The load balancer has one certificate.
+       Free plan subscription, which also covers the site's hosted zone, or
+       an extra site's delegated zone. The load balancer has one
+       certificate.
    * - DNS
      - A and AAAA alias records of the site at the zone apex, the
        validation records of the site's certificates, and the record
        ``origin.<zone>`` of the load balancer while the stack runs. An extra
-       site's records are in DNS that someone else runs.
+       site's records are in the hosted zone that the root keeps for its
+       host name when the owner delegates the name to us, and otherwise in
+       DNS that someone else runs.
    * - Logs
      - Log group ``/rola/<env>/app``, kept for 7 days (see `Logs`_).
    * - Schedules
@@ -242,7 +246,8 @@ because CloudFront, the load balancer and nginx each append to
 ``X-Forwarded-For``, and ``ROLA_USE_S3`` is on, with the credentials of the
 task role. ``ALLOWED_HOSTS`` holds the site's name followed by the extra
 sites' host names, and ``ROLA_FRONTEND_URL``, which account emails link to,
-is the site.
+is the site. A root's ``extra_sites`` and ``delegated_zones`` come from its
+untracked ``local.auto.tfvars`` (see `Extra sites`_).
 
 The roots' outputs, for example ``cluster_name``, ``job_family`` and
 ``deploy_role_arn``, are listed in ``infra/envs/<env>/outputs.tf``. Read one
@@ -575,6 +580,10 @@ Prerequisites
        - ``aws_account_id``
      * - ``infra/envs/production``
        - ``aws_account_id`` and ``alert_email``, for the production alarms.
+
+  An environment root's ``local.auto.tfvars`` also holds its
+  ``extra_sites`` and ``delegated_zones``, if it has any (see
+  `Extra sites`_).
 
   ``github_repository`` is committed in the ``terraform.tfvars`` of the
   account root and of both environment roots.
@@ -1086,7 +1095,8 @@ through the topic ``rola-production-alerts`` in its Region:
    * - ``rola-production-<key>-certificate-expiry`` (in ``us-east-1``)
      - An extra site's certificate expires in less than 45 days. ACM renews
        60 days before the expiry, so the renewal failed, most likely
-       because the site's validation record is gone (see `Extra sites`_).
+       because the site's validation record no longer resolves (see
+       `Extra sites`_).
 
 The account's own alarms notify ``rola-alerts``:
 ``rola-ses-bounce-rate`` fires at a bounce rate of 4 %, and
@@ -1101,8 +1111,9 @@ Each distribution is on CloudFront's flat-rate Free plan, through its own
 distribution with the names of one apex domain, which is why an extra site
 has a distribution of its own (see `Extra sites`_). The site's subscription
 covers its distribution, its web ACL and, while ``plan_attach_zone`` is
-true, the stack's hosted zone. An extra site's covers its distribution and
-its web ACL, and no zone.
+true, the stack's hosted zone. An extra site's covers its distribution, its
+web ACL and, while ``plan_attach_zone`` is true, its delegated zone if it
+has one.
 
 Each web ACL counts its rate rule on its own, so an address can send the
 limit's number of requests through every site's host name before the rule
@@ -1135,8 +1146,10 @@ An extra site is a host name in a zone that is not ours, for example
 its own distribution, web ACL ``rola-<env>-<key>``, viewer certificate and
 plan, in front of the same load balancer, so it serves the same
 application; account emails still link to the site. A root lists its extra
-sites in ``extra_sites`` in its ``main.tf``, by a short key that becomes
-part of their resource names:
+sites in ``extra_sites``, by a short key that becomes part of their
+resource names, and the host names that their owners delegate to us in
+``delegated_zones``. Both are in the root's untracked ``local.auto.tfvars``,
+because the repository does not name other owners' host names:
 
 .. code-block:: terraform
 
@@ -1144,9 +1157,88 @@ part of their resource names:
      contests = { host_name = "contests.example.org" }
    }
 
+   delegated_zones = {
+     "contests.example.org" = { interim_address = "203.0.113.7" }
+   }
+
 The load balancer's certificate does not name an extra site and does not
 need to: CloudFront accepts an origin certificate that matches either the
 origin's name, ``origin.<zone>``, or the ``Host`` header that it forwards.
+
+A site's records are either in a hosted zone of ours that the owner
+delegates the host name to, or in the owner's DNS. The delegated zone is
+preferred: OpenTofu writes every record, and the cutover and its rollback
+are each one apply.
+
+With a delegated zone
+---------------------
+
+The root keeps a hosted zone for each host name in ``delegated_zones``.
+While its ``interim_address`` is set, the host name's A record points at
+that IPv4 address, the server that the site moves from; without it, the
+same record is an alias of the site's distribution. Add a site in this
+order:
+
+#. Add the host name to ``delegated_zones``, with ``interim_address`` if
+   the site runs elsewhere today, and apply. The root's
+   ``delegated_zones`` output lists the zone's name servers.
+
+#. Have the owner replace the host name's records with NS records that
+   list those name servers. A parent zone cannot hold an NS record set
+   and other records of the same name, so the old records go in the same
+   change, and the interim address must be in our zone before that, or
+   the site is unreachable. Wait until ``dig NS contests.example.org``
+   shows our name servers.
+
+#. Add the site to ``extra_sites`` and apply. The certificate validates
+   through a record in the delegated zone, which resolves only once the
+   delegation does: an apply that ran before that fails when the
+   validation times out after 30 minutes. The certificate stays, and the
+   next apply waits for it again.
+
+#. Deploy the running release again. The apply adds the host name to
+   ``ALLOWED_HOSTS`` in the template families only (see the task
+   definitions in `One stack`_), and until the deploy, Django refuses
+   requests for it with 400.
+
+#. Check that the site answers before the host name points at it. The
+   deploy's own check asks only the main site. This request reaches the
+   new distribution under the site's host name and must answer 200:
+
+   .. code-block:: shell
+
+      curl --silent --output /dev/null --write-out '%{http_code}\n' \
+        --connect-to contests.example.org:443:<distribution_domain_name>:443 \
+        https://contests.example.org/api/v1/contests
+
+   ``distribution_domain_name`` is in the root's ``extra_sites`` output.
+
+#. Cut over: remove ``interim_address`` and apply. The A record changes in
+   place into an alias of the site's distribution, and the AAAA alias and
+   the CAA record that allows only ``amazon.com`` appear. Resolvers keep
+   the address for up to its TTL, 300 seconds, so some viewers reach the
+   old server for a few minutes more. To go back, set ``interim_address``
+   again and apply. Once the host name no longer points at the old server,
+   that server cannot renew a certificate for it.
+
+The delegation must stay: ACM renews the certificate through the zone, and
+the site resolves only through it. If the owner removes the NS records,
+the site is unreachable at once, and in production the alarm
+``rola-production-<key>-certificate-expiry`` fires 45 days before its
+certificate expires.
+
+To remove a site, remove it from ``extra_sites`` and apply. The plan
+cancels the site's plan first, as described in `CloudFront plan`_, then
+deletes its records in the zone, its distribution, which takes 10 to 15
+minutes, its web ACL, its certificate and its alarm. Deploy again to remove
+the host name from ``ALLOWED_HOSTS``. Then have the owner remove the NS
+records, and only after that remove the host name from
+``delegated_zones`` and apply, which deletes the zone. The name servers
+that a deleted zone leaves in someone's delegation could be claimed by a
+zone of another AWS account, which would then answer for the host name.
+
+Without a zone
+--------------
 
 OpenTofu cannot write to the other zone, so whoever runs it creates the
 site's two records. Add a site in this order:
@@ -1177,20 +1269,11 @@ site's two records. Add a site in this order:
    ``tofu state show 'module.stack.aws_acm_certificate.viewer["<key>"]'``
    shows its record under ``domain_validation_options``.
 
-#. Deploy the running release again. The apply adds the host name to
-   ``ALLOWED_HOSTS`` in the template families only (see the task
-   definitions in `One stack`_), and until the deploy, Django refuses
-   requests for it with 400.
+#. Deploy the running release again, for ``ALLOWED_HOSTS``, as with a
+   delegated zone.
 
-#. Check that the site answers before anyone points the host name at it.
-   The deploy's own check asks only the main site. This request reaches the
-   new distribution under the site's host name and must answer 200:
-
-   .. code-block:: shell
-
-      curl --silent --output /dev/null --write-out '%{http_code}\n' \
-        --connect-to contests.example.org:443:<distribution_domain_name>:443 \
-        https://contests.example.org/api/v1/contests
+#. Check that the site answers with the ``curl`` request above, before
+   anyone points the host name at it.
 
 #. Have the host name pointed at ``distribution_domain_name`` from the
    ``extra_sites`` output with a CNAME. The CNAME may also point at a name
@@ -1226,13 +1309,17 @@ are emptied on deletion. From ``infra/envs/dev``:
 
    tofu destroy -target=module.stack
 
-If dev has extra sites, have their CNAMEs removed first, as `Extra sites`_
-describes: the destroy deletes their distributions, and a CNAME in someone
-else's zone would keep pointing at a distribution name that is gone.
+If dev has extra sites without a zone, have their CNAMEs removed first, as
+`Extra sites`_ describes: the destroy deletes their distributions, and a
+CNAME in someone else's zone would keep pointing at a distribution name that
+is gone.
 
 The zone ``dev.rola.si`` and its CAA record stay, so the delegation from
 Cloudflare keeps working; the zone also refuses deletion through
-``prevent_destroy``. Deleting the distribution takes 10 to 15 minutes. If RDS
+``prevent_destroy``. The delegated zones and their CAA records stay too, so
+that their owners' delegations keep listing our name servers; the records
+that the stack writes in them, its sites' A, AAAA and validation records,
+go with the stack. Deleting the distribution takes 10 to 15 minutes. If RDS
 refuses to delete the stopped database, start it with the switch's script,
 then run the destroy again:
 
@@ -1270,4 +1357,6 @@ the circuit breaker rolled back. These points are still open:
   from an IPv6 network.
 * Extra sites: none has been added yet, so neither a certificate validated
   through another zone's record nor a second distribution in front of the
-  load balancer has been tried.
+  load balancer has been tried. Nor has a delegated zone on an extra site's
+  Free plan, or the switch of a delegated zone's A record in place from an
+  address to an alias.

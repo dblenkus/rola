@@ -160,9 +160,10 @@ resource "aws_cloudwatch_metric_alarm" "cloudfront_5xx" {
   ok_actions          = [aws_sns_topic.alerts_us_east_1[0].arn]
 }
 
-# ACM renews a certificate 60 days before it expires, through a validation record that an
-# extra site keeps in DNS that someone else runs. A certificate with fewer days left was
-# not renewed, most likely because that record is gone.
+# ACM renews a certificate 60 days before it expires, through the extra site's validation
+# record. That record is in DNS that someone else runs, or in a delegated zone that resolves
+# only while its owner keeps the delegation. A certificate with fewer days left was not
+# renewed, most likely because the record no longer resolves.
 resource "aws_cloudwatch_metric_alarm" "extra_site_certificate" {
   for_each = { for key, site in var.extra_sites : key => site if var.alarms_enabled }
 

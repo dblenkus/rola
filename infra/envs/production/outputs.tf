@@ -11,8 +11,13 @@ output "distribution_id" {
 }
 
 output "extra_sites" {
-  description = "Per extra site, what whoever runs its DNS needs: the host name, the record that validates its certificate, and the distribution name that the host name's CNAME points to; and the ID of its CloudFront distribution."
+  description = "Per extra site: the host name; whether its records are in a delegated zone; the record that validates its certificate and the distribution name that the host name's CNAME points to, which whoever runs its DNS needs for a site without a delegated zone; and the ID of its CloudFront distribution."
   value       = module.stack.extra_sites
+}
+
+output "delegated_zones" {
+  description = "Per host name in delegated_zones, the name servers of its hosted zone, which the owner's NS records for the host name must list."
+  value       = { for host_name, zone in aws_route53_zone.delegated : host_name => zone.name_servers }
 }
 
 output "cluster_name" {

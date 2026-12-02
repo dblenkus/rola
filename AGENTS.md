@@ -154,8 +154,9 @@ of the head commit of every push to `main`, and
 `infra/scripts/deploy.sh`, which also runs from a laptop. New stack
 resources go into the module file of their kind (`database.tf`, `iam.tf`,
 …), account-wide ones into `account/`, and an environment's setting into
-its root's `main.tf`. The account ID and email addresses come from the
-untracked `local.auto.tfvars`, never from a committed file.
+its root's `main.tf`. The account ID, email addresses, and the host names
+of extra sites and delegated zones come from the untracked
+`local.auto.tfvars`, never from a committed file.
 
 ## Where new code goes
 
