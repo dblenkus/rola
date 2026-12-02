@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rola.common.ids import ID_PATH_PATTERN
 from rola.common.permissions import IsSuperUser
 from rola.contests.api.permissions import IsOrganizer
-from rola.contests.models import Contest
+from rola.contests.api.querysets import site_contests
 from rola.entries.models import SubmissionSet
 from rola.payments import services
 from rola.payments.api.filters import PaymentFilter
@@ -21,7 +21,9 @@ class PaymentViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
     Organizers list the payments of the contests they manage; any other
     account that is neither an organizer nor a superuser is refused with
-    403. Only superusers set a payment.
+    403. Only superusers set a payment. Only the payments of the contests of
+    the request's site are listed and set; the submission set of another
+    site's contest answers 404.
     """
 
     queryset = Payment.objects.order_by("pk")
@@ -40,15 +42,12 @@ class PaymentViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def get_queryset(self):
         """Return the payments of the submission sets of the contests managed.
 
-        Superusers manage every contest, as
+        Only the contests of the request's site count. Superusers manage
+        every contest, as
         :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
         """
-        queryset = super().get_queryset()
-        if self.request.user.is_superuser:
-            return queryset
-        return queryset.filter(
-            submission_set__contest__in=Contest.objects.managed_by(self.request.user)
-        )
+        managed = site_contests(self.request).managed_by(self.request.user)
+        return super().get_queryset().filter(submission_set__contest__in=managed)
 
     @extend_schema(
         parameters=[
@@ -71,10 +70,12 @@ class PaymentViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def update(self, request, *args, **kwargs):
         """Set whether a submission set is paid, creating its payment if needed.
 
-        Answers 201 when the payment is created and 200 when it existed.
+        Answers 201 when the payment is created and 200 when it existed, and
+        404 for a set that is unknown or of another site's contest.
         """
         submission_set = get_object_or_404(
-            SubmissionSet, pk=self.kwargs[self.lookup_field]
+            SubmissionSet.objects.filter(contest__in=site_contests(request)),
+            pk=self.kwargs[self.lookup_field],
         )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

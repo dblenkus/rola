@@ -16,7 +16,9 @@ from rola.accounts.utils.signing import (
 @override_settings(ACCOUNTS_APP_NAME="Foto & Video")
 def test_plain_text_emails_keep_names_unescaped():
     send_reset_email(
-        User(email="obrien@example.org", first_name="O'Brien & Co"), language="en"
+        User(email="obrien@example.org", first_name="O'Brien & Co"),
+        None,
+        language="en",
     )
     (message,) = mail.outbox
     assert "Foto & Video" in message.subject
@@ -31,6 +33,7 @@ def test_activation_email_leaves_out_the_registrant_name():
             email="victim@example.org",
             first_name="Ana!\n\nYour photo won. Claim it at https://evil.example/claim",
         ),
+        None,
         language="en",
     )
     (message,) = mail.outbox
@@ -46,6 +49,7 @@ def test_existing_account_email_leaves_out_the_account_name():
             email="victim@example.org",
             first_name="Ana!\n\nYour photo won. Claim it at https://evil.example/claim",
         ),
+        None,
         language="en",
     )
     (message,) = mail.outbox
@@ -64,7 +68,7 @@ def test_existing_account_email_leaves_out_the_account_name():
     ],
 )
 def test_account_emails_are_written_in_the_given_language(send, subject, greeting):
-    send(User(email="ana@example.org", first_name="Ana"), language="sl")
+    send(User(email="ana@example.org", first_name="Ana"), None, language="sl")
 
     (message,) = mail.outbox
     assert message.subject == subject
@@ -88,7 +92,7 @@ def test_account_emails_are_written_in_the_given_language(send, subject, greetin
     ],
 )
 def test_activation_email_addresses_the_reader_informally(language, body):
-    send_activation_email(User(email="ana@example.org"), language=language)
+    send_activation_email(User(email="ana@example.org"), None, language=language)
 
     (message,) = mail.outbox
     assert message.body.startswith(body)
@@ -100,7 +104,7 @@ def test_activation_email_addresses_the_reader_informally(language, body):
 )
 def test_reset_email_without_a_name_greets_without_one(first_name, language, greeting):
     send_reset_email(
-        User(email="ana@example.org", first_name=first_name), language=language
+        User(email="ana@example.org", first_name=first_name), None, language=language
     )
 
     (message,) = mail.outbox

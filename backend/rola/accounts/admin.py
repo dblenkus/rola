@@ -5,7 +5,7 @@ from django.db.models import Model, QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 
-from rola.accounts.models import User
+from rola.accounts.models import Site, User
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -112,3 +112,15 @@ class AccountAdmin(SuperuserOnlyAdmin):
         such as a password that changed in the meantime.
         """
         obj.save(update_fields=["is_organizer"])
+
+
+@admin.register(Site)
+class SiteAdmin(SuperuserOnlyAdmin):
+    """The host names that each show their own contests, besides the main site's.
+
+    Add a site here before its host name goes into ``ALLOWED_HOSTS``, and
+    never add the main site's host name, which would hide its contests.
+    """
+
+    list_display = ("host_name",)
+    search_fields = ("host_name",)

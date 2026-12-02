@@ -14,7 +14,7 @@ from drf_spectacular.utils import (
 from rest_framework import exceptions, mixins, permissions, status, viewsets
 from rest_framework.response import Response
 
-from rola.contests.models import Contest
+from rola.contests.api.querysets import site_contests
 from rola.entries import services
 from rola.entries.api.filters import SubmissionFilter, SubmissionSetFilter
 from rola.entries.api.parsers import ImageUploadParser
@@ -65,7 +65,11 @@ class AuthorViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
 class SubmissionViewSet(
     mixins.ListModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
 ):
-    """List and delete the requester's own submissions."""
+    """List and delete the requester's own submissions.
+
+    Only the submissions to the contests of the request's site are listed
+    and deleted; any other submission answers 404.
+    """
 
     serializer_class = SubmissionSerializer
     queryset = Submission.objects.all()
@@ -73,13 +77,15 @@ class SubmissionViewSet(
     filterset_class = SubmissionFilter
 
     def get_queryset(self):
-        """Return the requester's own submissions.
+        """Return the requester's own submissions to the site's contests.
 
         Published submissions of other accounts are available only through
         the results endpoints, which show public author details and only the
         photographs of accepted submissions.
         """
-        queryset = Submission.objects.filter(user=self.request.user)
+        queryset = Submission.objects.filter(
+            user=self.request.user, theme__contest__in=site_contests(self.request)
+        )
         if self.action == "list":
             return with_submission_details(queryset)
         return queryset
@@ -100,7 +106,9 @@ class SubmissionSetViewSet(
 
     The managers of a contest also list and retrieve its sets of other
     accounts, but edit and delete only their own, as every other account
-    does.
+    does. Only the sets of the contests of the request's site are reached;
+    any other set answers 404, and an upload takes only the themes of those
+    contests.
     """
 
     queryset = SubmissionSet.objects.all()
@@ -111,21 +119,24 @@ class SubmissionSetViewSet(
     def get_queryset(self):
         """Load the sets that the action may reach.
 
-        Every account edits only its own sets, superusers included. Otherwise
-        superusers reach every set. Any other account reaches its own sets,
-        and to list and retrieve also the sets of the contests it manages,
-        as :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
+        Only the sets of the contests of the request's site are reached,
+        whatever the account. Within them, every account edits only its own
+        sets, superusers included. Otherwise superusers reach every set. Any
+        other account reaches its own sets, and to list and retrieve also the
+        sets of the contests it manages, as
+        :meth:`~rola.contests.models.ContestQuerySet.managed_by` decides.
         Editing or deleting another account's set therefore answers 404, as
         an unknown set does.
         """
         user = self.request.user
-        queryset = self.queryset
+        contests = site_contests(self.request)
+        queryset = self.queryset.filter(contest__in=contests)
         if self.action == "update":
             queryset = queryset.filter(user=user)
         elif not user.is_superuser:
             reachable = Q(user=user)
             if self.action in ("list", "retrieve"):
-                reachable |= Q(contest__in=Contest.objects.managed_by(user))
+                reachable |= Q(contest__in=contests.managed_by(user))
             queryset = queryset.filter(reachable)
         if self.action in ("list", "retrieve", "create", "update"):
             queryset = queryset.select_related("author__user").prefetch_related(
@@ -161,7 +172,8 @@ class SubmissionSetViewSet(
         """Enter an upload's submissions and their set atomically.
 
         A request that repeats the Idempotency-Key of the requester's earlier
-        upload creates nothing and returns that upload's set. Once all of its
+        upload creates nothing and returns that upload's set, or answers 400
+        if that upload is to a contest of another site. Once all of its
         submissions are deleted, the request is entered as a new upload.
         """
         services.lock_account(request.user)
@@ -171,6 +183,11 @@ class SubmissionSetViewSet(
             # Answered before validation: the photographs of a repeated request
             # may be attached by now, and its contest may have closed.
             if uploaded is not None:
+                if not site_contests(request).filter(pk=uploaded.contest_id).exists():
+                    raise exceptions.ValidationError(
+                        "This Idempotency-Key names your upload to a contest "
+                        "of another site."
+                    )
                 return Response(self._represent(uploaded), status=status.HTTP_200_OK)
 
         serializer = SubmissionSetCreateSerializer(

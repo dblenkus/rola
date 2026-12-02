@@ -9,11 +9,11 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Count
+from django.db.models import Count, Exists, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from rola.accounts.models import User
+from rola.accounts.models import Site, User
 from rola.common.models import BaseModel
 
 
@@ -50,6 +50,20 @@ class ContestQuerySet(models.QuerySet):
         """Return contests whose results are published."""
         return self.filter(publish_date__lte=timezone.now())
 
+    def on_host(self, host_name: str) -> ContestQuerySet:
+        """Return the contests of the site that a host name belongs to.
+
+        A host name that has a :class:`~rola.accounts.models.Site` sees that
+        site's contests. Any other host name, such as the main one, sees
+        the contests without a site, the main site's. The site is looked up
+        in a subquery, so the filter adds no query of its own.
+
+        :param host_name: The request's host name, as
+            :func:`rola.accounts.api.site.request_host` returns it.
+        """
+        named = Site.objects.filter(host_name=host_name)
+        return self.filter(Q(site__in=named) | (Q(site=None) & ~Exists(named)))
+
     def managed_by(self, user: User | AnonymousUser) -> ContestQuerySet:
         """Return the contests that the account may manage.
 
@@ -73,6 +87,10 @@ class Contest(BaseModel):
     Contest object is the main object of single contest. It can contain
     multiple themes and all important dates for contest (start, end and
     results date).
+
+    A contest belongs to one site, and the API knows it only on that site's
+    host name, as :meth:`ContestQuerySet.on_host` decides. A contest without
+    a site belongs to the main site.
     """
 
     class Meta:
@@ -138,6 +156,17 @@ class Contest(BaseModel):
         through="Organizer",
         related_name="organized_contests",
         blank=True,
+    )
+
+    #: the site whose host name shows the contest, or none for the main site
+    site = models.ForeignKey(
+        Site,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="contests",
+        help_text="The host name that shows the contest. Empty for the main "
+        "site, whose host names have no site.",
     )
 
     date_of_birth_required = models.BooleanField(default=False)
