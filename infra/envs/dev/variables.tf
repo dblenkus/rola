@@ -33,3 +33,20 @@ variable "desired_count" {
     error_message = "desired_count must be a whole number of at least 0."
   }
 }
+
+variable "extra_sites" {
+  type = map(object({
+    host_name = string
+    plan_tier = optional(string, "FREE")
+  }))
+  description = "Further host names of the site, outside its zone, each served as an extra site; the module validates them. Set in the untracked local.auto.tfvars, because the repository does not name other owners' host names."
+  default     = {}
+}
+
+variable "delegated_zones" {
+  type = map(object({
+    interim_address = optional(string)
+  }))
+  description = "Host names outside the environment's zone that their owners delegate to this account, each of which gets a hosted zone. While interim_address is set, the host name points at that IPv4 address, the server the site moves from, instead of at the extra site of that host name. Set in the untracked local.auto.tfvars."
+  default     = {}
+}
