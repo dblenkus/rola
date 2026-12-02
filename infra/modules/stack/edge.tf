@@ -19,9 +19,9 @@ resource "aws_acm_certificate" "viewer" {
   }
 }
 
-# Only the main site's validation record is in the zone. An extra site's is in DNS that someone
-# else runs, so its validation only waits until ACM has found that record and issued the
-# certificate.
+# The main site's validation record is in the zone, and a delegated extra site's in its
+# delegated zone. Another extra site's is in DNS that someone else runs, so its validation only
+# waits until ACM has found that record and issued the certificate.
 resource "aws_acm_certificate_validation" "viewer" {
   for_each = local.sites
 
@@ -29,10 +29,12 @@ resource "aws_acm_certificate_validation" "viewer" {
   certificate_arn = aws_acm_certificate.viewer[each.key].arn
   validation_record_fqdns = each.key == "main" ? [
     for option in aws_acm_certificate.viewer["main"].domain_validation_options : aws_route53_record.validation[option.domain_name].fqdn
-  ] : null
+  ] : each.value.delegated ? [aws_route53_record.extra_site_validation[each.key].fqdn] : null
 
-  # An extra site's record exists before the apply, so ACM issues within minutes. Without
-  # the record, the apply would hold the state lock for the provider's 75 minutes.
+  # A delegated extra site's record resolves only once its owner's delegation does, so the site
+  # is added after that. Another extra site's record must be in the other DNS before the apply.
+  # Either way ACM then issues within minutes; without a record that resolves, the apply would
+  # hold the state lock for the provider's 75 minutes.
   timeouts {
     create = each.key == "main" ? null : "30m"
   }
@@ -225,8 +227,9 @@ resource "aws_cloudfront_distribution" "site" {
 }
 
 # The subscription depends on the distribution and the web ACL, so it is created last and
-# cancelled first; a Free plan is cancelled at once. Only the main site's plan can cover the
-# zone, because an extra site's host name is not in it.
+# cancelled first; a Free plan is cancelled at once. The main site's plan can cover the zone
+# and a delegated extra site's its delegated zone, because each holds the site's host name.
+# Another extra site's host name is in no zone of ours.
 resource "aws_pricingplanmanager_subscription" "site" {
   for_each = { for key, site in local.sites : key => site if site.plan_tier != null }
 
@@ -235,5 +238,8 @@ resource "aws_pricingplanmanager_subscription" "site" {
   resource_arns = concat(
     [aws_cloudfront_distribution.site[each.key].arn, aws_wafv2_web_acl.site[each.key].arn],
     each.key == "main" && var.plan_attach_zone ? ["arn:aws:route53:::hostedzone/${var.zone_id}"] : [],
+    each.value.delegated && var.plan_attach_zone ? [
+      "arn:aws:route53:::hostedzone/${var.delegated_zones[each.value.host_name].zone_id}"
+    ] : [],
   )
 }

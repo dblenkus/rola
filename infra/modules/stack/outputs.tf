@@ -13,10 +13,11 @@ output "distribution_id" {
 }
 
 output "extra_sites" {
-  description = "Per extra site, what whoever runs its DNS needs: the host name, the record that validates its certificate, and the distribution name that the host name's CNAME points to; and the ID of its CloudFront distribution."
+  description = "Per extra site: the host name; whether its records are in a delegated zone; the record that validates its certificate and the distribution name that the host name's CNAME points to, which whoever runs its DNS needs for a site without a delegated zone; and the ID of its CloudFront distribution."
   value = {
     for key, site in var.extra_sites : key => {
       host_name = site.host_name
+      delegated = local.sites[key].delegated
       validation_record = one([
         for option in aws_acm_certificate.viewer[key].domain_validation_options : {
           name  = option.resource_record_name

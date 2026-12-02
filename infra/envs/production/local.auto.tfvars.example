@@ -4,3 +4,12 @@ aws_account_id = "123456789012"
 
 # Each alert topic sends a confirmation message to this address after the first apply.
 alert_email = "alerts@example.com"
+
+# Extra sites and the host names that their owners delegate to this account, if any; see
+# "Extra sites" in docs/aws.rst.
+# extra_sites = {
+#   contests = { host_name = "contests.example.org" }
+# }
+# delegated_zones = {
+#   "contests.example.org" = { interim_address = "203.0.113.7" }
+# }

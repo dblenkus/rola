@@ -72,7 +72,7 @@ variable "extra_sites" {
     host_name = string
     plan_tier = optional(string, "FREE")
   }))
-  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the tier of its flat-rate plan, FREE when left out. An extra site is always on a plan."
+  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the tier of its flat-rate plan, FREE when left out. An extra site is always on a plan. An extra site whose host name has a zone in delegated_zones gets its records there; another one's records are in DNS that someone else runs."
   default     = {}
 
   validation {
@@ -111,6 +111,43 @@ variable "extra_sites" {
       for site in values(var.extra_sites) : contains(["FREE", "PRO", "BUSINESS", "PREMIUM"], site.plan_tier)
     ])
     error_message = "Each plan_tier in extra_sites must be \"FREE\", \"PRO\", \"BUSINESS\" or \"PREMIUM\"."
+  }
+}
+
+variable "delegated_zones" {
+  type = map(object({
+    zone_id         = string
+    interim_address = optional(string)
+  }))
+  description = "Hosted zones of host names outside the zone that their owners delegate to this account, keyed by host name. While interim_address is set, the host name points at that IPv4 address, the server the site moves from; without it, at the extra site of that host name."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for host_name in keys(var.delegated_zones) :
+      can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", host_name))
+    ])
+    error_message = "Each key of delegated_zones must be a lower-case DNS name without a trailing dot."
+  }
+
+  validation {
+    condition = alltrue([
+      for host_name in keys(var.delegated_zones) : !(
+        host_name == trimsuffix(var.zone_name, ".") ||
+        endswith(host_name, ".${trimsuffix(var.zone_name, ".")}")
+      )
+    ])
+    error_message = "Each key of delegated_zones must be outside the zone."
+  }
+
+  validation {
+    # cidrhost also accepts an IPv6 address, which an A record cannot hold.
+    condition = alltrue([
+      for zone in values(var.delegated_zones) : zone.interim_address == null ? true : (
+        can(cidrhost("${zone.interim_address}/32", 0)) && !strcontains(zone.interim_address, ":")
+      )
+    ])
+    error_message = "Each interim_address in delegated_zones must be null or an IPv4 address."
   }
 }
 
@@ -394,7 +431,7 @@ variable "plan_tier" {
 
 variable "plan_attach_zone" {
   type        = bool
-  description = "Whether the site's flat-rate plan also covers the hosted zone."
+  description = "Whether the site's flat-rate plan also covers the hosted zone, and each delegated extra site's plan its zone in delegated_zones."
   default     = true
 }
 
