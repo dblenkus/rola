@@ -67,6 +67,90 @@ variable "site_name" {
   }
 }
 
+variable "extra_sites" {
+  type = map(object({
+    host_name = string
+    plan_tier = optional(string, "FREE")
+  }))
+  description = "Further host names of the site, outside the zone, each served through its own distribution, certificate, web ACL and plan. The key is a short name used in their resource names; host_name is the host name, plan_tier the tier of its flat-rate plan, FREE when left out. An extra site is always on a plan. An extra site whose host name has a zone in delegated_zones gets its records there; another one's records are in DNS that someone else runs."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for key in keys(var.extra_sites) : can(regex("^[a-z][a-z0-9-]{0,15}$", key)) && key != "main"
+    ])
+    error_message = "Each key of extra_sites must be 1 to 16 lower-case letters, digits or hyphens, start with a letter, and not be \"main\"."
+  }
+
+  validation {
+    condition = alltrue([
+      for site in values(var.extra_sites) :
+      can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", site.host_name))
+    ])
+    error_message = "Each host_name in extra_sites must be a lower-case DNS name without a trailing dot."
+  }
+
+  validation {
+    condition = alltrue([
+      for site in values(var.extra_sites) : !(
+        site.host_name == trimsuffix(var.zone_name, ".") ||
+        endswith(site.host_name, ".${trimsuffix(var.zone_name, ".")}")
+      )
+    ])
+    error_message = "Each host_name in extra_sites must be outside the zone; a name inside it is site_name."
+  }
+
+  validation {
+    condition     = length(distinct([for site in values(var.extra_sites) : site.host_name])) == length(var.extra_sites)
+    error_message = "The host names in extra_sites must be distinct."
+  }
+
+  validation {
+    # An omitted or null plan_tier is "FREE", so every extra site is on a plan.
+    condition = alltrue([
+      for site in values(var.extra_sites) : contains(["FREE", "PRO", "BUSINESS", "PREMIUM"], site.plan_tier)
+    ])
+    error_message = "Each plan_tier in extra_sites must be \"FREE\", \"PRO\", \"BUSINESS\" or \"PREMIUM\"."
+  }
+}
+
+variable "delegated_zones" {
+  type = map(object({
+    zone_id         = string
+    interim_address = optional(string)
+  }))
+  description = "Hosted zones of host names outside the zone that their owners delegate to this account, keyed by host name. While interim_address is set, the host name points at that IPv4 address, the server the site moves from; without it, at the extra site of that host name."
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for host_name in keys(var.delegated_zones) :
+      can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", host_name))
+    ])
+    error_message = "Each key of delegated_zones must be a lower-case DNS name without a trailing dot."
+  }
+
+  validation {
+    condition = alltrue([
+      for host_name in keys(var.delegated_zones) : !(
+        host_name == trimsuffix(var.zone_name, ".") ||
+        endswith(host_name, ".${trimsuffix(var.zone_name, ".")}")
+      )
+    ])
+    error_message = "Each key of delegated_zones must be outside the zone."
+  }
+
+  validation {
+    # cidrhost also accepts an IPv6 address, which an A record cannot hold.
+    condition = alltrue([
+      for zone in values(var.delegated_zones) : zone.interim_address == null ? true : (
+        can(cidrhost("${zone.interim_address}/32", 0)) && !strcontains(zone.interim_address, ":")
+      )
+    ])
+    error_message = "Each interim_address in delegated_zones must be null or an IPv4 address."
+  }
+}
+
 # Network.
 
 variable "vpc_cidr" {
@@ -330,13 +414,13 @@ variable "origin_secret_active" {
 
 variable "ipv6_enabled" {
   type        = bool
-  description = "Whether the distribution accepts IPv6 viewers and the site gets an AAAA record."
+  description = "Whether the distributions accept IPv6 viewers and the site gets an AAAA record."
   default     = true
 }
 
 variable "plan_tier" {
   type        = string
-  description = "CloudFront flat-rate plan tier of the distribution. Null means pay-as-you-go without a plan."
+  description = "CloudFront flat-rate plan tier of the site's distribution. Null means pay-as-you-go without a plan. An extra site names its own tier in extra_sites."
   default     = "FREE"
 
   validation {
@@ -347,13 +431,13 @@ variable "plan_tier" {
 
 variable "plan_attach_zone" {
   type        = bool
-  description = "Whether the flat-rate plan also covers the hosted zone."
+  description = "Whether the site's flat-rate plan also covers the hosted zone, and each delegated extra site's plan its zone in delegated_zones."
   default     = true
 }
 
 variable "waf_rate_limit" {
   type        = number
-  description = "Requests per client address in 5 minutes above which the web ACL's rate rule acts."
+  description = "Requests per client address in 5 minutes above which a web ACL's rate rule acts. Each site's web ACL counts on its own."
   default     = 2000
 
   validation {
@@ -364,7 +448,7 @@ variable "waf_rate_limit" {
 
 variable "waf_rate_action" {
   type        = string
-  description = "Action of the web ACL's rate rule: \"count\" only measures, \"block\" refuses."
+  description = "Action of every web ACL's rate rule: \"count\" only measures, \"block\" refuses."
   default     = "count"
 
   validation {

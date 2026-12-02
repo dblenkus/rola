@@ -750,6 +750,13 @@ Deployment changes
 * The monthly AWS budget is 150 USD, tax included.
 * The AWS account has a CloudTrail trail of management events, kept for 365
   days.
+* An AWS stack can serve host names outside its zone as extra sites, each
+  through its own CloudFront distribution, web ACL, certificate and plan in
+  front of the same load balancer, as "Extra sites" in ``docs/aws.rst``
+  describes. The owner of such a host name can delegate it to a hosted zone
+  of the environment, in which OpenTofu writes the site's records, first
+  pointing at the server that the site moves from and, after the cutover,
+  at the site.
 * CI publishes the backend and frontend production images of the head
   commit of every push to ``main`` that passes its checks, for
   ``linux/arm64``, to Amazon ECR, tagged with the commit's full SHA. A

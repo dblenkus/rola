@@ -9,6 +9,21 @@ locals {
   site_name   = coalesce(var.site_name, local.zone_name)
   origin_name = "origin.${local.zone_name}"
 
+  # Each site gets its own distribution, viewer certificate, web ACL and plan, named after the
+  # stack for the main site and after the stack and the key for an extra site. delegated tells
+  # whether an extra site's records are in its zone in delegated_zones. It is decided by the
+  # host name, which is known at plan time, unlike a zone's ID before the zone exists.
+  sites = {
+    for key, site in merge({ main = { host_name = local.site_name, plan_tier = var.plan_tier } }, var.extra_sites) :
+    key => merge(site, {
+      name      = key == "main" ? local.name : "${local.name}-${key}"
+      delegated = key != "main" && contains(keys(var.delegated_zones), site.host_name)
+    })
+  }
+
+  # The key of the extra site of each host name.
+  extra_site_keys = { for key, site in var.extra_sites : site.host_name => key }
+
   # ECS names. OpenTofu owns the two template families; the deploy pipeline registers the
   # migrate, app and job families from them, so their latest revision is always a real release.
   cluster_name        = local.name
@@ -47,7 +62,7 @@ locals {
   # container definitions stable between plans. Every value is a non-empty string, because
   # the backend refuses an empty boolean.
   backend_environment_values = {
-    ALLOWED_HOSTS                      = local.site_name
+    ALLOWED_HOSTS                      = join(",", concat([local.site_name], [for site in values(var.extra_sites) : site.host_name]))
     ROLA_APP_NAME                      = var.app_name
     ROLA_AWS_MEDIA_STORAGE_BUCKET_NAME = aws_s3_bucket.media.bucket
     ROLA_AWS_REGION_NAME               = local.region
