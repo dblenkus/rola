@@ -16,7 +16,7 @@ RUN test -n "$VITE_SENTRY_DSN" \
     || { echo "Set the VITE_SENTRY_DSN build argument." >&2; exit 1; }
 RUN npm run build
 
-FROM nginx/nginx-unprivileged:1.30.6-alpine3.24 AS production
+FROM nginx/nginx-unprivileged:1.30.7-alpine3.24 AS production
 # The image's entrypoint renders the templates into /etc/nginx/conf.d on
 # every start, substituting only the ROLA_ variables, so nginx's own
 # $variables stay. The build renders the default once and tests the result.
