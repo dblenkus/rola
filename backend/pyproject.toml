@@ -18,7 +18,7 @@ dependencies = [
     "djangorestframework>=3.18.3,<3.19",
     "drf-spectacular>=0.30,<0.31",
     "gunicorn>=27.0.1,<28",
-    "nh3>=0.3.7,<0.4",
+    "nh3>=0.3.8,<0.4",
     "Pillow>=13.0,<14",
     "psycopg[binary]>=3.3.9,<4",
 ]
@@ -29,7 +29,7 @@ Homepage = "https://github.com/dblenkus/rola"
 [dependency-groups]
 test = ["pytest>=9.2,<10", "pytest-django>=4.14,<5"]
 lint = [
-    "ruff>=0.17.5,<0.18",
+    "ruff>=0.17.6,<0.18",
     "mypy>=2.4,<3",
     "django-stubs>=6.1.2,<6.2",
     "djangorestframework-stubs>=3.18.2,<3.19",
