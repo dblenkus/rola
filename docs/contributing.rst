@@ -468,7 +468,7 @@ images, the actions and the OpenTofu providers. These pins move by hand:
 * OpenTofu 1.13.9 in the ``infra`` job of ``.github/workflows/build.yml`` and
   in :doc:`aws`; the roots require ``~> 1.13``. OpenTofu has no release-age
   setting, so check the release date before moving the pin. The roots pin
-  the providers exactly, ``hashicorp/aws`` 6.73.0 and ``hashicorp/random``
+  the providers exactly, ``hashicorp/aws`` 6.74.0 and ``hashicorp/random``
   3.9.1, and Dependabot moves those pins and the lock files with its
   7-day cooldown. The module accepts a range of each, up to the next major
   version.
