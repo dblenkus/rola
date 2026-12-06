@@ -1,3 +1,12 @@
 # Copy to local.auto.tfvars, which Git ignores. The repository is public, so the
 # account ID stays out of it.
 aws_account_id = "123456789012"
+
+# Extra sites and the host names that their owners delegate to this account, if any; see
+# "Extra sites" in docs/aws.rst.
+# extra_sites = {
+#   contests = { host_name = "contests.example.org" }
+# }
+# delegated_zones = {
+#   "contests.example.org" = { interim_address = "203.0.113.7" }
+# }

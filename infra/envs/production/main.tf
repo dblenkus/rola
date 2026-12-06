@@ -9,6 +9,14 @@ module "stack" {
   zone_id   = aws_route53_zone.site.zone_id
   zone_name = aws_route53_zone.site.name
 
+  extra_sites = var.extra_sites
+  delegated_zones = {
+    for host_name, zone in var.delegated_zones : host_name => {
+      zone_id         = aws_route53_zone.delegated[host_name].zone_id
+      interim_address = zone.interim_address
+    }
+  }
+
   vpc_cidr = "10.10.0.0/16"
 
   # A literal, so that no command-line variable can switch production off.
