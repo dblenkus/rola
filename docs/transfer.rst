@@ -299,7 +299,7 @@ Freeze and dump the old deployment
    .. code-block:: shell
 
       read -rs PGPASSWORD && export PGPASSWORD
-      docker run --rm -e PGPASSWORD postgres:18.6-alpine3.24 \
+      docker run --rm -e PGPASSWORD postgres:18.7-alpine3.24 \
           pg_dump -Fc -h <old host> -U <old user> -d <old database> > "$TRANSFER/rola-old.dump"
       unset PGPASSWORD
 
@@ -317,7 +317,7 @@ Freeze and dump the old deployment
    .. code-block:: shell
 
       docker run --rm -v <old media volume>:/old-media:ro -v "$TRANSFER":/work -w /work \
-          postgres:18.6-alpine3.24 tar -C /old-media -cf rola-media.tar .
+          postgres:18.7-alpine3.24 tar -C /old-media -cf rola-media.tar .
 
    If it kept them in S3, there is nothing to archive. Copy every object of
    the old media bucket into the new one under the same key, with the AWS
@@ -391,7 +391,7 @@ Then start again from the dump:
 .. code-block:: shell
 
    read -rs PGPASSWORD && export PGPASSWORD
-   docker run --rm -i -e PGPASSWORD postgres:18.6-alpine3.24 \
+   docker run --rm -i -e PGPASSWORD postgres:18.7-alpine3.24 \
        psql -v ON_ERROR_STOP=1 -h <old host> -U <old user> -d <old database> <<'SQL'
    BEGIN;
    UPDATE rating_rating r SET judge_id = kept.id
@@ -441,7 +441,7 @@ them. Then start again from the dump:
 .. code-block:: shell
 
    read -rs PGPASSWORD && export PGPASSWORD
-   docker run --rm -i -e PGPASSWORD postgres:18.6-alpine3.24 \
+   docker run --rm -i -e PGPASSWORD postgres:18.7-alpine3.24 \
        psql -v ON_ERROR_STOP=1 -h <old host> -U <old user> -d <old database> <<'SQL'
    DELETE FROM rating_rating r USING rating_rating newer
    WHERE newer.judge_id = r.judge_id AND newer.submission_id = r.submission_id
@@ -522,7 +522,7 @@ Then start again from the dump:
 .. code-block:: shell
 
    read -rs PGPASSWORD && export PGPASSWORD
-   docker run --rm -i -e PGPASSWORD postgres:18.6-alpine3.24 \
+   docker run --rm -i -e PGPASSWORD postgres:18.7-alpine3.24 \
        psql -v ON_ERROR_STOP=1 -h <old host> -U <old user> -d <old database> <<'SQL'
    BEGIN;
    UPDATE core_contest SET club_required = false

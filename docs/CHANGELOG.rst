@@ -608,7 +608,7 @@ Deployment changes
   host, as "Cloudflare Tunnel" in ``docs/deployment.rst`` describes.
 * Gunicorn serves the backend instead of Daphne. Redis, Channels, the backup
   worker and the backup feature are removed.
-* The images run PostgreSQL 18.6 (from 12), Python 3.14.10, Node.js 26.13.1
+* The images run PostgreSQL 18.7 (from 12), Python 3.14.10, Node.js 26.13.1
   for the build, and nginx 1.30.6. Both application containers run as
   non-root users.
 * The production backend image declares ``/storage/static`` as a volume, so
@@ -979,7 +979,7 @@ Development changes
 * The backend requires Python 3.14 or later.
 * Lockfile updates accept only releases at least 7 days old, except
   Dependabot's npm security updates.
-* CI tests the backend on Python 3.14 and 3.15 against PostgreSQL 18.6,
+* CI tests the backend on Python 3.14 and 3.15 against PostgreSQL 18.7,
   checks the frontend, the API contract, both images, the Compose files,
   the workflows and the Dependabot configuration, and runs weekly with the
   dependency audits. Dependabot proposes updates for
