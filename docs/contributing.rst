@@ -312,11 +312,11 @@ Migrations
 
 Each app starts from one migration, ``0001_schema``, and the production data
 is transferred into a database created from these migrations
-(:doc:`transfer`). Deployed databases have applied them, so never edit or
-regenerate an existing migration: ``migrate`` reports nothing to apply on a
-database that applied the previous file, and the database keeps its old
-schema. A model change adds a new migration to its app in the same commit,
-with a name that says what it changes. From ``backend/``:
+(:doc:`transfer`). Deployed databases have applied them, so never edit,
+regenerate or squash an existing migration: ``migrate`` reports nothing to
+apply on a database that applied the previous file, and the database keeps
+its old schema. A model change adds a new migration to its app in the same
+commit, with a name that says what it changes. From ``backend/``:
 
 .. code-block:: shell
 
