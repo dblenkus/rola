@@ -20,9 +20,9 @@ docker compose exec backend python manage.py createsuperuser
 
 `make check` runs the checks that CI runs; the `Makefile` lists them one by
 one. [docs/contributing.rst](docs/contributing.rst) covers native
-development, the checks, and how to regenerate migrations, the API contract
-and the lockfiles. [AGENTS.md](AGENTS.md) describes the code layout and where
-new code goes.
+development, the checks, how to add migrations, and how to regenerate the API
+contract and the lockfiles. [AGENTS.md](AGENTS.md) describes the code layout
+and where new code goes.
 
 ## Layout
 
