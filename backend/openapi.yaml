@@ -156,6 +156,12 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: results_published
+        schema:
+          type: boolean
+        description: Only the contests whose results are published, or only the others
+          when false.
       tags:
       - contests
       security:

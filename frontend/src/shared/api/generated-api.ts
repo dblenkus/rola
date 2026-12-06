@@ -1309,6 +1309,8 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Only the contests whose results are published, or only the others when false. */
+                results_published?: boolean;
             };
             header?: never;
             path?: never;

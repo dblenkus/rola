@@ -101,6 +101,23 @@ def test_contests_filter_by_activity(world, past, value, expected):
     assert ids(response) == [contest.pk]
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"), [("true", "published"), ("false", "contest")]
+)
+def test_contests_filter_by_published_results(world, value, expected):
+    published = Contest.objects.create(
+        title="Published",
+        start_date=timezone.now() - timedelta(days=4),
+        end_date=timezone.now() - timedelta(days=2),
+        publish_date=timezone.now() - timedelta(days=1),
+    )
+    contest = {"contest": world.contest, "published": published}[expected]
+
+    response = APIClient().get("/api/v1/contests", {"results_published": value})
+
+    assert ids(response) == [contest.pk]
+
+
 def test_anonymous_visitors_list_institutions(db):
     first = Institution.objects.create(kind=Institution.SCHOOL, name="School")
     second = Institution.objects.create(kind=Institution.SCHOOL, name="Elsewhere")
@@ -263,6 +280,7 @@ def test_contest_operations_are_the_reads_and_the_writes_of_contests(schema):
         "managed",
         "page",
         "page_size",
+        "results_published",
     }
     assert query_parameters(operations["/api/v1/institutions", "get"]) == {
         "page",
