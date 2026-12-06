@@ -504,16 +504,6 @@ needs no reviewer for production, and does not wait for a deploy that the
 workflow is running: check the Actions tab first. Interrupting it with
 Ctrl-C stops a running migration task.
 
-Model changes before the first production deployment
------------------------------------------------------
-
-Until the first production deployment, each app has one migration,
-``0001_schema``, which a model change regenerates (see "Migrations" in
-:doc:`contributing`). ``migrate`` finds nothing to apply on a database that
-applied the previous ``0001_schema``, so a deploy does not bring a model
-change to dev's existing database: its schema stays as it was, and dev's
-database must be recreated instead.
-
 Missing pieces
 ==============
 
