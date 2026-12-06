@@ -136,7 +136,7 @@
   "date_days_left_few": "še {{count}} dnevi",
   "date_days_left_other": "še {{count}} dni",
   "date_last_day": "zadnji dan",
-  "results_reached_from_contest": "Ko so rezultati natečaja objavljeni, jih odpreš na strani natečaja.",
+  "results_view_contest": "Oglej si rezultate natečaja {{contest}}",
   "results_view_theme": "Oglej si {{theme}}",
   "results_untitled": "Brez naslova",
   "results_series_photo": "{{title}}, fotografija {{number}} od {{count}}",

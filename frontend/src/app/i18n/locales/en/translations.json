@@ -130,7 +130,7 @@
   "date_days_left_one": "{{count}} day left",
   "date_days_left_other": "{{count}} days left",
   "date_last_day": "last day",
-  "results_reached_from_contest": "Once a contest's results are published, open them from the contest.",
+  "results_view_contest": "View the results of {{contest}}",
   "results_view_theme": "View {{theme}}",
   "results_untitled": "Untitled",
   "results_series_photo": "{{title}}, photo {{number}} of {{count}}",

@@ -111,6 +111,9 @@ API changes
   longer declares ``?kind=``, ``?name=`` or its ``name`` lookups; such
   parameters are ignored, as is ``?is_active=`` on
   ``/api/v1/judging/contests``.
+* The contest list takes ``?results_published=true``, which lists only the
+  contests whose results are published, and ``?results_published=false``,
+  which lists the others.
 * ``GET /api/v1/contest-statistics/{id}`` counts a contest's photographs,
   submissions, authors, entrant accounts, submission sets and the paid ones,
   in total and per theme, its judges and their ratings of paid submissions
@@ -422,6 +425,10 @@ API changes
 Interface changes
 -----------------
 
+* The results page lists the contests whose results are published, the
+  latest published first, each linking to its results. It used to say only
+  to open the results from the contest, and nothing linked to them once a
+  contest had ended.
 * Every email is written in the account's language, English or Slovenian:
   the activation email in the language of the registration, and the
   password reset, the email to an address that registers again and the
