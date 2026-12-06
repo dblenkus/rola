@@ -62,8 +62,8 @@ def test_an_account_inserted_without_the_organizer_column_is_no_organizer():
 
 
 def test_rating_schema_installs_pgcrypto():
-    # makemigrations does not generate CryptoExtension, so regenerating the
-    # migration drops it, and judging (ordered by SHA1()) fails on PostgreSQL.
+    # makemigrations does not generate CryptoExtension, and judging (ordered
+    # by SHA1()) fails on PostgreSQL without it.
     migration = MigrationLoader(None).get_migration("judging", "0001_schema")
 
     assert any(isinstance(op, CryptoExtension) for op in migration.operations)

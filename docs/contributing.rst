@@ -3,7 +3,7 @@ Contributing
 ============
 
 This page covers the development stack, the checks that CI runs, and the
-maintenance tasks with steps that are easy to get wrong: regenerating
+maintenance tasks with steps that are easy to get wrong: adding
 migrations, regenerating the API contract, updating the translations,
 updating dependencies and updating the design system.
 
@@ -310,68 +310,27 @@ changed responses, and list the contract change in ``docs/CHANGELOG.rst``.
 Migrations
 ==========
 
-Each app has a single migration, ``0001_schema``, and the production data is
-transferred into a database created from these migrations
-(:doc:`transfer`). Until that first production deployment, a model change
-regenerates its app's ``0001_schema`` in the same commit instead of adding a
-second migration. A database that applied the previous ``0001_schema`` does
-not change when the file is regenerated, so recreate the development
-database after such a change, for example with ``docker compose down -v``,
-which deletes its volumes. Recreate any other non-production database that
-applied the previous ``0001_schema``, such as a staging stack's, as well:
-``migrate`` reports nothing to apply and the readiness check passes, but
-the database keeps its old schema: queries fail on a renamed column, and a
-new constraint is missing. Once a deployed database has applied
-``0001_schema``, regenerating it would break that database: add ordinary
-migrations from then on. An upgrade applies them with
+Each app starts from one migration, ``0001_schema``, and the production data
+is transferred into a database created from these migrations
+(:doc:`transfer`). Deployed databases have applied them, so never edit or
+regenerate an existing migration: ``migrate`` reports nothing to apply on a
+database that applied the previous file, and the database keeps its old
+schema. A model change adds a new migration to its app in the same commit,
+with a name that says what it changes. From ``backend/``:
+
+.. code-block:: shell
+
+   uv run python manage.py makemigrations contests --name contest_closing_time
+
+Then run ``make backend-migrations-check`` and
+``make backend-test-postgresql``.
+
+An upgrade applies the new migrations with
 ``docker compose run --rm migrate`` while the previous release still serves
 requests ("Upgrades" in :doc:`deployment`), so each migration must work with
 both releases. Drop or rename a column only in a release after the one that
 stopped using it, and give a new ``NOT NULL`` column a database default
 (``db_default``).
-
-Regenerate one app at a time, so that each app keeps a single migration file.
-The apps' migrations depend on each other in the order of the apps:
-``contests`` on ``accounts``, ``entries`` on ``contests``, ``payments`` on
-``entries``, and ``judging`` on ``contests`` and ``entries``. From
-``backend/``:
-
-#. Delete the app's ``migrations/0001_schema.py``.
-#. The migration loader fails while a migration that another app's migration
-   depends on is missing. For ``accounts``, ``contests`` and ``entries``,
-   write a scratch settings module that marks the apps after it as
-   unmigrated, and do not commit it. For ``accounts``, create
-   ``backend/regen_settings.py``:
-
-   .. code-block:: python
-
-      from rola.config.test_settings import *  # noqa: F403
-
-      MIGRATION_MODULES = {
-          "contests": None,
-          "entries": None,
-          "payments": None,
-          "judging": None,
-      }
-
-   For ``contests``, leave ``contests`` out of ``MIGRATION_MODULES``, and for
-   ``entries`` leave out ``contests`` and ``entries``. ``payments`` and
-   ``judging`` need no scratch module; use ``rola.config.test_settings``.
-#. Generate the migration under the same name, so the dependencies of the
-   other apps stay valid:
-
-   .. code-block:: shell
-
-      uv run python manage.py makemigrations accounts --name schema --settings=regen_settings
-
-#. After regenerating ``judging``, add back the ``CryptoExtension()``
-   operation as the first operation, with its import from
-   ``django.contrib.postgres.operations``. makemigrations does not generate
-   it, and judging orders submissions by ``SHA1()``, which the pgcrypto
-   extension provides. ``tests/project/test_migrations.py`` fails without
-   it.
-#. Delete the scratch module, then run ``make backend-migrations-check`` and
-   ``make backend-test-postgresql``.
 
 Translations
 ============

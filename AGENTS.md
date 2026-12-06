@@ -65,7 +65,7 @@ Inside an app:
   `accounts/api/` also holds `authentication.py` (the token authentication)
   and `throttling.py` (the rate limits, which the admin login and password
   change in `sites.py` share too).
-- `admin.py`, `management/commands/`, `migrations/0001_schema.py`.
+- `admin.py`, `management/commands/`, `migrations/`.
 
 Tests live in `backend/tests/<app>/` (`accounts`, `contests`, `entries`,
 `payments`, `judging`, `reports`, and `project/` for settings, schema,
@@ -220,10 +220,11 @@ From the repository root, with the uv and Node.js versions that
   generated. After a serializer, view or schema change, run
   `make api-schema api-types` and commit both files with the change; CI fails
   on any difference. List an API change in `docs/CHANGELOG.rst`.
-- Each app has one migration, `0001_schema`, until the first production
-  deployment. A model change regenerates that app's `0001_schema` in the same
-  commit, as `docs/contributing.rst` describes, instead of adding a
-  migration. Keep `CryptoExtension()` first in judging's.
+- Deployed databases have applied the existing migrations: never edit,
+  regenerate or squash one. A model change adds a new migration to its app
+  in the same commit, as `docs/contributing.rst` describes, and each
+  migration must work with both the previous and the new release. Keep
+  `CryptoExtension()` first in judging's `0001_schema`.
 - A behaviour change comes with a test that fails without it. Do not edit an
   existing test's assertions to fit a change that should not alter
   behaviour.
