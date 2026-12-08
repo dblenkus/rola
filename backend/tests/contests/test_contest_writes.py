@@ -28,6 +28,10 @@ WRITABLE = {
     "club_required",
     "school_visible",
     "school_required",
+    "max_file_size",
+    "min_long_edge",
+    "max_long_edge",
+    "min_short_edge",
 }
 
 

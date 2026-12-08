@@ -1,5 +1,6 @@
 """Store contests, their themes and participating institutions."""
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -9,7 +10,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Count, Exists, Q
+from django.db.models import Count, Exists, F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -81,6 +82,66 @@ class ContestQuerySet(models.QuerySet):
         return self.filter(organizers=user)
 
 
+@dataclass(frozen=True)
+class PhotoLimits:
+    """The limits that a contest's photographs must meet when they are entered.
+
+    The maximums are always set: an unset maximum of the contest is the
+    upload's hard limit from the settings. An unset minimum is ``None``.
+    """
+
+    #: The largest file, in bytes.
+    max_file_size: int
+    #: The shortest long edge, in pixels, or ``None`` for no minimum.
+    min_long_edge: int | None
+    #: The longest long edge, in pixels.
+    max_long_edge: int
+    #: The shortest short edge, in pixels, or ``None`` for no minimum.
+    min_short_edge: int | None
+
+
+def photo_limit_errors(
+    max_file_size: int | None,
+    min_long_edge: int | None,
+    max_long_edge: int | None,
+    min_short_edge: int | None,
+) -> dict[str, list[str]]:
+    """Return the errors of a contest's photograph limits, keyed by field.
+
+    A maximum may not exceed the upload's hard limit from the settings,
+    ``ENTRIES_MAX_UPLOAD_SIZE`` or ``ENTRIES_MAX_UPLOAD_RESOLUTION``, which
+    can change without a migration, so no database constraint holds them. A
+    minimum may not exceed the maximum long edge, the hard limit while the
+    contest sets none. ``None`` is an unset limit.
+
+    :return: The messages of each field that breaks a rule, empty if none
+        does.
+    """
+    errors: dict[str, list[str]] = {}
+    size_ceiling = settings.ENTRIES_MAX_UPLOAD_SIZE
+    edge_ceiling = settings.ENTRIES_MAX_UPLOAD_RESOLUTION
+    if max_file_size is not None and max_file_size > size_ceiling:
+        errors["max_file_size"] = [
+            f"The largest file size can be at most {size_ceiling:,} bytes."
+        ]
+    if max_long_edge is not None and max_long_edge > edge_ceiling:
+        errors["max_long_edge"] = [
+            f"The maximum long edge can be at most {edge_ceiling:,} px."
+        ]
+    longest = edge_ceiling if max_long_edge is None else max_long_edge
+    if min_long_edge is not None and min_long_edge > longest:
+        errors["min_long_edge"] = [
+            f"The minimum long edge cannot be above the maximum long edge, "
+            f"{longest:,} px."
+        ]
+    if min_short_edge is not None and min_short_edge > longest:
+        errors["min_short_edge"] = [
+            f"The minimum short edge cannot be above the maximum long edge, "
+            f"{longest:,} px."
+        ]
+    return errors
+
+
 class Contest(BaseModel):
     """Model for storing contests.
 
@@ -117,6 +178,26 @@ class Contest(BaseModel):
                 violation_error_message=(
                     'A required school must be visible: tick "School visible" '
                     'or untick "School required".'
+                ),
+            ),
+            # The settings' hard limits can change, so Contest.clean() and
+            # the contest services check the maximums against them instead.
+            models.CheckConstraint(
+                condition=models.Q(min_long_edge__isnull=True)
+                | models.Q(max_long_edge__isnull=True)
+                | models.Q(min_long_edge__lte=F("max_long_edge")),
+                name="contests_min_long_edge_within_max",
+                violation_error_message=(
+                    "The minimum long edge cannot be above the maximum long edge."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_short_edge__isnull=True)
+                | models.Q(max_long_edge__isnull=True)
+                | models.Q(min_short_edge__lte=F("max_long_edge")),
+                name="contests_min_short_edge_within_max",
+                violation_error_message=(
+                    "The minimum short edge cannot be above the maximum long edge."
                 ),
             ),
         ]
@@ -179,6 +260,38 @@ class Contest(BaseModel):
 
     school_required = models.BooleanField(default=False)
 
+    max_file_size = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="The largest photograph file, in bytes. Empty for the upload's "
+        "hard limit.",
+    )
+
+    min_long_edge = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="The shortest long edge of a photograph, in pixels. Empty for "
+        "no minimum.",
+    )
+
+    max_long_edge = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="The longest long edge of a photograph, in pixels. Empty for "
+        "the upload's hard limit.",
+    )
+
+    min_short_edge = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text="The shortest short edge of a photograph, in pixels. Empty for "
+        "no minimum.",
+    )
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save Contest instance."""
         if not self.publish_date:
@@ -189,6 +302,40 @@ class Contest(BaseModel):
     def __str__(self):
         """Return Contest's title."""
         return self.title
+
+    def clean(self) -> None:
+        """Keep the photograph limits within the upload's hard limits and in order.
+
+        :raises ValidationError: If a limit breaks a rule of
+            :func:`photo_limit_errors`.
+        """
+        super().clean()
+        errors = photo_limit_errors(
+            self.max_file_size,
+            self.min_long_edge,
+            self.max_long_edge,
+            self.min_short_edge,
+        )
+        if errors:
+            raise ValidationError(errors)
+
+    def photo_limits(self) -> PhotoLimits:
+        """Return the limits that the contest's photographs must meet.
+
+        An unset maximum is the upload's hard limit from the settings.
+        """
+        max_file_size = self.max_file_size
+        if max_file_size is None:
+            max_file_size = settings.ENTRIES_MAX_UPLOAD_SIZE
+        max_long_edge = self.max_long_edge
+        if max_long_edge is None:
+            max_long_edge = settings.ENTRIES_MAX_UPLOAD_RESOLUTION
+        return PhotoLimits(
+            max_file_size=max_file_size,
+            min_long_edge=self.min_long_edge,
+            max_long_edge=max_long_edge,
+            min_short_edge=self.min_short_edge,
+        )
 
     @admin.display(boolean=True, ordering="end_date", description=_("active"))
     def is_active(self):

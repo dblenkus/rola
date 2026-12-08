@@ -698,6 +698,14 @@ export interface components {
             club_required?: boolean;
             school_visible?: boolean;
             school_required?: boolean;
+            /** @description The largest photograph file, in bytes. Empty for the upload's hard limit. */
+            max_file_size?: number | null;
+            /** @description The shortest long edge of a photograph, in pixels. Empty for no minimum. */
+            min_long_edge?: number | null;
+            /** @description The longest long edge of a photograph, in pixels. Empty for the upload's hard limit. */
+            max_long_edge?: number | null;
+            /** @description The shortest short edge of a photograph, in pixels. Empty for no minimum. */
+            min_short_edge?: number | null;
         };
         /**
          * @description Serialize an author's entries in a contest, without private details.
@@ -743,6 +751,14 @@ export interface components {
             club_required?: boolean;
             school_visible?: boolean;
             school_required?: boolean;
+            /** @description The largest photograph file, in bytes. Empty for the upload's hard limit. */
+            max_file_size?: number | null;
+            /** @description The shortest long edge of a photograph, in pixels. Empty for no minimum. */
+            min_long_edge?: number | null;
+            /** @description The longest long edge of a photograph, in pixels. Empty for the upload's hard limit. */
+            max_long_edge?: number | null;
+            /** @description The shortest short edge of a photograph, in pixels. Empty for no minimum. */
+            min_short_edge?: number | null;
         };
         /**
          * @description Serialize a contest's statistics.
@@ -1062,6 +1078,14 @@ export interface components {
             club_required?: boolean;
             school_visible?: boolean;
             school_required?: boolean;
+            /** @description The largest photograph file, in bytes. Empty for the upload's hard limit. */
+            max_file_size?: number | null;
+            /** @description The shortest long edge of a photograph, in pixels. Empty for no minimum. */
+            min_long_edge?: number | null;
+            /** @description The longest long edge of a photograph, in pixels. Empty for the upload's hard limit. */
+            max_long_edge?: number | null;
+            /** @description The shortest short edge of a photograph, in pixels. Empty for no minimum. */
+            min_short_edge?: number | null;
         };
         /** @description Represent the signed-in account and the roles it holds. */
         PatchedCurrentUserRequest: {

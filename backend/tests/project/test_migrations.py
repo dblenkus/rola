@@ -1,9 +1,12 @@
-"""Keep the fresh migration graph apart from the historical migration chains."""
+"""Keep the fresh migration graph apart from the historical chains, and check the data migrations."""
 
+import importlib
 import uuid
+from datetime import timedelta
 from io import StringIO
 
 import pytest
+from django.apps import apps
 from django.contrib.postgres.operations import CryptoExtension
 from django.core.management import call_command
 from django.db import connection
@@ -13,6 +16,7 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
 from rola.accounts.models import User
+from rola.contests.models import Contest
 
 SCHEMA_APPS = ["accounts", "contests", "entries", "payments", "judging"]
 
@@ -67,3 +71,30 @@ def test_rating_schema_installs_pgcrypto():
     migration = MigrationLoader(None).get_migration("judging", "0001_schema")
 
     assert any(isinstance(op, CryptoExtension) for op in migration.operations)
+
+
+def migration_module(app, name):
+    """Import a migration's module, whose name starts with a digit."""
+    return importlib.import_module(f"rola.{app}.migrations.{name}")
+
+
+@pytest.mark.django_db
+def test_existing_contests_keep_the_minimum_long_edge_they_showed():
+    now = timezone.now()
+    dates = {"start_date": now, "end_date": now + timedelta(days=1)}
+    unset = Contest.objects.create(title="Unset", **dates)
+    other = Contest.objects.create(title="Other", min_long_edge=1000, **dates)
+    module = migration_module("contests", "0004_contest_min_long_edge")
+
+    module.keep_the_former_minimum(apps, None)
+
+    assert set(Contest.objects.values_list("pk", "min_long_edge")) == {
+        (unset.pk, 2500),
+        (other.pk, 2500),
+    }
+    assert (
+        Contest.objects.filter(
+            max_file_size=None, max_long_edge=None, min_short_edge=None
+        ).count()
+        == 2
+    )

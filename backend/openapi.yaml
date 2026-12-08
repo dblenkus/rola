@@ -1227,6 +1227,34 @@ components:
           type: boolean
         school_required:
           type: boolean
+        max_file_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The largest photograph file, in bytes. Empty for the upload's
+            hard limit.
+        min_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest long edge of a photograph, in pixels. Empty for
+            no minimum.
+        max_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The longest long edge of a photograph, in pixels. Empty for
+            the upload's hard limit.
+        min_short_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest short edge of a photograph, in pixels. Empty for
+            no minimum.
       required:
       - created
       - end_date
@@ -1336,6 +1364,34 @@ components:
           type: boolean
         school_required:
           type: boolean
+        max_file_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The largest photograph file, in bytes. Empty for the upload's
+            hard limit.
+        min_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest long edge of a photograph, in pixels. Empty for
+            no minimum.
+        max_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The longest long edge of a photograph, in pixels. Empty for
+            the upload's hard limit.
+        min_short_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest short edge of a photograph, in pixels. Empty for
+            no minimum.
       required:
       - end_date
       - publish_date
@@ -1970,6 +2026,34 @@ components:
           type: boolean
         school_required:
           type: boolean
+        max_file_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The largest photograph file, in bytes. Empty for the upload's
+            hard limit.
+        min_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest long edge of a photograph, in pixels. Empty for
+            no minimum.
+        max_long_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The longest long edge of a photograph, in pixels. Empty for
+            the upload's hard limit.
+        min_short_edge:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+          nullable: true
+          description: The shortest short edge of a photograph, in pixels. Empty for
+            no minimum.
     PatchedCurrentUserRequest:
       type: object
       description: Represent the signed-in account and the roles it holds.

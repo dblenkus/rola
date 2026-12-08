@@ -77,15 +77,34 @@ CONTEST_PROPERTIES = [
     "school_required",
 ]
 
+#: The photograph limits, which only the contests that entrants read show.
+PHOTO_LIMITS = ["max_file_size", "min_long_edge", "max_long_edge", "min_short_edge"]
 
-@pytest.mark.parametrize("component", ["Contest", "JudgeContest"])
-def test_contests_show_only_the_listed_fields(components, component):
+
+@pytest.mark.parametrize(
+    ("component", "listed"),
+    [
+        ("Contest", CONTEST_PROPERTIES + PHOTO_LIMITS),
+        ("JudgeContest", CONTEST_PROPERTIES),
+    ],
+)
+def test_contests_show_only_the_listed_fields(components, component, listed):
     properties = components[component]["properties"]
 
-    assert list(properties) == CONTEST_PROPERTIES
+    assert list(properties) == listed
     for name in ("start_date", "end_date", "publish_date"):
         assert properties[name] == {"type": "string", "format": "date-time"}
     assert properties["header_image"]["readOnly"] is True
+
+
+@pytest.mark.parametrize("component", ["Contest", "ContestRequest"])
+@pytest.mark.parametrize("name", PHOTO_LIMITS)
+def test_photo_limits_are_nullable_positive_integers(components, component, name):
+    limit = components[component]["properties"][name]
+
+    assert limit["type"] == "integer"
+    assert limit["nullable"] is True
+    assert limit["minimum"] == 1
 
 
 def test_contests_write_their_themes_as_items(components):

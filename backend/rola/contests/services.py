@@ -24,7 +24,7 @@ from django.utils import timezone
 from rest_framework import exceptions
 
 from rola.accounts.models import Site, User
-from rola.contests.models import Contest, Organizer, Theme
+from rola.contests.models import Contest, Organizer, Theme, photo_limit_errors
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,14 @@ TEXT_FIELDS = frozenset({"title", "description", "notice_html", "confirmation_ht
 #: The dates, in the order that a contest reaches them.
 DATE_FIELDS = ("start_date", "end_date", "publish_date")
 
+#: The limits of the contest's photographs.
+PHOTO_LIMIT_FIELDS = (
+    "max_file_size",
+    "min_long_edge",
+    "max_long_edge",
+    "min_short_edge",
+)
+
 #: What the upload form asks of entrants, fixed once the contest starts.
 ENTRANT_FIELDS = frozenset(
     {
@@ -42,6 +50,7 @@ ENTRANT_FIELDS = frozenset(
         "club_required",
         "school_visible",
         "school_required",
+        *PHOTO_LIMIT_FIELDS,
     }
 )
 
@@ -73,12 +82,13 @@ def create_contest(
     The start date may be in the past, so that entries can open at once, for
     example at midnight of the current day. The end date must be in the
     future and after the start date, and the publish date no earlier than
-    the end date. A required club or school
-    must also be visible. The contest needs at least one theme, and its
-    themes name no id, since none is stored yet. The account becomes the
-    contest's creator, and also its organizer unless it is a superuser, who
-    manages every contest anyway. The themes belong to the contest's
-    creator.
+    the end date. A required club or school must also be visible. The
+    photograph limits stay within the upload's hard limits and in order, as
+    :func:`~rola.contests.models.photo_limit_errors` checks. The contest
+    needs at least one theme, and its themes name no id, since none is
+    stored yet. The account becomes the contest's creator, and also its
+    organizer unless it is a superuser, who manages every contest anyway.
+    The themes belong to the contest's creator.
 
     :param user: The organizer or superuser who creates the contest.
     :param site: The site of the contest, ``None`` for the main site. It is
@@ -100,6 +110,7 @@ def create_contest(
     if not errors:
         _check_order(values, set(DATE_FIELDS), errors)
     _check_visibility(values, errors)
+    _check_photo_limits(values, errors)
     item_errors = {
         index: {"id": [NEW_THEME_ID]}
         for index, theme in enumerate(themes)
@@ -147,8 +158,10 @@ def update_contest(
       into the past, which opens entries at once. A changed date must keep its order with the dates next to
       it: the start date before the end date, and the end date no later
       than the publish date.
-    * The entrant details change only until the contest starts, and a
-      required club or school must also be visible.
+    * The entrant details and the photograph limits change only until the
+      contest starts. A required club or school must also be visible, and
+      a changed photograph limit must keep all four within the upload's
+      hard limits and in order.
 
     ``themes``, when given, is the contest's whole list of themes: an item
     with an id changes the stored theme of that id, an item without one adds
@@ -198,6 +211,10 @@ def update_contest(
             _check_order(merged, changed.keys(), errors)
         if not errors:
             _check_visibility(merged, errors)
+            # Only a change checks them, so that a contest keeps its other
+            # values editable after a hard limit is lowered below its own.
+            if changed.keys() & set(PHOTO_LIMIT_FIELDS):
+                _check_photo_limits(merged, errors)
         theme_errors: dict[str, Any] = {}
         if themes is None:
             plan = _ThemePlan()
@@ -490,6 +507,21 @@ def _check_visibility(values: Mapping[str, Any], errors: Errors) -> None:
         _add(errors, "club_required", "A required club must also be visible.")
     if values.get("school_required") and not values.get("school_visible"):
         _add(errors, "school_required", "A required school must also be visible.")
+
+
+def _check_photo_limits(values: Mapping[str, Any], errors: Errors) -> None:
+    """Add an error for each photograph limit beyond a hard limit or out of order.
+
+    :param values: The photograph limits, among other fields; a missing or
+        ``None`` limit is unset.
+    :param errors: The errors to add to.
+    """
+    found = photo_limit_errors(
+        **{name: values.get(name) for name in PHOTO_LIMIT_FIELDS}
+    )
+    for name, messages in found.items():
+        for message in messages:
+            _add(errors, name, message)
 
 
 def _add(errors: Errors, name: str, message: str) -> None:

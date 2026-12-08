@@ -432,10 +432,25 @@ API changes
   activation, password-reset and existing-account emails, and the upload
   confirmation, link to the site they are about instead of always to
   ``ROLA_FRONTEND_URL``.
+* A contest has four photograph limits, each an integer of at least 1 or
+  ``null`` when unset: ``max_file_size`` in bytes, and ``min_long_edge``,
+  ``max_long_edge`` and ``min_short_edge`` in pixels. ``/api/v1/contests``
+  reads them, and ``POST`` and ``PATCH`` there write them until the contest
+  starts, as the entrant details; the judges' contests leave them out. An
+  unset maximum is the upload's hard limit, 5,242,880 bytes or 3,500 px,
+  which no limit may exceed, and neither minimum may exceed the maximum
+  long edge; a value that breaks either rule answers 400 under its field.
+  Existing contests get a minimum long edge of 2,500 px, which the
+  upload form asked for until now; new contests start without limits.
 
 Interface changes
 -----------------
 
+* Organizers set a contest's photograph limits, the largest file size, the
+  minimum and maximum long edge and the minimum short edge, each optional,
+  until the contest starts. The upload form shows the contest's limits and
+  refuses a photograph outside them before uploading it, instead of the
+  same limits for every contest.
 * The results page lists the contests whose results are published, the
   latest published first, each linking to its results. It used to say only
   to open the results from the contest, and nothing linked to them once a

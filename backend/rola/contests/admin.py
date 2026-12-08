@@ -116,6 +116,17 @@ class ContestAdmin(admin.ModelAdmin):
             },
         ),
         (
+            "Photographs",
+            {
+                "fields": (
+                    "max_file_size",
+                    "min_long_edge",
+                    "max_long_edge",
+                    "min_short_edge",
+                )
+            },
+        ),
+        (
             "Details",
             {
                 "fields": (

@@ -136,6 +136,36 @@ def test_contest_change_form_saves_a_visible_or_optional_field(
     assert getattr(contest, f"{field}_required") is required
 
 
+def test_contest_change_form_sets_the_photograph_limits(world):
+    contest = world.contest
+    browser = admin_browser(world)
+    url = change_url(contest)
+    limits = ("max_file_size", "min_long_edge", "max_long_edge", "min_short_edge")
+    assert set(limits) <= set(browser.get(url).context["adminform"].form.fields)
+
+    response = browser.post(url, {**change_form_data(world), "min_long_edge": "2500"})
+
+    assert response.status_code == 302
+    stored = Contest.objects.values(*limits).get(pk=contest.pk)
+    assert stored == {**dict.fromkeys(limits), "min_long_edge": 2500}
+
+
+def test_contest_change_form_refuses_a_limit_above_the_hard_limit(world):
+    contest = world.contest
+    before = contest.modified
+
+    response = admin_browser(world).post(
+        change_url(contest), {**change_form_data(world), "max_long_edge": "3501"}
+    )
+
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors == {
+        "max_long_edge": ["The maximum long edge can be at most 3,500 px."]
+    }
+    contest.refresh_from_db()
+    assert contest.modified == before
+
+
 def test_contest_change_form_saves_an_empty_notice_and_confirmation(world):
     contest = world.contest
     data = {**change_form_data(world), "notice_html": "", "confirmation_html": ""}
