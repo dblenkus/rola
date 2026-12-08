@@ -16,6 +16,7 @@ from rola.entries.photos import (
     create_thumbnail,
     generate_file_filename,
     generate_thumb_filename,
+    image_size,
     strip_metadata,
     validate_image,
 )
@@ -131,8 +132,21 @@ class File(BaseModel):
     #: thumbnail of uploaded file
     thumbnail = models.ImageField(upload_to=generate_thumb_filename)
 
+    # The stored photograph's measures, which a contest's limits are checked
+    # against when the photograph is entered. Photographs attached before
+    # they were recorded have none, and are never checked again.
+
+    #: size of the stored photograph, in bytes
+    size = models.PositiveIntegerField(null=True, editable=False)
+
+    #: width of the stored photograph's pixels, before its EXIF orientation
+    width = models.PositiveIntegerField(null=True, editable=False)
+
+    #: height of the stored photograph's pixels, before its EXIF orientation
+    height = models.PositiveIntegerField(null=True, editable=False)
+
     def save(self, *args, **kwargs):
-        """Strip the photograph's metadata, add its thumbnail and save object.
+        """Strip the photograph's metadata, measure it, add its thumbnail and save.
 
         :raises ValueError: On create, if the photograph is not a well-formed
             JPEG file, which ``validate_image`` refuses.
@@ -142,6 +156,8 @@ class File(BaseModel):
             # from the stored photograph.
             with self.file.open("rb") as upload:
                 photograph = strip_metadata(upload.read())
+            self.size = len(photograph)
+            self.width, self.height = image_size(photograph)
             self.file = ContentFile(photograph, name=self.file.name)
             self.thumbnail = create_thumbnail(self.file)
 

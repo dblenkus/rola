@@ -97,7 +97,7 @@ def enter_submissions(
         new_photos[item["theme"]] += len(item["files"])
     for theme, count in new_photos.items():
         limit_photos(author, theme, count)
-    lock_files(user, [file.pk for file in files])
+    check_photo_limits(contest, lock_files(user, [file.pk for file in files]))
 
     submissions = []
     for item in items:
@@ -212,7 +212,9 @@ def edit_entries(
     for theme, count in photos.items():
         if count > theme.max_photos:
             _refuse_too_many_photos(theme)
-    lock_files(user, file_ids, holders=entered.keys())
+    locked = lock_files(user, file_ids, holders=entered.keys())
+    # The entry's own photographs met the limits when they were entered.
+    check_photo_limits(contest, [file for file in locked if file.submission_id is None])
     held = list(
         File.objects.select_for_update()
         .filter(submission__in=entered.keys())
@@ -328,6 +330,60 @@ def _refuse_too_many_photos(theme: Theme) -> NoReturn:
             ]
         }
     )
+
+
+def check_photo_limits(contest: Contest, files: Iterable[File]) -> None:
+    """Refuse photographs that break the contest's photograph limits.
+
+    The limits are :meth:`~rola.contests.models.Contest.photo_limits`: the
+    file size, the long edge and the short edge. Rotation by the EXIF
+    orientation swaps the width and the height but not the edges, so the
+    stored dimensions serve. Every photograph's every broken limit is
+    reported.
+
+    :param contest: The contest that the photographs are entered in.
+    :param files: The photographs to enter, with their recorded measures.
+    :raises ValidationError: If a photograph breaks a limit, with a message
+        for each broken limit under ``files``.
+    :raises ValueError: If a photograph has no recorded measures, which only
+        a photograph entered before they were recorded lacks.
+    """
+    limits = contest.photo_limits()
+    problems = []
+    for file in files:
+        if file.size is None or file.width is None or file.height is None:
+            raise ValueError(f"File {file.pk} has no recorded size and dimensions.")
+        long_edge = max(file.width, file.height)
+        short_edge = min(file.width, file.height)
+        name = f"Photograph {file.pk}"
+        if file.size > limits.max_file_size:
+            problems.append(
+                f"{name} is {_megabytes(file.size)} ({file.size:,} bytes); this "
+                f"contest accepts at most {_megabytes(limits.max_file_size)} "
+                f"({limits.max_file_size:,} bytes)."
+            )
+        if limits.min_long_edge is not None and long_edge < limits.min_long_edge:
+            problems.append(
+                f"{name} has a long edge of {long_edge:,} px; this contest needs "
+                f"at least {limits.min_long_edge:,} px."
+            )
+        if long_edge > limits.max_long_edge:
+            problems.append(
+                f"{name} has a long edge of {long_edge:,} px; this contest accepts "
+                f"at most {limits.max_long_edge:,} px."
+            )
+        if limits.min_short_edge is not None and short_edge < limits.min_short_edge:
+            problems.append(
+                f"{name} has a short edge of {short_edge:,} px; this contest needs "
+                f"at least {limits.min_short_edge:,} px."
+            )
+    if problems:
+        raise exceptions.ValidationError({"files": problems})
+
+
+def _megabytes(size: int) -> str:
+    """Return a size in bytes as megabytes of 1,048,576 bytes, to one decimal."""
+    return f"{size / 1024**2:.1f} MB"
 
 
 def lock_files(

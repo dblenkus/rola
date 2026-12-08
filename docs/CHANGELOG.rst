@@ -442,6 +442,13 @@ API changes
   long edge; a value that breaks either rule answers 400 under its field.
   Existing contests get a minimum long edge of 2,500 px, which the
   upload form asked for until now; new contests start without limits.
+* ``POST /api/v1/submission-sets`` and ``PUT /api/v1/submission-sets/{id}``
+  answer 400 under ``files`` when a photograph that the request newly
+  enters breaks one of the contest's limits, with one message per broken
+  limit that names the photograph's id, its measure and the limit, such as
+  "Photograph 12 has a long edge of 2,000 px; this contest needs at least
+  2,500 px.". The photographs that an entry already holds are not checked
+  again. ``POST /api/v1/files`` still checks only the hard limits.
 
 Interface changes
 -----------------

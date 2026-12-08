@@ -17,6 +17,8 @@ from django.utils import timezone
 
 from rola.accounts.models import User
 from rola.contests.models import Contest
+from rola.entries.models import File
+from tests.factories import photo, submitted
 
 SCHEMA_APPS = ["accounts", "contests", "entries", "payments", "judging"]
 
@@ -73,6 +75,12 @@ def test_rating_schema_installs_pgcrypto():
     assert any(isinstance(op, CryptoExtension) for op in migration.operations)
 
 
+def measures():
+    """Return each stored photograph's recorded measures by its id."""
+    rows = File.objects.values("pk", "size", "width", "height")
+    return {row["pk"]: row for row in rows}
+
+
 def migration_module(app, name):
     """Import a migration's module, whose name starts with a digit."""
     return importlib.import_module(f"rola.{app}.migrations.{name}")
@@ -98,3 +106,25 @@ def test_existing_contests_keep_the_minimum_long_edge_they_showed():
         ).count()
         == 2
     )
+
+
+@pytest.mark.django_db
+def test_unattached_photographs_get_their_measures_recorded(world):
+    unattached = photo(world.owner, size=(640, 480))
+    attached = photo(world.owner, size=(640, 480))
+    submitted(world).files.add(attached)
+    measured = measures()
+    File.objects.update(size=None, width=None, height=None)
+    module = migration_module("entries", "0003_record_unattached_file_measures")
+
+    module.record_unattached_measures(apps, None)
+
+    after = measures()
+    assert after[unattached.pk] == measured[unattached.pk]
+    assert after[unattached.pk]["width"] == 640
+    assert after[attached.pk] == {
+        "pk": attached.pk,
+        "size": None,
+        "width": None,
+        "height": None,
+    }
