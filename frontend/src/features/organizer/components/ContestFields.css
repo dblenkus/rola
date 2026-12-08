@@ -1,10 +1,11 @@
 /*
  * A contest's sections, each under a section head, with the fields as wide
  * as their section, so a head's rule and its widest field end together.
- * Phones stack everything. Between the breakpoints the dates and the
- * entrant details sit side by side as far as they fit. Wide screens put the
- * basics beside the dates, the entrant details across both under them, and
- * those details in three columns. The DOM is the same at every width.
+ * Phones stack everything. Between the breakpoints the dates, the entrant
+ * details and the photograph limits sit side by side as far as they fit.
+ * Wide screens put the basics beside the dates, the entrant details and the
+ * photograph limits across both under them, the details in three columns
+ * and the limits in four. The DOM is the same at every width.
  */
 .organizer-fields {
   display: grid;
@@ -57,6 +58,16 @@
   }
 }
 
+/* compact and wide: the photograph limits side by side as far as they fit. */
+@media (width >= 40rem) {
+  .organizer-fields__section--photos .organizer-fields__fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+}
+
 /* compact: the dates side by side as far as they fit. */
 @media (width >= 40rem) and (width < 64rem) {
   .organizer-fields__section--dates .organizer-fields__fields {
@@ -73,8 +84,14 @@
     column-gap: var(--space-8);
   }
 
-  .organizer-fields__section--entrants {
+  .organizer-fields__section--entrants,
+  .organizer-fields__section--photos {
     grid-column: 1 / -1;
+  }
+
+  .organizer-fields__section--photos .organizer-fields__fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--space-8);
   }
 
   .organizer-fields__choices {

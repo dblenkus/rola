@@ -170,7 +170,7 @@ describe('new contest', () => {
     expect(stepHeading()).toHaveTextContent('Details');
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Basics', 'Dates', 'Entrant details']);
+    ).toEqual(['Basics', 'Dates', 'Entrant details', 'Photographs']);
     expect(
       screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument();
@@ -495,6 +495,10 @@ describe('new contest', () => {
         club_required: true,
         school_visible: true,
         school_required: false,
+        max_file_size: null,
+        min_long_edge: null,
+        max_long_edge: null,
+        min_short_edge: null,
         themes: [
           { title: 'Nature', max_photos: 1, is_series: false },
           { title: 'Portraits', max_photos: 4, is_series: true },
@@ -556,6 +560,52 @@ describe('new contest', () => {
     expect(posts(adapter)).toMatchObject([
       { start_date: opened.toISOString() },
     ]);
+  });
+
+  it('sends the photograph limits entered, the size in bytes', async () => {
+    const adapter = serveApi({
+      'POST /contests': () => withStatus(201, { ...contest, id: 9 }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Largest file size (MB)' }),
+      '2.5',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum short edge (px)' }),
+      '1800',
+    );
+    await reachReview(user);
+    await create(user);
+    expect(
+      await screen.findByText('At /organizer/contests/9'),
+    ).toBeInTheDocument();
+    expect(posts(adapter)).toMatchObject([
+      {
+        max_file_size: 2_621_440,
+        min_long_edge: null,
+        max_long_edge: null,
+        min_short_edge: 1800,
+      },
+    ]);
+  });
+
+  it('refuses photograph limits beyond the hard limits on the details step', async () => {
+    serveApi({});
+    renderPage();
+    const user = userEvent.setup();
+    await fillInDetails(user);
+    const maxLong = screen.getByRole('textbox', {
+      name: 'Maximum long edge (px)',
+    });
+    await user.type(maxLong, '4000');
+    await next(user);
+
+    expect(maxLong).toHaveAccessibleDescription(
+      expect.stringContaining('The maximum long edge can be at most 3500 px.'),
+    );
+    expect(stepHeading()).toHaveTextContent('Details');
   });
 
   it("shows the server's refusals on the first step that has one", async () => {

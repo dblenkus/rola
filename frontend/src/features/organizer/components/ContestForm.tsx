@@ -13,6 +13,7 @@ import {
   contestDraftFields,
   editableContestFields,
   keepLaterChanges,
+  photoLimitFigures,
   validateContestChanges,
   type ContestDraft,
   type ContestDraftErrors,
@@ -47,6 +48,12 @@ function contestChanges(
       }
       case 'title':
       case 'description':
+        changes[field] = draft[field];
+        break;
+      case 'max_file_size':
+      case 'min_long_edge':
+      case 'max_long_edge':
+      case 'min_short_edge':
         changes[field] = draft[field];
         break;
       default:
@@ -125,7 +132,7 @@ export default function ContestForm({
 
   const fieldError = (field: ContestDraftField): string | null => {
     const key = clientErrors[field];
-    if (key !== undefined) return t(key);
+    if (key !== undefined) return t(key, photoLimitFigures(draft));
     return serverErrors[field]?.join(' ') ?? null;
   };
 

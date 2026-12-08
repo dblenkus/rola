@@ -1,9 +1,11 @@
 import type { Contest } from '../../shared/api/types';
 import { parseApiDate } from '../../shared/utils/formatDate';
+import { maxFileMegabytes, maxLongEdge, megabyte } from '../upload';
 import type { Stage } from './stage';
 
 // A contest as its form holds it: the dates are null until the organizer
-// gives a complete moment.
+// gives a complete moment, and a photograph limit is null while it is
+// unset. The file size is in bytes, the edges in pixels.
 export interface ContestDraft {
   title: string;
   description: string;
@@ -15,6 +17,10 @@ export interface ContestDraft {
   club_required: boolean;
   school_visible: boolean;
   school_required: boolean;
+  max_file_size: number | null;
+  min_long_edge: number | null;
+  max_long_edge: number | null;
+  min_short_edge: number | null;
 }
 
 export type ContestDraftField = keyof ContestDraft;
@@ -31,6 +37,10 @@ export const emptyContestDraft: ContestDraft = {
   club_required: false,
   school_visible: false,
   school_required: false,
+  max_file_size: null,
+  min_long_edge: null,
+  max_long_edge: null,
+  min_short_edge: null,
 };
 
 // The translation key of each field's problem.
@@ -49,16 +59,28 @@ export const entrantFields = [
   'school_required',
 ] as const;
 
+// The limits a photograph for the contest must meet.
+export const photoLimitFields = [
+  'max_file_size',
+  'min_long_edge',
+  'max_long_edge',
+  'min_short_edge',
+] as const;
+
+export type PhotoLimitField = (typeof photoLimitFields)[number];
+
 export const contestDraftFields: readonly ContestDraftField[] = [
   'title',
   'description',
   ...dateFields,
   ...entrantFields,
+  ...photoLimitFields,
 ];
 
 // The fields that may change in each stage, by the server's update_contest
 // (rola/contests/services.py): the title and the description always, a date
-// until it is reached, and the entrant details until the contest starts.
+// until it is reached, and the entrant details and photograph limits until
+// the contest starts.
 // So no change can move a contest back to an earlier stage.
 const editableByStage: Record<Stage, readonly ContestDraftField[]> = {
   upcoming: contestDraftFields,
@@ -83,6 +105,15 @@ function storedFlag(contest: Contest, field: (typeof entrantFields)[number]) {
   return value;
 }
 
+function storedLimit(contest: Contest, field: PhotoLimitField) {
+  const value = contest[field];
+  // The API always sends the limits, null while one is unset.
+  if (value === undefined) {
+    throw new Error(`The contest ${contest.id} came without ${field}`);
+  }
+  return value;
+}
+
 // The form's draft of a stored contest. A contest without a description
 // has an empty one.
 export function contestDraft(contest: Contest): ContestDraft {
@@ -97,6 +128,10 @@ export function contestDraft(contest: Contest): ContestDraft {
     club_required: storedFlag(contest, 'club_required'),
     school_visible: storedFlag(contest, 'school_visible'),
     school_required: storedFlag(contest, 'school_required'),
+    max_file_size: storedLimit(contest, 'max_file_size'),
+    min_long_edge: storedLimit(contest, 'min_long_edge'),
+    max_long_edge: storedLimit(contest, 'max_long_edge'),
+    min_short_edge: storedLimit(contest, 'min_short_edge'),
   };
 }
 
@@ -155,12 +190,50 @@ function checkVisibility(draft: ContestDraft, errors: ContestDraftErrors) {
   }
 }
 
+// The longest long edge that a photograph for the contest may have: its own
+// maximum, or the hard limit while it sets none.
+function longestEdge(draft: ContestDraft): number {
+  return draft.max_long_edge ?? maxLongEdge;
+}
+
+// The figures that the photograph limits' errors name: the hard limits, the
+// size in MB, and the longest long edge the draft allows.
+export function photoLimitFigures(draft: ContestDraft) {
+  return {
+    size: maxFileMegabytes,
+    maxEdge: maxLongEdge,
+    longestEdge: longestEdge(draft),
+  };
+}
+
+// The photograph limits by the server's photo_limit_errors
+// (rola/contests/models.py): a maximum within the upload's hard limit, and a
+// minimum no larger than the longest long edge.
+function checkPhotoLimits(draft: ContestDraft, errors: ContestDraftErrors) {
+  if (
+    draft.max_file_size !== null &&
+    draft.max_file_size > maxFileMegabytes * megabyte
+  ) {
+    errors.max_file_size = 'organizer_error_max_file_size';
+  }
+  if (draft.max_long_edge !== null && draft.max_long_edge > maxLongEdge) {
+    errors.max_long_edge = 'organizer_error_max_long_edge';
+  }
+  const longest = longestEdge(draft);
+  if (draft.min_long_edge !== null && draft.min_long_edge > longest) {
+    errors.min_long_edge = 'organizer_error_min_long_edge';
+  }
+  if (draft.min_short_edge !== null && draft.min_short_edge > longest) {
+    errors.min_short_edge = 'organizer_error_min_short_edge';
+  }
+}
+
 // Checks a new contest by the rules that the server's create_contest
 // (rola/contests/services.py) applies, so the form can name the problem in
 // the interface's language before it sends anything: the end in the future
 // (the start may have passed, so that entries open at once), the end after
-// the start, the results no earlier than the end, and a required club or
-// school also asked for. As on the server, the order of the dates is checked
+// the start, the results no earlier than the end, a required club or school
+// also asked for, and the photograph limits. As on the server, the order of the dates is checked
 // only once the end is in the future. Returns no entries for a contest the
 // server accepts by these rules.
 export function validateContestDraft(
@@ -190,6 +263,7 @@ export function validateContestDraft(
     }
   }
   checkVisibility(draft, errors);
+  checkPhotoLimits(draft, errors);
   return errors;
 }
 
@@ -201,8 +275,10 @@ export function validateContestDraft(
 // stay in order, the start before the end and the end no later than the
 // results, which is checked once the changed dates pass their own check;
 // the error goes to the date that changed, or to the later one when both
-// did, as on the server. Which fields the stage leaves open is not checked
-// here: the form does not let the others change.
+// did, as on the server. The photograph limits are checked when any of them
+// changed, as on the server, so a contest whose limits a lowered hard limit
+// has overtaken keeps its other values editable. Which fields the stage
+// leaves open is not checked here: the form does not let the others change.
 export function validateContestChanges(
   stored: ContestDraft,
   draft: ContestDraft,
@@ -241,5 +317,8 @@ export function validateContestChanges(
     }
   }
   checkVisibility(draft, errors);
+  if (photoLimitFields.some((field) => changed.has(field))) {
+    checkPhotoLimits(draft, errors);
+  }
   return errors;
 }

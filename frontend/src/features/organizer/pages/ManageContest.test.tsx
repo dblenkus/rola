@@ -170,7 +170,7 @@ describe('manage contest', () => {
     );
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['Basics', 'Dates', 'Entrant details']);
+    ).toEqual(['Basics', 'Dates', 'Entrant details', 'Photographs']);
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
       'Spring photographs',
     );
@@ -747,5 +747,232 @@ describe('manage contest', () => {
       name: 'Edit: Spring photographs!',
     });
     expect(leaveAsks()).toBe(false);
+  });
+});
+
+describe('photograph limits', () => {
+  const field = (name: string) => screen.getByRole('textbox', { name });
+  const size = () => field('Largest file size (MB)');
+  const minLong = () => field('Minimum long edge (px)');
+  const maxLong = () => field('Maximum long edge (px)');
+  const minShort = () => field('Minimum short edge (px)');
+
+  async function retype(user: UserEvent, input: HTMLElement, text: string) {
+    await user.clear(input);
+    if (text) await user.type(input, text);
+    await user.tab();
+  }
+
+  it('shows the stored limits, the size in MB, and empty for unset', async () => {
+    serveContest({
+      ...contests.upcoming,
+      max_file_size: 2_621_440,
+      min_long_edge: 2500,
+      max_long_edge: null,
+      min_short_edge: null,
+    });
+    renderPage();
+    await loaded();
+    expect(size()).toHaveValue('2.5');
+    expect(minLong()).toHaveValue('2,500');
+    expect(maxLong()).toHaveValue('');
+    expect(minShort()).toHaveValue('');
+    expect(size()).toHaveAccessibleDescription(
+      'Leave empty for the most allowed, 5 MB.',
+    );
+    expect(maxLong()).toHaveAccessibleDescription(
+      'Leave empty for the most allowed, 3500 px.',
+    );
+    expect(minShort()).toHaveAccessibleDescription(
+      'Leave empty for no minimum.',
+    );
+  });
+
+  it('sends the size in bytes, the edges in pixels, and null for a cleared limit', async () => {
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => ({
+        ...contests.upcoming,
+        ...(JSON.parse(String(config.data)) as Partial<Contest>),
+      }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, size(), '2.3');
+    await retype(user, minLong(), '');
+    await retype(user, maxLong(), '3000');
+    await retype(user, minShort(), '1800');
+    await save(user);
+
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        {
+          max_file_size: 2_411_725,
+          min_long_edge: null,
+          max_long_edge: 3000,
+          min_short_edge: 1800,
+        },
+      ]),
+    );
+    // The stored bytes read back as the figure entered, and as no change.
+    expect(size()).toHaveValue('2.3');
+    expect(minLong()).toHaveValue('');
+    expect(maxLong()).toHaveValue('3,000');
+    expect(minShort()).toHaveValue('1,800');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute(
+        'inert',
+      ),
+    );
+    await save(user);
+    expect(patches(adapter)).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Nothing has changed, so there is nothing to save.',
+    );
+  });
+
+  it('keeps a stored size of no whole tenth of a MB unless it is retyped', async () => {
+    const adapter = serveContest(
+      { ...contests.upcoming, max_file_size: 2_000_000 },
+      {
+        'PATCH /contests/4': (config) => ({
+          ...contests.upcoming,
+          max_file_size: 2_000_000,
+          ...(JSON.parse(String(config.data)) as Partial<Contest>),
+        }),
+      },
+    );
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    expect(size()).toHaveValue('1.9');
+    // Visiting the field and typing the figure it shows changes nothing.
+    await retype(user, size(), '1.9');
+    await retype(user, minShort(), '1000');
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([{ min_short_edge: 1000 }]),
+    );
+
+    await retype(user, size(), '2');
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { min_short_edge: 1000 },
+        { max_file_size: 2_097_152 },
+      ]),
+    );
+  });
+
+  it('refuses limits beyond the hard limits before it sends them', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, size(), '5.1');
+    await retype(user, maxLong(), '3600');
+    await save(user);
+
+    expect(size()).toHaveAccessibleDescription(
+      expect.stringContaining('The largest file size can be at most 5 MB.'),
+    );
+    expect(maxLong()).toHaveAccessibleDescription(
+      expect.stringContaining('The maximum long edge can be at most 3500 px.'),
+    );
+    expect(size()).toHaveAttribute('aria-invalid', 'true');
+    expect(patches(adapter)).toEqual([]);
+  });
+
+  it('accepts the hard limits themselves', async () => {
+    const adapter = serveContest(contests.upcoming, {
+      'PATCH /contests/4': () => contests.upcoming,
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, size(), '5');
+    await retype(user, maxLong(), '3500');
+    await save(user);
+    await waitFor(() =>
+      expect(patches(adapter)).toEqual([
+        { max_file_size: 5_242_880, max_long_edge: 3500 },
+      ]),
+    );
+  });
+
+  it('refuses a minimum above the longest long edge', async () => {
+    const adapter = serveContest(contests.upcoming);
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, minLong(), '3000');
+    await retype(user, maxLong(), '2800');
+    await retype(user, minShort(), '2900');
+    await save(user);
+
+    expect(minLong()).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'The minimum long edge cannot be above the maximum long edge, 2800 px.',
+      ),
+    );
+    expect(minShort()).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'The minimum short edge cannot be above the maximum long edge, 2800 px.',
+      ),
+    );
+    expect(patches(adapter)).toEqual([]);
+
+    // Unset, the maximum is the hard limit.
+    await retype(user, maxLong(), '');
+    await retype(user, minLong(), '3600');
+    await retype(user, minShort(), '3000');
+    await save(user);
+    expect(minLong()).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'The minimum long edge cannot be above the maximum long edge, 3500 px.',
+      ),
+    );
+    expect(minShort()).not.toHaveAttribute('aria-invalid');
+    expect(patches(adapter)).toEqual([]);
+  });
+
+  it('keeps the limits once the contest has started', async () => {
+    serveContest({ ...contests.open, max_file_size: 2_621_440 });
+    renderPage();
+    await loaded();
+    const photos = screen.getByRole('region', { name: 'Photographs' });
+    expect(photos).toHaveTextContent(
+      'The contest has started, so its photograph limits can no longer change.',
+    );
+    for (const input of [size(), minLong(), maxLong(), minShort()]) {
+      expect(input).toHaveAttribute('readonly');
+    }
+    expect(size()).toHaveValue('2.5');
+  });
+
+  it("shows the server's refusal at the limit's field", async () => {
+    serveContest(contests.upcoming, {
+      'PATCH /contests/4': (config) => {
+        throw httpError(config, 400, {
+          min_short_edge: [
+            'The minimum short edge cannot be above the maximum long edge, 3,500 px.',
+          ],
+        });
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await loaded();
+    await retype(user, minShort(), '1800');
+    await save(user);
+
+    await waitFor(() =>
+      expect(minShort()).toHaveAccessibleDescription(
+        expect.stringContaining(
+          'The minimum short edge cannot be above the maximum long edge, 3,500 px.',
+        ),
+      ),
+    );
+    expect(minShort()).toHaveAttribute('aria-invalid', 'true');
   });
 });

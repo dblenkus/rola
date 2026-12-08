@@ -6,6 +6,7 @@ import {
   contestDraft,
   editableContestFields,
   keepLaterChanges,
+  photoLimitFigures,
   validateContestChanges,
   validateContestDraft,
   type ContestDraft,
@@ -24,6 +25,10 @@ const draft: ContestDraft = {
   club_required: false,
   school_visible: false,
   school_required: false,
+  max_file_size: null,
+  min_long_edge: null,
+  max_long_edge: null,
+  min_short_edge: null,
 };
 
 describe('validateContestDraft', () => {
@@ -146,11 +151,24 @@ describe('editableContestFields', () => {
     'school_visible',
     'school_required',
   ];
+  const photoLimits = [
+    'max_file_size',
+    'min_long_edge',
+    'max_long_edge',
+    'min_short_edge',
+  ];
 
   it.each([
     [
       'upcoming',
-      [...texts, 'start_date', 'end_date', 'publish_date', ...entrants],
+      [
+        ...texts,
+        'start_date',
+        'end_date',
+        'publish_date',
+        ...entrants,
+        ...photoLimits,
+      ],
     ],
     ['open', [...texts, 'end_date', 'publish_date']],
     ['judging', [...texts, 'publish_date']],
@@ -175,6 +193,8 @@ describe('contestDraft', () => {
       publish_date: '2031-03-15T10:00:00Z',
       club_visible: true,
       club_required: true,
+      max_file_size: 2_621_440,
+      min_short_edge: 1200,
     };
     expect(contestDraft(stored)).toEqual({
       title: contest.title,
@@ -187,7 +207,17 @@ describe('contestDraft', () => {
       club_required: true,
       school_visible: false,
       school_required: false,
+      max_file_size: 2_621_440,
+      min_long_edge: 2500,
+      max_long_edge: null,
+      min_short_edge: 1200,
     });
+  });
+
+  it('refuses a contest without its photograph limits', () => {
+    const partial: Contest = { ...contest };
+    delete partial.max_long_edge;
+    expect(() => contestDraft(partial)).toThrow(/max_long_edge/);
   });
 
   it('refuses a contest without its entrant details', () => {
@@ -208,8 +238,9 @@ describe('changedContestFields', () => {
         start_date: new Date('2031-02-01T08:00:00Z'),
         publish_date: new Date('2031-03-15T10:01:00Z'),
         school_visible: true,
+        min_short_edge: 1200,
       }),
-    ).toEqual(['title', 'publish_date', 'school_visible']);
+    ).toEqual(['title', 'publish_date', 'school_visible', 'min_short_edge']);
   });
 });
 
@@ -371,6 +402,107 @@ describe('validateContestChanges', () => {
     ).toEqual({
       club_required: 'organizer_error_club_hidden',
       school_required: 'organizer_error_school_hidden',
+    });
+  });
+});
+
+describe('photograph limits', () => {
+  const limits = (changes: Partial<ContestDraft>) => ({ ...draft, ...changes });
+
+  it('accepts unset limits and limits within the hard limits', () => {
+    expect(validateContestDraft(draft, now)).toEqual({});
+    expect(
+      validateContestDraft(
+        limits({
+          max_file_size: 5_242_880,
+          min_long_edge: 3500,
+          max_long_edge: 3500,
+          min_short_edge: 3500,
+        }),
+        now,
+      ),
+    ).toEqual({});
+  });
+
+  it('refuses a maximum beyond the hard limit', () => {
+    expect(
+      validateContestDraft(
+        limits({ max_file_size: 5_242_881, max_long_edge: 3501 }),
+        now,
+      ),
+    ).toEqual({
+      max_file_size: 'organizer_error_max_file_size',
+      max_long_edge: 'organizer_error_max_long_edge',
+    });
+  });
+
+  it("accepts a minimum equal to the contest's maximum long edge", () => {
+    expect(
+      validateContestDraft(
+        limits({
+          min_long_edge: 2000,
+          max_long_edge: 2000,
+          min_short_edge: 2000,
+        }),
+        now,
+      ),
+    ).toEqual({});
+  });
+
+  it("refuses a minimum above the contest's maximum long edge", () => {
+    expect(
+      validateContestDraft(
+        limits({
+          min_long_edge: 2001,
+          max_long_edge: 2000,
+          min_short_edge: 2001,
+        }),
+        now,
+      ),
+    ).toEqual({
+      min_long_edge: 'organizer_error_min_long_edge',
+      min_short_edge: 'organizer_error_min_short_edge',
+    });
+  });
+
+  it('refuses a minimum above the hard limit while no maximum is set', () => {
+    expect(
+      validateContestDraft(
+        limits({ min_long_edge: 3501, min_short_edge: 3501 }),
+        now,
+      ),
+    ).toEqual({
+      min_long_edge: 'organizer_error_min_long_edge',
+      min_short_edge: 'organizer_error_min_short_edge',
+    });
+  });
+
+  it('checks the limits of a change only when one of them changed', () => {
+    const openNow = new Date('2031-02-10T12:00:00Z');
+    // A hard limit lowered below the contest's own.
+    const stored = limits({ max_long_edge: 4000 });
+    expect(
+      validateContestChanges(stored, { ...stored, title: 'Renamed' }, openNow),
+    ).toEqual({});
+    expect(
+      validateContestChanges(
+        stored,
+        { ...stored, min_short_edge: 1000 },
+        openNow,
+      ),
+    ).toEqual({ max_long_edge: 'organizer_error_max_long_edge' });
+  });
+
+  it('names the hard limits and the longest long edge the draft allows', () => {
+    expect(photoLimitFigures(draft)).toEqual({
+      size: 5,
+      maxEdge: 3500,
+      longestEdge: 3500,
+    });
+    expect(photoLimitFigures(limits({ max_long_edge: 2800 }))).toEqual({
+      size: 5,
+      maxEdge: 3500,
+      longestEdge: 2800,
     });
   });
 });
