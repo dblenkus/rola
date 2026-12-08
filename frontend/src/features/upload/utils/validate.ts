@@ -3,9 +3,11 @@ import {
   ContestModel,
   ImageModel,
   ImageSize,
+  PhotoLimits,
   SubmissionModel,
   ThemeModel,
 } from '../models';
+import type { Contest } from '../../../shared/api/types';
 
 import i18next from 'i18next';
 
@@ -21,13 +23,24 @@ interface BaseObject {
   errors: BaseError;
 }
 
-// The limits a photograph must meet. The form's rules line shows the same
-// figures.
 export const fileType = 'image/jpeg';
-export const maxFileMegabytes = 5;
-export const minLongEdge = 2500;
-export const maxLongEdge = 3500;
 export const minSeriesImages = 2;
+
+// The hard limits of every upload, which no contest's own limits exceed.
+// They must match the backend settings ENTRIES_MAX_UPLOAD_SIZE and
+// ENTRIES_MAX_UPLOAD_RESOLUTION.
+export const megabyte = 1024 ** 2;
+export const maxFileMegabytes = 5;
+export const maxLongEdge = 3500;
+
+// The limits a photograph for the contest must meet: its own, and the hard
+// limits where it sets none. The form's rules line shows the same figures.
+export const photoLimits = (contest: Contest): PhotoLimits => ({
+  maxFileSize: contest.max_file_size ?? maxFileMegabytes * megabyte,
+  minLongEdge: contest.min_long_edge ?? null,
+  maxLongEdge: contest.max_long_edge ?? maxLongEdge,
+  minShortEdge: contest.min_short_edge ?? null,
+});
 
 const hasError = (obj: BaseObject | BaseObject[]): boolean => {
   if (Array.isArray(obj)) {
@@ -38,28 +51,41 @@ const hasError = (obj: BaseObject | BaseObject[]): boolean => {
 };
 
 // What is wrong with a file before it is decoded, or null.
-export const fileProblem = (file: File): string | null => {
+export const fileProblem = (file: File, limits: PhotoLimits): string | null => {
   if (file.type !== fileType) {
     return i18next.t('jpeg_required');
   }
-  if (file.size > maxFileMegabytes * 1024 ** 2) {
-    return i18next.t('image_too_large');
+  if (file.size > limits.maxFileSize) {
+    return i18next.t('image_too_large', {
+      size: limits.maxFileSize / megabyte,
+    });
   }
   return null;
 };
 
-// What is wrong with a decoded photograph's long edge, or null.
-export const sizeProblem = ({ width, height }: ImageSize): string | null => {
-  if (height < minLongEdge && width < minLongEdge) {
-    return i18next.t('long_edge_too_short');
+// What is wrong with a decoded photograph's edges, or null.
+export const sizeProblem = (
+  { width, height }: ImageSize,
+  limits: PhotoLimits,
+): string | null => {
+  const longEdge = Math.max(width, height);
+  const shortEdge = Math.min(width, height);
+  if (limits.minLongEdge !== null && longEdge < limits.minLongEdge) {
+    return i18next.t('long_edge_too_short', { minEdge: limits.minLongEdge });
   }
-  if (height > maxLongEdge || width > maxLongEdge) {
-    return i18next.t('long_edge_too_long');
+  if (longEdge > limits.maxLongEdge) {
+    return i18next.t('long_edge_too_long', { maxEdge: limits.maxLongEdge });
+  }
+  if (limits.minShortEdge !== null && shortEdge < limits.minShortEdge) {
+    return i18next.t('short_edge_too_short', { minEdge: limits.minShortEdge });
   }
   return null;
 };
 
-const validateImage = async (image: ImageModel): Promise<ImageModel> => {
+const validateImage = async (
+  image: ImageModel,
+  limits: PhotoLimits,
+): Promise<ImageModel> => {
   const constructResponse = (fileError: string | null): ImageModel => ({
     ...image,
     errors: { file: fileError, hasError: !!fileError },
@@ -69,7 +95,7 @@ const validateImage = async (image: ImageModel): Promise<ImageModel> => {
   // checked here.
   const { file } = image;
   if (file) {
-    const problem = fileProblem(file);
+    const problem = fileProblem(file, limits);
     if (problem) {
       return constructResponse(problem);
     }
@@ -81,7 +107,7 @@ const validateImage = async (image: ImageModel): Promise<ImageModel> => {
       return constructResponse(i18next.t('invalid_file'));
     }
 
-    return constructResponse(sizeProblem(img));
+    return constructResponse(sizeProblem(img, limits));
   }
 
   return constructResponse(null);
@@ -107,9 +133,12 @@ export const descriptionMissing = ({
 
 const validateSubmission = async (
   submission: SubmissionModel,
+  limits: PhotoLimits,
 ): Promise<SubmissionModel> => {
   const { title, description } = submission;
-  const images = await asyncMap(submission.images, validateImage);
+  const images = await asyncMap(submission.images, (image) =>
+    validateImage(image, limits),
+  );
 
   if ((title || description) && !anyImage(images) && images[0]) {
     images[0].errors.file = i18next.t('image_required');
@@ -134,8 +163,13 @@ const validateSubmission = async (
   return { meta: submission.meta, title, description, images, errors };
 };
 
-const validateTheme = async (theme: ThemeModel): Promise<ThemeModel> => {
-  const submissions = await asyncMap(theme.submissions, validateSubmission);
+const validateTheme = async (
+  theme: ThemeModel,
+  limits: PhotoLimits,
+): Promise<ThemeModel> => {
+  const submissions = await asyncMap(theme.submissions, (submission) =>
+    validateSubmission(submission, limits),
+  );
   const errors = { hasError: hasError(submissions) };
 
   return { meta: theme.meta, submissions, errors };
@@ -181,7 +215,9 @@ export default async (
   initial = false,
 ): Promise<ContestModel> => {
   const author = validateAuthor(contest.author, initial, contest);
-  const themes = await asyncMap(contest.themes, validateTheme);
+  const themes = await asyncMap(contest.themes, (theme) =>
+    validateTheme(theme, contest.meta.photoLimits),
+  );
   const missingImage =
     !initial &&
     !themes.some((theme) =>

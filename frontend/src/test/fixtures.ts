@@ -37,6 +37,12 @@ export const contest: Contest = {
   club_required: false,
   school_visible: false,
   school_required: false,
+  // The limits that existing contests were given: only the long edge's
+  // minimum, which the form used to apply to every contest.
+  max_file_size: null,
+  min_long_edge: 2500,
+  max_long_edge: null,
+  min_short_edge: null,
 };
 
 // The contest with its theme changed, as a series theme or a renamed one.

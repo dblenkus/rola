@@ -115,6 +115,16 @@ export interface ContestError {
   hasError: boolean;
 }
 
+// The limits a photograph for a contest must meet, the hard limits filled in
+// where the contest sets none. Sizes are in bytes, edges in pixels; a null
+// minimum is none.
+export interface PhotoLimits {
+  maxFileSize: number;
+  minLongEdge: number | null;
+  maxLongEdge: number;
+  minShortEdge: number | null;
+}
+
 export interface ContestMeta {
   title: string;
   description: string;
@@ -127,6 +137,7 @@ export interface ContestMeta {
   clubRequired: boolean;
   schoolVisible: boolean;
   schoolRequired: boolean;
+  photoLimits: PhotoLimits;
 }
 
 export interface ContestModel {

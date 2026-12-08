@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { ImageModel, SubmissionModel } from '../../models';
+import { ImageModel, PhotoLimits, SubmissionModel } from '../../models';
 import type { InputChange } from '../../../../shared/ui/TextField';
 import {
   descriptionMissing,
@@ -18,6 +18,7 @@ import TitleField from './TitleField';
 
 export interface SubmissionFieldProps {
   submission: SubmissionModel;
+  limits: PhotoLimits;
   // The slot of the submission's first photograph in its theme, from 1.
   firstSlot: number;
   handleSubmissionChange: (payload: InputChange) => void;
@@ -32,19 +33,17 @@ export interface SubmissionFieldProps {
 // Whether a photograph is selected, read, and within the limits validation
 // checks on upload, or already entered: the server accepted it. The cards
 // show their check mark only then.
-const imageAcceptable = ({
-  file,
-  size,
-  stored,
-  errors,
-}: ImageModel): boolean => {
+const imageAcceptable = (
+  { file, size, stored, errors }: ImageModel,
+  limits: PhotoLimits,
+): boolean => {
   if (errors.file !== null) return false;
   if (stored) return true;
   return (
     file !== undefined &&
     size !== undefined &&
-    fileProblem(file) === null &&
-    sizeProblem(size) === null
+    fileProblem(file, limits) === null &&
+    sizeProblem(size, limits) === null
   );
 };
 
@@ -54,6 +53,7 @@ const imageAcceptable = ({
 // brings its own grid.
 const SubmissionField: React.FC<SubmissionFieldProps> = ({
   submission,
+  limits,
   firstSlot,
   handleSubmissionChange,
   handleImageChange,
@@ -77,7 +77,8 @@ const SubmissionField: React.FC<SubmissionFieldProps> = ({
           image={image}
           slot={slot}
           complete={
-            imageAcceptable(image) && (isSeries ? seriesComplete : titled)
+            imageAcceptable(image, limits) &&
+            (isSeries ? seriesComplete : titled)
           }
           handleImageChange={(payload) => handleImageChange(id, payload)}
           handleFilesDrop={(files) => handleFilesDrop(id, files)}

@@ -152,6 +152,30 @@ describe('theme section', () => {
     expect(await within(theme).findByText('1 of 2 photos')).toBeInTheDocument();
   });
 
+  it("shows the contest's own limits and leaves out an unset minimum", async () => {
+    openForm({
+      ...contest,
+      max_file_size: 2_621_440,
+      min_long_edge: null,
+      max_long_edge: 3000,
+      min_short_edge: null,
+    });
+    expect(
+      await screen.findByText(
+        'JPEG · long edge up to 3000 px · max. 2.5 MB · up to 2 photos',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the short edge's minimum when the contest sets one", async () => {
+    openForm({ ...contest, min_short_edge: 1800 });
+    expect(
+      await screen.findByText(
+        'JPEG · long edge 2500–3500 px · short edge min. 1800 px · max. 5 MB · up to 2 photos',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('lists a series under one title and description', async () => {
     openForm({
       ...contest,
@@ -426,6 +450,32 @@ describe('photo card', () => {
       screen.getByText('Please fix errors before uploading.'),
     ).toBeInTheDocument();
   });
+});
+
+it("refuses a photograph outside the contest's own limits before uploading", async () => {
+  const user = userEvent.setup();
+  decodedSize = { width: 3000, height: 1600 };
+  openForm({ ...contest, min_long_edge: null, min_short_edge: 1800 });
+  const title = await screen.findByRole('textbox', {
+    name: 'Title of photo 01',
+  });
+  const [first] = screen.getAllByLabelText('Select photograph');
+  if (!first) {
+    throw new Error('The form has no photograph input');
+  }
+  await user.upload(first, photograph('narrow.jpg'));
+  await user.type(title, 'Narrow harbour');
+  await user.click(screen.getByRole('button', { name: 'Upload' }));
+
+  expect(
+    await within(row(0)).findByRole('button', {
+      name: 'Change',
+      description: 'Short edge should be at least 1800px.',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(row(0)).queryByRole('img', { name: 'OK' }),
+  ).not.toBeInTheDocument();
 });
 
 describe('adding several photographs', () => {
