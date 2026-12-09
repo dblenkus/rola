@@ -110,6 +110,7 @@ const ContestField: React.FC<ContestFieldProps> = ({
           <ThemeField
             key={theme.meta.id}
             theme={theme}
+            limits={contest.meta.photoLimits}
             handleSubmissionChange={(submission_id, payload) =>
               handleSubmissionChange(theme.meta.id, submission_id, payload)
             }

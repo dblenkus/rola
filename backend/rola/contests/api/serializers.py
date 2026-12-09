@@ -153,6 +153,10 @@ class ContestSerializer(BaseSerializer):
             "club_required",
             "school_visible",
             "school_required",
+            "max_file_size",
+            "min_long_edge",
+            "max_long_edge",
+            "min_short_edge",
         ]
         # The header image is uploaded in the Django admin for now.
         read_only_fields = BaseSerializer.Meta.read_only_fields + ["header_image"]

@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import AriaProviders from '../../../app/AriaProviders';
+import i18n from '../../../app/i18n/config';
 import { createAppStore } from '../../../app/store';
 import type {
   Contest,
@@ -546,7 +547,7 @@ describe('contest overview', () => {
       within(settings)
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(['Details', 'Themes', 'Texts']);
+    ).toEqual(['Details', 'Themes', 'Photographs', 'Texts']);
     expect(within(settings).queryByRole('button')).not.toBeInTheDocument();
     const details = within(settings).getByRole('region', { name: 'Details' });
     expect(
@@ -564,10 +565,49 @@ describe('contest overview', () => {
       'PortraitsUp to 3 photos · Series',
       'NightUp to 2 photos',
     ]);
+    const photos = within(settings).getByRole('region', {
+      name: 'Photographs',
+    });
+    expect(
+      within(photos)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['10 MB', '2500 px', '6000 px', 'None']);
     const texts = within(settings).getByRole('region', { name: 'Texts' });
     const [notice, confirmation] = within(texts).getAllByRole('definition');
     expect(notice?.querySelector('strong')).toHaveTextContent('open');
     expect(confirmation).toHaveTextContent('None');
+  });
+
+  it("shows the contest's own photograph limits in Slovenian", async () => {
+    serveOverview({
+      ...contests.open,
+      max_file_size: 2_621_440,
+      min_long_edge: null,
+      max_long_edge: 3000,
+      min_short_edge: 1800,
+    });
+    await i18n.changeLanguage('sl');
+    try {
+      renderPage();
+      const photos = await screen.findByRole('region', {
+        name: 'Fotografije',
+      });
+      const terms = within(photos)
+        .getAllByRole('term')
+        .map((term) => term.textContent);
+      const values = within(photos)
+        .getAllByRole('definition')
+        .map((value) => value.textContent);
+      expect(terms.map((term, index) => [term, values[index]])).toEqual([
+        ['Največja velikost datoteke', '2,5 MB'],
+        ['Najmanjša daljša stranica', 'Brez'],
+        ['Največja daljša stranica', '3000 px'],
+        ['Najmanjša krajša stranica', '1800 px'],
+      ]);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('says so when the account does not manage the contest', async () => {

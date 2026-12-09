@@ -170,7 +170,7 @@ describe('new contest', () => {
     expect(stepHeading()).toHaveTextContent('Details');
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Basics', 'Dates', 'Entrant details']);
+    ).toEqual(['Basics', 'Dates', 'Entrant details', 'Photographs']);
     expect(
       screen.queryByRole('button', { name: 'Back' }),
     ).not.toBeInTheDocument();
@@ -468,6 +468,22 @@ describe('new contest', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['NatureUp to 1 photo', 'PortraitsUp to 4 photos · Series']);
+    // Unset limits: the hard limits for the maxima, none for the minima.
+    const photos = screen.getByRole('region', { name: 'Photographs' });
+    const limitTerms = within(photos)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    const limitValues = within(photos)
+      .getAllByRole('definition')
+      .map((value) => value.textContent);
+    expect(limitTerms.map((term, index) => [term, limitValues[index]])).toEqual(
+      [
+        ['Largest file size', '10 MB'],
+        ['Minimum long edge', 'None'],
+        ['Maximum long edge', '6000 px'],
+        ['Minimum short edge', 'None'],
+      ],
+    );
     const texts = screen.getByRole('region', { name: 'Texts' });
     expect(
       within(texts)
@@ -495,6 +511,10 @@ describe('new contest', () => {
         club_required: true,
         school_visible: true,
         school_required: false,
+        max_file_size: null,
+        min_long_edge: null,
+        max_long_edge: null,
+        min_short_edge: null,
         themes: [
           { title: 'Nature', max_photos: 1, is_series: false },
           { title: 'Portraits', max_photos: 4, is_series: true },
@@ -532,6 +552,44 @@ describe('new contest', () => {
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
       'Spring photographs',
     );
+    await next(user);
+    await next(user);
+    await next(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Edit the photograph limits' }),
+    );
+    expect(stepHeading()).toHaveTextContent('Details');
+    expect(stepHeading()).toHaveFocus();
+  });
+
+  it('reviews the photograph limits entered', async () => {
+    serveApi({});
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Largest file size (MB)' }),
+      '2.5',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum long edge (px)' }),
+      '2000',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Maximum long edge (px)' }),
+      '3000',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum short edge (px)' }),
+      '1500',
+    );
+    await reachReview(user);
+
+    const photos = screen.getByRole('region', { name: 'Photographs' });
+    expect(
+      within(photos)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['2.5 MB', '2000 px', '3000 px', '1500 px']);
   });
 
   it('sends a start that has passed, so that entries open at once', async () => {
@@ -556,6 +614,52 @@ describe('new contest', () => {
     expect(posts(adapter)).toMatchObject([
       { start_date: opened.toISOString() },
     ]);
+  });
+
+  it('sends the photograph limits entered, the size in bytes', async () => {
+    const adapter = serveApi({
+      'POST /contests': () => withStatus(201, { ...contest, id: 9 }),
+    });
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Largest file size (MB)' }),
+      '2.5',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum short edge (px)' }),
+      '1800',
+    );
+    await reachReview(user);
+    await create(user);
+    expect(
+      await screen.findByText('At /organizer/contests/9'),
+    ).toBeInTheDocument();
+    expect(posts(adapter)).toMatchObject([
+      {
+        max_file_size: 2_621_440,
+        min_long_edge: null,
+        max_long_edge: null,
+        min_short_edge: 1800,
+      },
+    ]);
+  });
+
+  it('refuses photograph limits beyond the hard limits on the details step', async () => {
+    serveApi({});
+    renderPage();
+    const user = userEvent.setup();
+    await fillInDetails(user);
+    const maxLong = screen.getByRole('textbox', {
+      name: 'Maximum long edge (px)',
+    });
+    await user.type(maxLong, '6100');
+    await next(user);
+
+    expect(maxLong).toHaveAccessibleDescription(
+      expect.stringContaining('The maximum long edge can be at most 6000 px.'),
+    );
+    expect(stepHeading()).toHaveTextContent('Details');
   });
 
   it("shows the server's refusals on the first step that has one", async () => {

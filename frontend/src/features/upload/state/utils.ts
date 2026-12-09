@@ -10,6 +10,7 @@ import {
   SubmissionError,
   SubmissionModel,
 } from '../models';
+import { maxFileMegabytes, maxLongEdge, megabyte } from '../utils/validate';
 
 export const getEmptyContestError = (): ContestError => ({
   hasError: false,
@@ -53,6 +54,12 @@ export const getEmptyContest = (): ContestModel => ({
     clubRequired: false,
     schoolVisible: false,
     schoolRequired: false,
+    photoLimits: {
+      maxFileSize: maxFileMegabytes * megabyte,
+      minLongEdge: null,
+      maxLongEdge,
+      minShortEdge: null,
+    },
   },
   author: getEmptyAuthor(),
   themes: [],

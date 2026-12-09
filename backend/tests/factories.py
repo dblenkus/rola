@@ -109,10 +109,10 @@ def marked_authors(client):
     return [result["author"]["first_name"] for result in response.data["results"]]
 
 
-def photo(user, name="photo.jpg"):
-    """Create a stored JPEG belonging to the given account."""
+def photo(user, name="photo.jpg", size=(800, 600)):
+    """Create a stored JPEG of the given width and height, owned by the account."""
     data = io.BytesIO()
-    Image.new("RGB", (800, 600), "red").save(data, "JPEG")
+    Image.new("RGB", size, "red").save(data, "JPEG")
     return File.objects.create(
         user=user,
         file=SimpleUploadedFile(name, data.getvalue(), content_type="image/jpeg"),

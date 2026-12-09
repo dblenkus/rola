@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import Button from '../../../../shared/ui/Button';
@@ -7,7 +8,7 @@ import Message from '../../../../shared/ui/Message';
 import Strip from '../../../../shared/ui/Strip';
 import SubmissionField from '../Submission/SubmissionField';
 
-import { ThemeModel } from '../../models';
+import { PhotoLimits, ThemeModel } from '../../models';
 import type { SlotRef } from '../../state/actions';
 import type { InputChange } from '../../../../shared/ui/TextField';
 import {
@@ -16,16 +17,11 @@ import {
   leavesElement,
 } from '../../utils/dragFiles';
 import { countImages } from '../../utils/image';
-import {
-  fileType,
-  maxFileMegabytes,
-  maxLongEdge,
-  minLongEdge,
-  minSeriesImages,
-} from '../../utils/validate';
+import { fileType, megabyte, minSeriesImages } from '../../utils/validate';
 
 export interface ThemeFieldProps {
   theme: ThemeModel;
+  limits: PhotoLimits;
   handleSubmissionChange: (submission_id: number, payload: InputChange) => void;
   handleImageChange: (
     submission_id: number,
@@ -48,6 +44,32 @@ const segmentWidth = (segments: number): { segmentWidth?: number } => {
   return { segmentWidth: segments <= 7 ? 16 : 12 };
 };
 
+// The rules a photograph must meet, as the theme's rules line lists them;
+// an unset minimum is left out.
+const photoRules = (
+  t: TFunction,
+  limits: PhotoLimits,
+  count: number,
+  isSeries: boolean,
+): string =>
+  [
+    'JPEG',
+    limits.minLongEdge === null
+      ? t('upload_rule_long_edge_max', { maxEdge: limits.maxLongEdge })
+      : t('upload_rule_long_edge', {
+          minEdge: limits.minLongEdge,
+          maxEdge: limits.maxLongEdge,
+        }),
+    limits.minShortEdge !== null &&
+      t('upload_rule_short_edge', { minEdge: limits.minShortEdge }),
+    t('upload_rule_size', { size: limits.maxFileSize / megabyte }),
+    isSeries
+      ? t('upload_rule_series', { count, minPhotos: minSeriesImages })
+      : t('upload_rule_photos', { count }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 // A theme of the entry: its title, how many of its photographs are selected,
 // the rules a photograph must meet, and its photograph cards. The theme's photo
 // limit is the number of slots the form opened for it (its max_photos).
@@ -56,6 +78,7 @@ const segmentWidth = (segments: number): { segmentWidth?: number } => {
 // next add.
 const ThemeField: React.FC<ThemeFieldProps> = ({
   theme,
+  limits,
   handleSubmissionChange,
   handleImageChange,
   handleFilesAdd,
@@ -69,12 +92,6 @@ const ThemeField: React.FC<ThemeFieldProps> = ({
   const selected = countImages(images);
   const isSeries = theme.submissions.some(({ meta }) => meta.isSeries);
   const count = t('upload_photo_count', { selected, count: total });
-  const limits = {
-    minEdge: minLongEdge,
-    maxEdge: maxLongEdge,
-    size: maxFileMegabytes,
-    count: total,
-  };
 
   const add = (files: File[], from?: SlotRef): void => {
     setNotAdded(handleFilesAdd(files, from));
@@ -132,6 +149,7 @@ const ThemeField: React.FC<ThemeFieldProps> = ({
     <SubmissionField
       key={submission.meta.id}
       submission={submission}
+      limits={limits}
       firstSlot={firstSlots[index] ?? 1}
       handleSubmissionChange={(payload) =>
         handleSubmissionChange(submission.meta.id, payload)
@@ -180,12 +198,7 @@ const ThemeField: React.FC<ThemeFieldProps> = ({
           </div>
         )}
         <p className="upload-theme__rules mono-label">
-          {isSeries
-            ? t('upload_rules_series', {
-                ...limits,
-                minPhotos: minSeriesImages,
-              })
-            : t('upload_rules', limits)}
+          {photoRules(t, limits, total, isSeries)}
         </p>
         {total > 0 && (
           <div className="upload-theme__add">

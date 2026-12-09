@@ -9,6 +9,7 @@ import { enteredAuthor, enteredThemes } from './editForm';
 import { submissionUpdate } from './reducerSubmission';
 import themeReducer, { themeInit } from './reducerTheme';
 import { getEmptyAuthor, getEmptyContest } from './utils';
+import { photoLimits } from '../utils/validate';
 
 // The entry an edit form changes: an author's entries in the form's contest,
 // saved through the author's newest submission set there.
@@ -59,6 +60,7 @@ const contestMeta = (contest: Contest): ContestMeta => ({
   clubRequired: contest.club_required ?? false,
   schoolVisible: contest.school_visible ?? false,
   schoolRequired: contest.school_required ?? false,
+  photoLimits: photoLimits(contest),
 });
 
 // Whether a theme asks for as many submissions of as many photographs as

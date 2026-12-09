@@ -223,6 +223,20 @@ def validate_image(file: UploadedFile[bytes]) -> None:
         file.seek(0)
 
 
+def image_size(data: bytes) -> tuple[int, int]:
+    """Return the width and height of a JPEG photograph's pixels.
+
+    Pillow reads them from the header without decoding the image. They are
+    the stored pixels', before any rotation by the EXIF orientation, so the
+    width may be the edge that viewers show upright as the height.
+
+    :param data: A complete JPEG file.
+    :return: The width and the height, in pixels.
+    """
+    with Image.open(io.BytesIO(data)) as image:
+        return image.size
+
+
 def create_thumbnail(photograph: File[bytes]) -> InMemoryUploadedFile:
     """Return a JPEG thumbnail of the photograph, at most 400 pixels on each edge.
 

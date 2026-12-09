@@ -27,6 +27,7 @@ import {
   changedContestFields,
   contestDraftFields,
   emptyContestDraft,
+  photoLimitFigures,
   validateContestDraft,
   type ContestDraft,
   type ContestDraftErrors,
@@ -86,6 +87,10 @@ function contestRequest(
     club_required: draft.club_required,
     school_visible: draft.school_visible,
     school_required: draft.school_required,
+    max_file_size: draft.max_file_size,
+    min_long_edge: draft.min_long_edge,
+    max_long_edge: draft.max_long_edge,
+    min_short_edge: draft.min_short_edge,
     themes: themeRequests(rows),
   };
   for (const field of textFields) {
@@ -162,7 +167,7 @@ export default function NewContest() {
 
   const contestError = (field: ContestDraftField): string | null => {
     const key = contestErrors[field];
-    if (key !== undefined) return t(key);
+    if (key !== undefined) return t(key, photoLimitFigures(contest));
     return serverErrors[field]?.join(' ') ?? null;
   };
   const textError = (field: TextName): string | null =>

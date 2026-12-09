@@ -39,7 +39,19 @@ ENTRANT_DETAILS = [
     "club_required",
     "school_visible",
     "school_required",
+    "max_file_size",
+    "min_long_edge",
+    "max_long_edge",
+    "min_short_edge",
 ]
+
+#: A valid new value of each photograph limit, which no contest has yet.
+PHOTO_LIMITS = {
+    "max_file_size": 1_000_000,
+    "min_long_edge": 2000,
+    "max_long_edge": 3000,
+    "min_short_edge": 1000,
+}
 
 #: The fields besides the texts that each stage leaves open.
 OPEN_FIELDS = {
@@ -99,12 +111,15 @@ def change_of(contest, name):
 
     The start date moves to an hour from now, the others an hour later, so
     each one is in the future unless its stage keeps it fixed. A flag is
-    ticked, together with its visibility for a required field.
+    ticked, together with its visibility for a required field, and a
+    photograph limit set.
     """
     if name == "start_date":
         return {name: timezone.now() + timedelta(hours=1)}
     if name in ("end_date", "publish_date"):
         return {name: getattr(contest, name) + timedelta(hours=1)}
+    if name in PHOTO_LIMITS:
+        return {name: PHOTO_LIMITS[name]}
     if name.endswith("_required") and name != "date_of_birth_required":
         return {name: True, name.replace("_required", "_visible"): True}
     return {name: True}

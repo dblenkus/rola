@@ -9,7 +9,12 @@ import NumberField, { type NumberChange } from './NumberField';
 function renderStored({
   initial = 5,
   readOnly = false,
-}: { initial?: number | null; readOnly?: boolean } = {}) {
+  fractionDigits = 0,
+}: {
+  initial?: number | null;
+  readOnly?: boolean;
+  fractionDigits?: 0 | 1;
+} = {}) {
   const onChange = vi.fn<(change: NumberChange) => void>();
   function StoredField() {
     const [value, setValue] = useState<number | null>(initial);
@@ -23,6 +28,7 @@ function renderStored({
           minValue={1}
           maxValue={100}
           readOnly={readOnly}
+          fractionDigits={fractionDigits}
           onChange={(change) => {
             onChange(change);
             setValue(change.value);
@@ -80,6 +86,43 @@ describe('number field', () => {
     await user.clear(input);
     await user.type(input, '2,5');
     expect(input).toHaveValue('25');
+  });
+
+  it("takes one decimal in the language's format where it allows one", async () => {
+    const { onChange, input } = renderStored({ fractionDigits: 1 });
+    const user = userEvent.setup();
+    await user.clear(input);
+    await user.type(input, '2,5');
+    expect(input).toHaveValue('2,5');
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith({
+      name: 'max_photos',
+      value: 2.5,
+    });
+  });
+
+  it('rounds a typed number to one decimal where it allows one', async () => {
+    const { onChange, input } = renderStored({ fractionDigits: 1 });
+    const user = userEvent.setup();
+    await user.clear(input);
+    await user.type(input, '2,46');
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith({
+      name: 'max_photos',
+      value: 2.5,
+    });
+    expect(input).toHaveValue('2,5');
+  });
+
+  it('steps by a tenth where it allows a decimal', async () => {
+    const { onChange, input } = renderStored({ fractionDigits: 1 });
+    const user = userEvent.setup();
+    await user.click(input);
+    await user.keyboard('{ArrowUp}');
+    expect(onChange).toHaveBeenLastCalledWith({
+      name: 'max_photos',
+      value: 5.1,
+    });
   });
 
   it('clamps a typed number to the bounds', async () => {

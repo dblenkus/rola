@@ -337,6 +337,10 @@ def test_contest_requests_take_only_the_writable_fields(schema):
         "club_required",
         "school_visible",
         "school_required",
+        "max_file_size",
+        "min_long_edge",
+        "max_long_edge",
+        "min_short_edge",
     ]
 
     create = components["ContestRequest"]
