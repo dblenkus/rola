@@ -8,9 +8,15 @@ FORMER_MIN_LONG_EDGE = 2500
 
 
 def keep_the_former_minimum(apps, schema_editor):
-    """Give every existing contest the minimum long edge its entrants were shown."""
+    """Give every existing contest the minimum long edge its entrants were shown.
+
+    A contest that already has a minimum keeps it, so running the migration
+    again after organizers set their own changes nothing.
+    """
     Contest = apps.get_model("contests", "Contest")
-    Contest.objects.update(min_long_edge=FORMER_MIN_LONG_EDGE)
+    Contest.objects.filter(min_long_edge=None).update(
+        min_long_edge=FORMER_MIN_LONG_EDGE
+    )
 
 
 class Migration(migrations.Migration):

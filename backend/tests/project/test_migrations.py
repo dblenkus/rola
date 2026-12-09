@@ -87,7 +87,7 @@ def migration_module(app, name):
 
 
 @pytest.mark.django_db
-def test_existing_contests_keep_the_minimum_long_edge_they_showed():
+def test_contests_without_a_minimum_long_edge_get_the_one_they_showed():
     now = timezone.now()
     dates = {"start_date": now, "end_date": now + timedelta(days=1)}
     unset = Contest.objects.create(title="Unset", **dates)
@@ -98,7 +98,7 @@ def test_existing_contests_keep_the_minimum_long_edge_they_showed():
 
     assert set(Contest.objects.values_list("pk", "min_long_edge")) == {
         (unset.pk, 2500),
-        (other.pk, 2500),
+        (other.pk, 1000),
     }
     assert (
         Contest.objects.filter(
