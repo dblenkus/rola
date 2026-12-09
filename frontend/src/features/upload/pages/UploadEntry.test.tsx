@@ -141,7 +141,7 @@ describe('theme section', () => {
     expect(within(theme).getByText('0 of 2 photos')).toBeInTheDocument();
     expect(
       within(theme).getByText(
-        'JPEG · long edge 2500–3500 px · max. 5 MB · up to 2 photos',
+        'JPEG · long edge 2500–6000 px · max. 10 MB · up to 2 photos',
       ),
     ).toBeInTheDocument();
     const [first] = screen.getAllByLabelText('Select photograph');
@@ -171,7 +171,7 @@ describe('theme section', () => {
     openForm({ ...contest, min_short_edge: 1800 });
     expect(
       await screen.findByText(
-        'JPEG · long edge 2500–3500 px · short edge min. 1800 px · max. 5 MB · up to 2 photos',
+        'JPEG · long edge 2500–6000 px · short edge min. 1800 px · max. 10 MB · up to 2 photos',
       ),
     ).toBeInTheDocument();
   });
@@ -187,7 +187,7 @@ describe('theme section', () => {
     });
     expect(
       await screen.findByText(
-        'JPEG · long edge 2500–3500 px · max. 5 MB · a series of 2 to 3 photos',
+        'JPEG · long edge 2500–6000 px · max. 10 MB · a series of 2 to 3 photos',
       ),
     ).toBeInTheDocument();
     expect(screen.getAllByLabelText('Select photograph')).toHaveLength(3);

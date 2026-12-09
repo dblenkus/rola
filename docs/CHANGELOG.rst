@@ -432,12 +432,15 @@ API changes
   activation, password-reset and existing-account emails, and the upload
   confirmation, link to the site they are about instead of always to
   ``ROLA_FRONTEND_URL``.
+* ``POST /api/v1/files`` accepts a photograph of up to 10,485,760 bytes
+  with a long edge of up to 6,000 px, instead of 5,242,880 bytes and
+  3,500 px.
 * A contest has four photograph limits, each an integer of at least 1 or
   ``null`` when unset: ``max_file_size`` in bytes, and ``min_long_edge``,
   ``max_long_edge`` and ``min_short_edge`` in pixels. ``/api/v1/contests``
   reads them, and ``POST`` and ``PATCH`` there write them until the contest
   starts, as the entrant details; the judges' contests leave them out. An
-  unset maximum is the upload's hard limit, 5,242,880 bytes or 3,500 px,
+  unset maximum is the upload's hard limit, 10,485,760 bytes or 6,000 px,
   which no limit may exceed, and neither minimum may exceed the maximum
   long edge; a value that breaks either rule answers 400 under its field.
   Existing contests get a minimum long edge of 2,500 px, which the
@@ -458,6 +461,8 @@ Interface changes
   until the contest starts. The upload form shows the contest's limits and
   refuses a photograph outside them before uploading it, instead of the
   same limits for every contest.
+* A photograph may be up to 10 MB with a long edge of up to 6,000 px,
+  instead of 5 MB and 3,500 px, unless its contest sets lower limits.
 * The results page lists the contests whose results are published, the
   latest published first, each linking to its results. It used to say only
   to open the results from the contest, and nothing linked to them once a
@@ -762,7 +767,8 @@ Deployment changes
   forwards with a ``Via`` header, which it used to send uncompressed.
 * nginx no longer logs a request for a missing file as an error, which named
   the ``Referer`` and with it the token of a password-reset page.
-* nginx accepts uploads of up to 10 MiB; the previous proxy stopped at 1 MiB.
+* nginx accepts uploads of up to 11 MiB; the previous proxy stopped at 1 MiB.
+  A TLS terminator in front must accept the same.
 * The nginx and Gunicorn access logs leave out query strings and the
   ``Referer``, so activation and reset tokens are not logged.
 * PostgreSQL logs an error without the failed statement and the error's

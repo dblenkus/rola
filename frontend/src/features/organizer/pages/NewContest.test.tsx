@@ -478,9 +478,9 @@ describe('new contest', () => {
       .map((value) => value.textContent);
     expect(limitTerms.map((term, index) => [term, limitValues[index]])).toEqual(
       [
-        ['Largest file size', '5 MB'],
+        ['Largest file size', '10 MB'],
         ['Minimum long edge', 'None'],
-        ['Maximum long edge', '3500 px'],
+        ['Maximum long edge', '6000 px'],
         ['Minimum short edge', 'None'],
       ],
     );
@@ -653,11 +653,11 @@ describe('new contest', () => {
     const maxLong = screen.getByRole('textbox', {
       name: 'Maximum long edge (px)',
     });
-    await user.type(maxLong, '4000');
+    await user.type(maxLong, '6100');
     await next(user);
 
     expect(maxLong).toHaveAccessibleDescription(
-      expect.stringContaining('The maximum long edge can be at most 3500 px.'),
+      expect.stringContaining('The maximum long edge can be at most 6000 px.'),
     );
     expect(stepHeading()).toHaveTextContent('Details');
   });

@@ -30,8 +30,8 @@ export const minSeriesImages = 2;
 // They must match the backend settings ENTRIES_MAX_UPLOAD_SIZE and
 // ENTRIES_MAX_UPLOAD_RESOLUTION.
 export const megabyte = 1024 ** 2;
-export const maxFileMegabytes = 5;
-export const maxLongEdge = 3500;
+export const maxFileMegabytes = 10;
+export const maxLongEdge = 6000;
 
 // The limits a photograph for the contest must meet: its own, and the hard
 // limits where it sets none. The form's rules line shows the same figures.

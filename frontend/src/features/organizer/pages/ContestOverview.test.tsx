@@ -572,7 +572,7 @@ describe('contest overview', () => {
       within(photos)
         .getAllByRole('definition')
         .map((value) => value.textContent),
-    ).toEqual(['5 MB', '2500 px', '3500 px', 'None']);
+    ).toEqual(['10 MB', '2500 px', '6000 px', 'None']);
     const texts = within(settings).getByRole('region', { name: 'Texts' });
     const [notice, confirmation] = within(texts).getAllByRole('definition');
     expect(notice?.querySelector('strong')).toHaveTextContent('open');

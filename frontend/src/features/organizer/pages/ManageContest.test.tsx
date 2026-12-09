@@ -778,10 +778,10 @@ describe('photograph limits', () => {
     expect(maxLong()).toHaveValue('');
     expect(minShort()).toHaveValue('');
     expect(size()).toHaveAccessibleDescription(
-      'Leave empty for the most allowed, 5 MB.',
+      'Leave empty for the most allowed, 10 MB.',
     );
     expect(maxLong()).toHaveAccessibleDescription(
-      'Leave empty for the most allowed, 3500 px.',
+      'Leave empty for the most allowed, 6000 px.',
     );
     expect(minShort()).toHaveAccessibleDescription(
       'Leave empty for no minimum.',
@@ -869,15 +869,15 @@ describe('photograph limits', () => {
     renderPage();
     const user = userEvent.setup();
     await loaded();
-    await retype(user, size(), '5.1');
-    await retype(user, maxLong(), '3600');
+    await retype(user, size(), '10.1');
+    await retype(user, maxLong(), '6100');
     await save(user);
 
     expect(size()).toHaveAccessibleDescription(
-      expect.stringContaining('The largest file size can be at most 5 MB.'),
+      expect.stringContaining('The largest file size can be at most 10 MB.'),
     );
     expect(maxLong()).toHaveAccessibleDescription(
-      expect.stringContaining('The maximum long edge can be at most 3500 px.'),
+      expect.stringContaining('The maximum long edge can be at most 6000 px.'),
     );
     expect(size()).toHaveAttribute('aria-invalid', 'true');
     expect(patches(adapter)).toEqual([]);
@@ -890,12 +890,12 @@ describe('photograph limits', () => {
     renderPage();
     const user = userEvent.setup();
     await loaded();
-    await retype(user, size(), '5');
-    await retype(user, maxLong(), '3500');
+    await retype(user, size(), '10');
+    await retype(user, maxLong(), '6000');
     await save(user);
     await waitFor(() =>
       expect(patches(adapter)).toEqual([
-        { max_file_size: 5_242_880, max_long_edge: 3500 },
+        { max_file_size: 10_485_760, max_long_edge: 6000 },
       ]),
     );
   });
@@ -924,12 +924,12 @@ describe('photograph limits', () => {
 
     // Unset, the maximum is the hard limit.
     await retype(user, maxLong(), '');
-    await retype(user, minLong(), '3600');
+    await retype(user, minLong(), '6100');
     await retype(user, minShort(), '3000');
     await save(user);
     expect(minLong()).toHaveAccessibleDescription(
       expect.stringContaining(
-        'The minimum long edge cannot be above the maximum long edge, 3500 px.',
+        'The minimum long edge cannot be above the maximum long edge, 6000 px.',
       ),
     );
     expect(minShort()).not.toHaveAttribute('aria-invalid');
@@ -955,7 +955,7 @@ describe('photograph limits', () => {
       'PATCH /contests/4': (config) => {
         throw httpError(config, 400, {
           min_short_edge: [
-            'The minimum short edge cannot be above the maximum long edge, 3,500 px.',
+            'The minimum short edge cannot be above the maximum long edge, 6,000 px.',
           ],
         });
       },
@@ -969,7 +969,7 @@ describe('photograph limits', () => {
     await waitFor(() =>
       expect(minShort()).toHaveAccessibleDescription(
         expect.stringContaining(
-          'The minimum short edge cannot be above the maximum long edge, 3,500 px.',
+          'The minimum short edge cannot be above the maximum long edge, 6,000 px.',
         ),
       ),
     );

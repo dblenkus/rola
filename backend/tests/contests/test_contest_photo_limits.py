@@ -16,14 +16,14 @@ pytestmark = pytest.mark.django_db
 CONTESTS = "/api/v1/contests"
 
 #: The upload's hard limits in the settings.
-MAX_SIZE = 5_242_880
-MAX_EDGE = 3500
+MAX_SIZE = 10_485_760
+MAX_EDGE = 6000
 
 LIMITS = ["max_file_size", "min_long_edge", "max_long_edge", "min_short_edge"]
 
 ABOVE_THE_CEILING = {
-    "max_file_size": "The largest file size can be at most 5,242,880 bytes.",
-    "max_long_edge": "The maximum long edge can be at most 3,500 px.",
+    "max_file_size": "The largest file size can be at most 10,485,760 bytes.",
+    "max_long_edge": "The maximum long edge can be at most 6,000 px.",
 }
 
 
@@ -155,7 +155,7 @@ def test_the_database_accepts_a_minimum_up_to_the_maximum_or_alone(limits):
             {"min_long_edge": MAX_EDGE + 1},
             {
                 "min_long_edge": "The minimum long edge cannot be above the maximum "
-                "long edge, 3,500 px."
+                "long edge, 6,000 px."
             },
         ),
         (

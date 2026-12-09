@@ -99,9 +99,9 @@ describe('photoLimits', () => {
         min_short_edge: null,
       }),
     ).toEqual({
-      maxFileSize: 5_242_880,
+      maxFileSize: 10_485_760,
       minLongEdge: null,
-      maxLongEdge: 3500,
+      maxLongEdge: 6000,
       minShortEdge: null,
     });
   });

@@ -414,10 +414,10 @@ describe('photograph limits', () => {
     expect(
       validateContestDraft(
         limits({
-          max_file_size: 5_242_880,
-          min_long_edge: 3500,
-          max_long_edge: 3500,
-          min_short_edge: 3500,
+          max_file_size: 10_485_760,
+          min_long_edge: 6000,
+          max_long_edge: 6000,
+          min_short_edge: 6000,
         }),
         now,
       ),
@@ -427,7 +427,7 @@ describe('photograph limits', () => {
   it('refuses a maximum beyond the hard limit', () => {
     expect(
       validateContestDraft(
-        limits({ max_file_size: 5_242_881, max_long_edge: 3501 }),
+        limits({ max_file_size: 10_485_761, max_long_edge: 6001 }),
         now,
       ),
     ).toEqual({
@@ -468,7 +468,7 @@ describe('photograph limits', () => {
   it('refuses a minimum above the hard limit while no maximum is set', () => {
     expect(
       validateContestDraft(
-        limits({ min_long_edge: 3501, min_short_edge: 3501 }),
+        limits({ min_long_edge: 6001, min_short_edge: 6001 }),
         now,
       ),
     ).toEqual({
@@ -480,7 +480,7 @@ describe('photograph limits', () => {
   it('checks the limits of a change only when one of them changed', () => {
     const openNow = new Date('2031-02-10T12:00:00Z');
     // A hard limit lowered below the contest's own.
-    const stored = limits({ max_long_edge: 4000 });
+    const stored = limits({ max_long_edge: 7000 });
     expect(
       validateContestChanges(stored, { ...stored, title: 'Renamed' }, openNow),
     ).toEqual({});
@@ -495,13 +495,13 @@ describe('photograph limits', () => {
 
   it('names the hard limits and the longest long edge the draft allows', () => {
     expect(photoLimitFigures(draft)).toEqual({
-      size: 5,
-      maxEdge: 3500,
-      longestEdge: 3500,
+      size: 10,
+      maxEdge: 6000,
+      longestEdge: 6000,
     });
     expect(photoLimitFigures(limits({ max_long_edge: 2800 }))).toEqual({
-      size: 5,
-      maxEdge: 3500,
+      size: 10,
+      maxEdge: 6000,
       longestEdge: 2800,
     });
   });

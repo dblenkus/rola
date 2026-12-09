@@ -155,12 +155,12 @@ def test_contest_change_form_refuses_a_limit_above_the_hard_limit(world):
     before = contest.modified
 
     response = admin_browser(world).post(
-        change_url(contest), {**change_form_data(world), "max_long_edge": "3501"}
+        change_url(contest), {**change_form_data(world), "max_long_edge": "6001"}
     )
 
     assert response.status_code == 200
     assert response.context["adminform"].form.errors == {
-        "max_long_edge": ["The maximum long edge can be at most 3,500 px."]
+        "max_long_edge": ["The maximum long edge can be at most 6,000 px."]
     }
     contest.refresh_from_db()
     assert contest.modified == before

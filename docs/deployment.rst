@@ -175,7 +175,7 @@ interface, so check where the terminator forwards to. The terminator must:
   sent;
 * append the client's address to ``X-Forwarded-For``;
 * wait up to 120 seconds for a response;
-* accept request bodies of up to 10 MiB;
+* accept request bodies of up to 11 MiB;
 * close idle connections to the frontend within 140 seconds, the
   frontend's keep-alive timeout.
 
@@ -189,7 +189,7 @@ With nginx as the terminator, the forwarding part looks like this:
 
 .. code-block:: nginx
 
-   client_max_body_size 10m;
+   client_max_body_size 11m;
 
    location / {
        proxy_pass http://127.0.0.1:8080;
@@ -279,7 +279,7 @@ server:
   can change that. Gunicorn's 120 seconds remain the limit for `Contest
   downloads`_.
 * Cloudflare accepts request bodies of up to 100 MB on its Free and Pro
-  plans, more than nginx's 10 MiB.
+  plans, more than nginx's 11 MiB.
 * Cloudflare caches ``/media/`` and ``/assets/`` files for as long as nginx
   tells browsers to keep them, a year. A photograph that was deleted on the
   server can therefore stay available at its address until it is purged from
@@ -612,10 +612,10 @@ Uploads
 =======
 
 The frontend uploads each photograph in its own request. The backend accepts
-JPEG files only, and rejects a photograph larger than 5 MiB, or with a longer
-edge above 3500 pixels, with a validation message. nginx accepts request
-bodies of up to 10 MiB, so a photograph slightly over the limit gets that
-message instead of a bare 413; the TLS terminator must accept the same size.
+JPEG files only, and rejects a photograph larger than 10 MiB, or with a
+longer edge above 6000 pixels, with a validation message. nginx accepts
+request bodies of up to 11 MiB, so a photograph slightly over the limit gets
+that message instead of a bare 413; the TLS terminator must accept the same size.
 nginx buffers request bodies, so a slow upload does not hold a Gunicorn
 worker.
 
