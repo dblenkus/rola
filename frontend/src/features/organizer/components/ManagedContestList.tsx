@@ -21,8 +21,8 @@ import './ManagedContestList.css';
 interface ManagedContest {
   contest: Contest;
   stage: Stage;
-  // None for a contest that the counts left out, such as one created
-  // after they were read.
+  // Undefined for a contest that the counts left out, such as one created
+  // after they were read, and for every contest when the counts failed.
   counts: ContestCounts | undefined;
   // The next date that matters in the stage, or for a published contest
   // the day its results came out.

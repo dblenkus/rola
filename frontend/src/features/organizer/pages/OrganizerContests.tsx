@@ -14,8 +14,8 @@ import ManagedContestList from '../components/ManagedContestList';
 // The contests the signed-in organizer manages, and the way to a new one.
 export default function OrganizerContests() {
   const { t } = useTranslation();
-  // The contests with their counts, which load together: the page shows
-  // both or the error of either.
+  // The contests with their counts, which load together. The counts are
+  // secondary: if only they fail, the list shows without them.
   const [loaded, setLoaded] = useState<{
     contests: Contest[];
     counts: ContestCounts[];
@@ -24,7 +24,10 @@ export default function OrganizerContests() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchAll(getManagedContests), fetchAll(getContestCounts)])
+    Promise.all([
+      fetchAll(getManagedContests),
+      fetchAll(getContestCounts).catch((): ContestCounts[] => []),
+    ])
       .then(([contests, counts]) => {
         if (active) setLoaded({ contests, counts });
       })

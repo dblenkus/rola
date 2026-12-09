@@ -48,7 +48,9 @@ const counts = (
   { id }: Contest,
   authors: number,
   photos: number,
-): ContestCounts => ({ id, authors, submissions: photos, photos });
+  // Fewer than the photographs, as with a series, so that a row showing
+  // the submissions instead would fail.
+): ContestCounts => ({ id, authors, submissions: Math.max(photos - 1, 0), photos });
 
 // The page with the given contests and the counts of those that have them.
 function renderPage(contests: Contest[], contestCounts: ContestCounts[] = []) {
@@ -324,7 +326,7 @@ describe('organizer contests', () => {
     );
   });
 
-  it('shows only why the counts could not be loaded', async () => {
+  it('lists the contests without counts when the counts could not be loaded', async () => {
     serveApi({
       'GET /contests': () => page([open]),
       'GET /contest-statistics': (config) => {
@@ -336,15 +338,10 @@ describe('organizer contests', () => {
         <OrganizerContests />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You do not have permission to perform this action.',
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
-    );
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Winter' }),
-    ).not.toBeInTheDocument();
+    const [row] = rowsOf((await screen.findAllByRole('list'))[0]);
+    expect(within(row).getByRole('link', { name: 'Winter' })).toBeVisible();
+    expect(row).toHaveTextContent('1 theme');
+    expect(row).not.toHaveTextContent(/author|photo|No entries yet/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
