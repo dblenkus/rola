@@ -54,6 +54,7 @@ function serveContests(roles: Parameters<typeof account>[0]) {
     'GET /contests': (_config, url) =>
       page(url.searchParams.get('managed') === 'true' ? [managed] : [contest]),
     'GET /contests/4': () => managed,
+    'GET /contest-statistics': () => page([]),
     'GET /contest-statistics/4': () => statistics,
     'GET /contest-authors': () => page([]),
   });

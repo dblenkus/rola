@@ -553,7 +553,8 @@ Interface changes
   them, over the rest of it.
 * Organizers and superusers find "Organize contests" in the account menu.
   It lists the contests they manage with each one's stage, its number of
-  themes and its next key date, and the contests with published results
+  themes, authors and photographs, or "No entries yet", and its next key
+  date, and the contests with published results
   under "Past contests". "New contest" creates a contest in four steps,
   listed above them: its details (the title, the description, the three
   dates in the browser's time zone, and what the upload form asks of

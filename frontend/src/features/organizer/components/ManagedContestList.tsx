@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import type { Contest } from '../../../shared/api/types';
+import type { Contest, ContestCounts } from '../../../shared/api/types';
 import Strip from '../../../shared/ui/Strip';
 import {
   formatDate,
@@ -21,29 +21,42 @@ import './ManagedContestList.css';
 interface ManagedContest {
   contest: Contest;
   stage: Stage;
+  // None for a contest that the counts left out, such as one created
+  // after they were read.
+  counts: ContestCounts | undefined;
   // The next date that matters in the stage, or for a published contest
   // the day its results came out.
   keyDate: Date;
 }
 
-function managed(contest: Contest, now: Date): ManagedContest {
+function managed(
+  contest: Contest,
+  counts: ContestCounts | undefined,
+  now: Date,
+): ManagedContest {
   const stage = contestStage(contest, now);
-  return { contest, stage, keyDate: keyDate(contest, stage) };
+  return { contest, stage, counts, keyDate: keyDate(contest, stage) };
 }
 
 // The contests an organizer manages, after the design system's ContestRow:
 // the contests still to come, open or in judging first, the soonest key date
 // first; then, under "Past contests", those with published results, the
-// latest first.
+// latest first. Each row counts the contest's themes, and its authors and
+// photographs from the given counts.
 export default function ManagedContestList({
   contests,
+  counts,
 }: {
   contests: Contest[];
+  counts: ContestCounts[];
 }) {
   const { t } = useTranslation();
   const pastId = useId();
   const now = new Date();
-  const rows = contests.map((contest) => managed(contest, now));
+  const countsById = new Map(counts.map((row) => [row.id, row]));
+  const rows = contests.map((contest) =>
+    managed(contest, countsById.get(contest.id), now),
+  );
   const current = rows
     .filter(({ stage }) => stage !== 'published')
     .sort((a, b) => a.keyDate.getTime() - b.keyDate.getTime());
@@ -79,7 +92,7 @@ export default function ManagedContestList({
 }
 
 function ManagedContestRow({
-  row: { contest, stage, keyDate },
+  row: { contest, stage, counts, keyDate },
   level,
 }: {
   row: ManagedContest;
@@ -115,17 +128,34 @@ function ManagedContestRow({
           </span>
         </div>
       </div>
-      <p
-        className={
-          themes === 0
-            ? 'organizer-contest-row__facts rl-contest-row__fact--muted'
-            : 'organizer-contest-row__facts rl-contest-row__fact body-dense'
-        }
-      >
-        {themes === 0
-          ? t('organizer_no_themes')
-          : t('organizer_theme_count', { count: themes })}
-      </p>
+      <div className="organizer-contest-row__facts">
+        <p
+          className={
+            themes === 0
+              ? 'organizer-contest-row__fact rl-contest-row__fact--muted'
+              : 'organizer-contest-row__fact rl-contest-row__fact body-dense'
+          }
+        >
+          {themes === 0
+            ? t('organizer_no_themes')
+            : t('organizer_theme_count', { count: themes })}
+        </p>
+        {/* A contest without authors has no photographs either. */}
+        {counts === undefined ? null : counts.authors === 0 ? (
+          <p className="organizer-contest-row__fact rl-contest-row__fact--muted">
+            {t('organizer_no_entries')}
+          </p>
+        ) : (
+          <>
+            <p className="organizer-contest-row__fact rl-contest-row__fact--muted">
+              {t('organizer_author_count', { count: counts.authors })}
+            </p>
+            <p className="organizer-contest-row__fact rl-contest-row__fact--muted">
+              {t('organizer_photo_count', { count: counts.photos })}
+            </p>
+          </>
+        )}
+      </div>
       <p className="rl-contest-row__date organizer-contest-row__date">
         <span className="rl-contest-row__date-label caption">
           {t(keyDateLabels[stage])}

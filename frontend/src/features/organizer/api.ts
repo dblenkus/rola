@@ -3,6 +3,7 @@ import { AxiosPromise } from 'axios';
 import {
   Contest,
   ContestAuthor,
+  ContestCounts,
   ContestRequest,
   ContestStatistics,
   PaginatedResponse,
@@ -47,6 +48,14 @@ export function getContestStatistics(
   id: number,
 ): AxiosPromise<ContestStatistics> {
   return apiClient.get(`/contest-statistics/${id}`);
+}
+
+// The authors, submissions and photographs of each contest that the
+// signed-in account manages, by contest id.
+export function getContestCounts(): AxiosPromise<
+  PaginatedResponse<ContestCounts>
+> {
+  return apiClient.get('/contest-statistics');
 }
 
 // Which of the authors' submission sets in the contest are paid: all, some
