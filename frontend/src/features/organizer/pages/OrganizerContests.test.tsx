@@ -50,7 +50,12 @@ const counts = (
   photos: number,
   // Fewer than the photographs, as with a series, so that a row showing
   // the submissions instead would fail.
-): ContestCounts => ({ id, authors, submissions: Math.max(photos - 1, 0), photos });
+): ContestCounts => ({
+  id,
+  authors,
+  submissions: Math.max(photos - 1, 0),
+  photos,
+});
 
 // The page with the given contests and the counts of those that have them.
 function renderPage(contests: Contest[], contestCounts: ContestCounts[] = []) {
@@ -338,10 +343,7 @@ describe('organizer contests', () => {
         <OrganizerContests />
       </MemoryRouter>,
     );
-    const [row] = rowsOf((await screen.findAllByRole('list'))[0]);
-    expect(within(row).getByRole('link', { name: 'Winter' })).toBeVisible();
-    expect(row).toHaveTextContent('1 theme');
-    expect(row).not.toHaveTextContent(/author|photo|No entries yet/);
+    expect(factsOf(await rowOf('Winter'))).toEqual(['1 theme']);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
