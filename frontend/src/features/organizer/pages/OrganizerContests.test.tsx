@@ -1,7 +1,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
-import type { Contest } from '../../../shared/api/types';
+import { act } from 'react';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import i18n from '../../../app/i18n/config';
+import type { Contest, ContestCounts } from '../../../shared/api/types';
 import { formatDate, formatTime } from '../../../shared/utils/formatDate';
 import { httpError, page, serveApi } from '../../../test/api';
 import { contest } from '../../../test/fixtures';
@@ -42,13 +44,28 @@ const judging = managedContest(3, 'Autumn', [-40, -5, 10], 2);
 const lastYear = managedContest(4, 'Last year', [-100, -60, -30], 3);
 const longAgo = managedContest(5, 'Long ago', [-200, -150, -120], 1);
 
-function renderPage(contests: Contest[]) {
+const counts = (
+  { id }: Contest,
+  authors: number,
+  photos: number,
+  // Fewer than the photographs, as with a series, so that a row showing
+  // the submissions instead would fail.
+): ContestCounts => ({
+  id,
+  authors,
+  submissions: Math.max(photos - 1, 0),
+  photos,
+});
+
+// The page with the given contests and the counts of those that have them.
+function renderPage(contests: Contest[], contestCounts: ContestCounts[] = []) {
   const adapter = serveApi({
     'GET /contests': (_config, url) => {
       // Only the contests the account manages.
       expect(url.searchParams.get('managed')).toBe('true');
       return page(contests);
     },
+    'GET /contest-statistics': () => page(contestCounts),
   });
   render(
     <MemoryRouter>
@@ -78,6 +95,13 @@ function part(row: HTMLElement, selector: string): HTMLElement {
 
 const rowTitle = (row: HTMLElement) =>
   within(row).getByRole('heading').textContent;
+
+// The texts of the row's facts, in order.
+const factsOf = (row: HTMLElement) =>
+  Array.from(
+    part(row, '.organizer-contest-row__facts').querySelectorAll('p'),
+    (fact) => fact.textContent,
+  );
 
 describe('organizer contests', () => {
   it('is the page of the contests the account manages', async () => {
@@ -156,6 +180,94 @@ describe('organizer contests', () => {
     expect(await rowOf('Autumn')).toHaveTextContent('2 themes');
   });
 
+  it('counts the authors and photographs after the themes', async () => {
+    renderPage([open, judging], [counts(open, 1, 1), counts(judging, 9, 27)]);
+    expect(factsOf(await rowOf('Winter'))).toEqual([
+      '1 theme',
+      '1 author',
+      '1 photo',
+    ]);
+    const autumn = await rowOf('Autumn');
+    expect(factsOf(autumn)).toEqual(['2 themes', '9 authors', '27 photos']);
+    // Secondary to the theme count.
+    expect(within(autumn).getByText('9 authors')).toHaveClass(
+      'rl-contest-row__fact--muted',
+    );
+    expect(within(autumn).getByText('27 photos')).toHaveClass(
+      'rl-contest-row__fact--muted',
+    );
+  });
+
+  it('says when a contest has no entries yet', async () => {
+    renderPage([upcoming, open], [counts(upcoming, 0, 0), counts(open, 0, 0)]);
+    expect(factsOf(await rowOf('Spring'))).toEqual([
+      'No themes yet',
+      'No entries yet',
+    ]);
+    const winter = await rowOf('Winter');
+    expect(factsOf(winter)).toEqual(['1 theme', 'No entries yet']);
+    expect(within(winter).getByText('No entries yet')).toHaveClass(
+      'rl-contest-row__fact--muted',
+    );
+  });
+
+  it('shows no counts for a contest that the counts leave out', async () => {
+    renderPage([open, judging], [counts(judging, 2, 5)]);
+    expect(factsOf(await rowOf('Winter'))).toEqual(['1 theme']);
+    expect(factsOf(await rowOf('Autumn'))).toEqual([
+      '2 themes',
+      '2 authors',
+      '5 photos',
+    ]);
+  });
+
+  it('counts in the plural forms of Slovenian', async () => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await act(async () => {
+      await i18n.changeLanguage('sl');
+    });
+    const counted = [1, 2, 3, 5].map(
+      (count) =>
+        [
+          count,
+          managedContest(10 + count, `Contest ${count}`, [-5, 20, 30], 1),
+        ] as const,
+    );
+    renderPage(
+      counted.map(([, managed]) => managed),
+      counted.map(([count, managed]) => counts(managed, count, count)),
+    );
+    expect(factsOf(await rowOf('Contest 1')).slice(1)).toEqual([
+      '1 avtor',
+      '1 fotografija',
+    ]);
+    expect(factsOf(await rowOf('Contest 2')).slice(1)).toEqual([
+      '2 avtorja',
+      '2 fotografiji',
+    ]);
+    expect(factsOf(await rowOf('Contest 3')).slice(1)).toEqual([
+      '3 avtorji',
+      '3 fotografije',
+    ]);
+    expect(factsOf(await rowOf('Contest 5')).slice(1)).toEqual([
+      '5 avtorjev',
+      '5 fotografij',
+    ]);
+  });
+
+  it('says in Slovenian when a contest has no entries yet', async () => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await act(async () => {
+      await i18n.changeLanguage('sl');
+    });
+    renderPage([open], [counts(open, 0, 0)]);
+    expect(factsOf(await rowOf('Winter'))).toEqual(['1 tema', 'Še brez del']);
+  });
+
   it.each([
     [upcoming, 'Entries open', upcoming.start_date],
     [open, 'Entries close', open.end_date],
@@ -204,6 +316,7 @@ describe('organizer contests', () => {
       'GET /contests': (config) => {
         throw httpError(config, 403, { detail: 'Forbidden' });
       },
+      'GET /contest-statistics': () => page([]),
     });
     render(
       <MemoryRouter>
@@ -216,5 +329,21 @@ describe('organizer contests', () => {
     await waitFor(() =>
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument(),
     );
+  });
+
+  it('lists the contests without counts when the counts could not be loaded', async () => {
+    serveApi({
+      'GET /contests': () => page([open]),
+      'GET /contest-statistics': (config) => {
+        throw httpError(config, 403, { detail: 'Forbidden' });
+      },
+    });
+    render(
+      <MemoryRouter>
+        <OrganizerContests />
+      </MemoryRouter>,
+    );
+    expect(factsOf(await rowOf('Winter'))).toEqual(['1 theme']);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

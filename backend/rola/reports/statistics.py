@@ -85,6 +85,46 @@ class ContestStatistics(TypedDict):
     daily: list[DailyCount]
 
 
+class ContestCounts(TypedDict):
+    """The entries of one contest, as :func:`contest_counts` counts them."""
+
+    id: int
+    authors: int
+    submissions: int
+    photos: int
+
+
+def contest_counts(contests: QuerySet[Contest]) -> QuerySet[Contest, ContestCounts]:
+    """Count the authors, submissions and photos of each of the contests.
+
+    The counts are those of :class:`Totals`, paid or not, and a contest
+    without entries counts zeros. The rows are ordered by contest id. Each
+    count is a subquery of the row's contest, so a page of the rows takes
+    one query, whatever its length, and the counts of one contest never
+    multiply those of another.
+
+    :param contests: The contests to count.
+    """
+    entries = (
+        Submission.objects.filter(theme__contest=OuterRef("pk"))
+        .order_by()
+        .values("theme__contest")
+    )
+
+    def count(expression: Count) -> Coalesce:
+        return Coalesce(Subquery(entries.annotate(count=expression).values("count")), 0)
+
+    return (
+        contests.annotate(
+            authors=count(Count("author", distinct=True)),
+            submissions=count(Count("pk")),
+            photos=count(Count("files")),
+        )
+        .order_by("pk")
+        .values("id", "authors", "submissions", "photos")
+    )
+
+
 def paid_submission_ids(contest: Contest) -> QuerySet[Submission, int]:
     """Return the ids of the contest's submissions in a paid set of the contest.
 

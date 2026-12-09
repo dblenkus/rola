@@ -140,6 +140,7 @@ def payment_probe(club):
 
 @probe("contest-statistics")
 def contest_statistics_probe(club):
+    assert listed(club.organizer, "/api/v1/contest-statistics") == (0, 1)
     url = f"/api/v1/contest-statistics/{club.contest.pk}"
     assert statuses(club.organizer, "get", url) == (404, 200)
 

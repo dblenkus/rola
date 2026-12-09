@@ -1,7 +1,7 @@
 /*
  * The organizer's contest list, after the design system's ContestRow: four
- * columns on wide screens (the contest, its stage, the theme count and the
- * key date at the right), aligned on the first baselines. Narrower screens
+ * columns on wide screens (the contest, its stage, its facts and the key
+ * date at the right), aligned on the first baselines. Narrower screens
  * stack the cells in two columns, and phones in one; the DOM is the same at
  * every width.
  */
@@ -38,6 +38,10 @@
 
 .organizer-contest-row__facts {
   grid-area: facts;
+}
+
+/* The theme count over the authors over the photographs. */
+.organizer-contest-row__fact {
   margin: 0;
 }
 
@@ -50,7 +54,7 @@
   margin: 0;
 }
 
-/* compact: the contest and its key date over the stage and the themes. */
+/* compact: the contest and its key date over the stage and the facts. */
 @media (width < 64rem) {
   .organizer-contest-list {
     --rl-contest-columns: minmax(0, 1fr) auto;
@@ -95,7 +99,12 @@
     margin-block: calc((var(--touch-target) - 24px) / -2);
   }
 
+  /* One line, as the date's: themes, authors, photographs. */
   .organizer-contest-row__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
     text-align: left;
   }
 

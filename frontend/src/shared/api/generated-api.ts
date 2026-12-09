@@ -61,6 +61,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contest-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the counts of the managed contests, in the order of their ids. */
+        get: operations["contest_statistics_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contest-statistics/{id}": {
         parameters: {
             query?: never;
@@ -725,6 +742,18 @@ export interface components {
              */
             readonly paid: components["schemas"]["PaidEnum"];
         };
+        /**
+         * @description Serialize the entries of one contest in the list of contest statistics.
+         *
+         *     The instance is a row of :func:`~rola.reports.statistics.contest_counts`.
+         */
+        ContestCounts: {
+            /** @description The id of the contest. */
+            id: number;
+            authors: number;
+            submissions: number;
+            photos: number;
+        };
         /** @description Serializer for Contest objects. */
         ContestRequest: {
             title: string;
@@ -896,6 +925,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["ContestAuthor"][];
+        };
+        PaginatedContestCountsList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ContestCounts"][];
         };
         PaginatedContestList: {
             /** @example 123 */
@@ -1330,6 +1374,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedContestAuthorList"];
+                };
+            };
+        };
+    };
+    contest_statistics_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedContestCountsList"];
                 };
             };
         };

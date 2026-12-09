@@ -76,6 +76,18 @@ class ContestStatisticsSerializer(serializers.Serializer):
     )
 
 
+class ContestCountsSerializer(serializers.Serializer):
+    """Serialize the entries of one contest in the list of contest statistics.
+
+    The instance is a row of :func:`~rola.reports.statistics.contest_counts`.
+    """
+
+    id = serializers.IntegerField(help_text="The id of the contest.")
+    authors = serializers.IntegerField()
+    submissions = serializers.IntegerField()
+    photos = serializers.IntegerField()
+
+
 class AuthorThemeEntriesSerializer(serializers.Serializer):
     """Serialize an author's entries in one theme."""
 

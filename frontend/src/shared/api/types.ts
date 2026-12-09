@@ -26,5 +26,6 @@ export type Payment = Schemas['Payment'];
 export type Rating = Schemas['Rating'];
 export type CurrentUser = Schemas['CurrentUser'];
 export type ContestStatistics = Schemas['ContestStatistics'];
+export type ContestCounts = Schemas['ContestCounts'];
 export type DailySubmissions = Schemas['DailySubmissions'];
 export type ContestAuthor = Schemas['ContestAuthor'];

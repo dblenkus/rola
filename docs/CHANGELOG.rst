@@ -131,6 +131,12 @@ API changes
   login token. They never send an author's email, date of birth, mentor or
   distinction; organizers read an author's mentor and distinction on the
   author's submission sets.
+* ``GET /api/v1/contest-statistics`` lists, page by page and in the order
+  of their ids, the contests of the site that the caller manages, each with
+  its ``id`` and its ``authors``, ``submissions`` and ``photos``, counted as
+  in the totals of a contest's statistics, paid or not; a contest without
+  entries counts zeros. An account that manages no contest gets an empty
+  list, and a request without a login token 401.
 * ``GET /api/v1/contest-authors`` takes ``?search=``, words separated by
   spaces, each of which an author's first name, last name, club or school
   must contain, ignoring case, and ``?paid=``, one of ``all``, ``some`` and
@@ -547,7 +553,8 @@ Interface changes
   them, over the rest of it.
 * Organizers and superusers find "Organize contests" in the account menu.
   It lists the contests they manage with each one's stage, its number of
-  themes and its next key date, and the contests with published results
+  themes, authors and photographs, or "No entries yet", and its next key
+  date, and the contests with published results
   under "Past contests". "New contest" creates a contest in four steps,
   listed above them: its details (the title, the description, the three
   dates in the browser's time zone, and what the upload form asks of
