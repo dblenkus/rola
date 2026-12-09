@@ -134,7 +134,8 @@ class File(BaseModel):
 
     # The stored photograph's measures, which a contest's limits are checked
     # against when the photograph is entered. Photographs attached before
-    # they were recorded have none, and are never checked again.
+    # they were recorded have none, and are never checked again; one
+    # uploaded before but entered after is measured when it is entered.
 
     #: size of the stored photograph, in bytes
     size = models.PositiveIntegerField(null=True, editable=False)
@@ -162,6 +163,18 @@ class File(BaseModel):
             self.thumbnail = create_thumbnail(self.file)
 
         super().save(*args, **kwargs)
+
+    def record_measures(self) -> None:
+        """Measure the stored photograph and save its size and dimensions.
+
+        A photograph uploaded by an app version that did not record them has
+        none; this reads them from storage when it is first entered.
+        """
+        with self.file.open("rb") as stored:
+            photograph = stored.read()
+        self.size = len(photograph)
+        self.width, self.height = image_size(photograph)
+        self.save(update_fields=["size", "width", "height", "modified"])
 
     def __str__(self):
         """Return string representation of File object."""

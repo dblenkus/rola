@@ -339,26 +339,27 @@ def check_photo_limits(contest: Contest, files: Iterable[File]) -> None:
     file size, the long edge and the short edge. Rotation by the EXIF
     orientation swaps the width and the height but not the edges, so the
     stored dimensions serve. Every photograph's every broken limit is
-    reported.
+    reported. A photograph without recorded measures, which an older app
+    version uploaded, is measured from storage first.
 
     :param contest: The contest that the photographs are entered in.
-    :param files: The photographs to enter, with their recorded measures.
+    :param files: The photographs to enter.
     :raises ValidationError: If a photograph breaks a limit, with a message
         for each broken limit under ``files``.
-    :raises ValueError: If a photograph has no recorded measures, which only
-        a photograph entered before they were recorded lacks.
     """
     limits = contest.photo_limits()
     problems = []
     for file in files:
         if file.size is None or file.width is None or file.height is None:
-            raise ValueError(f"File {file.pk} has no recorded size and dimensions.")
-        long_edge = max(file.width, file.height)
-        short_edge = min(file.width, file.height)
+            file.record_measures()
+        size, width, height = file.size, file.width, file.height
+        assert size is not None and width is not None and height is not None
+        long_edge = max(width, height)
+        short_edge = min(width, height)
         name = f"Photograph {file.pk}"
-        if file.size > limits.max_file_size:
+        if size > limits.max_file_size:
             problems.append(
-                f"{name} is {_megabytes(file.size)} ({file.size:,} bytes); this "
+                f"{name} is {_megabytes(size)} ({size:,} bytes); this "
                 f"contest accepts at most {_megabytes(limits.max_file_size)} "
                 f"({limits.max_file_size:,} bytes)."
             )

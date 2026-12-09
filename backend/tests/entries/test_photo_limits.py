@@ -7,7 +7,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import ExifTags, Image
 
 from rola.entries.models import File, Submission, SubmissionSet
-from rola.entries.services import check_photo_limits
 from tests.factories import entry, payload, photo, submitted
 
 pytestmark = pytest.mark.django_db
@@ -269,10 +268,28 @@ def test_an_edit_does_not_check_photographs_entered_before_they_were_measured(
     assert response.status_code == 200, response.data
 
 
-def test_a_photograph_without_measures_fails_loudly(world):
-    image = photo(world.owner)
+def test_a_photograph_without_measures_is_measured_when_entered(world):
+    # An upload taken by an app version that did not record measures.
+    image = photo(world.owner, size=(640, 480))
     File.objects.filter(pk=image.pk).update(size=None, width=None, height=None)
-    image.refresh_from_db()
+    limit(world, min_long_edge=1000)
 
-    with pytest.raises(ValueError, match=f"File {image.pk} has no recorded"):
-        check_photo_limits(world.contest, [image])
+    response = enter(world, image)
+
+    assert response.status_code == 400, response.data
+    assert response.data["files"] == [
+        f"Photograph {image.pk} has a long edge of 640 px; this contest needs "
+        "at least 1,000 px."
+    ]
+
+
+def test_an_entered_photograph_keeps_the_measures_taken_on_entry(world):
+    image = photo(world.owner, size=(640, 480))
+    File.objects.filter(pk=image.pk).update(size=None, width=None, height=None)
+
+    response = enter(world, image)
+
+    assert response.status_code == 201, response.data
+    image.refresh_from_db()
+    assert (image.width, image.height) == (640, 480)
+    assert image.size == image.file.size
