@@ -3,8 +3,9 @@
  * head, with Edit at the head's right. Each value sits under its term in
  * text-muted, a theme's facts under its title, and a text as the pages
  * show it, in a hairline frame on paper as its preview is. Wide screens
- * put the details beside the themes, and the texts under both, side by
- * side as the Texts step shows them. The DOM is the same at every width.
+ * put the details beside the themes, and the photograph limits and the
+ * texts under both: the limits in four columns, the texts side by side as
+ * the Texts step shows them. The DOM is the same at every width.
  */
 .organizer-review {
   display: grid;
@@ -78,8 +79,16 @@
     column-gap: var(--space-8);
   }
 
+  .organizer-review__section--photos,
   .organizer-review__section--texts {
     grid-column: 1 / -1;
+  }
+
+  .organizer-review__section--photos .organizer-review__list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4) var(--space-8);
   }
 
   .organizer-review__section--texts .organizer-review__list {

@@ -5,6 +5,7 @@ import Button from '../../../shared/ui/Button';
 import type { ThemeRequest } from '../../../shared/api/types';
 import SanitizedHtml from '../../../shared/ui/SanitizedHtml';
 import { formatDateTime } from '../../../shared/utils/formatDate';
+import { maxFileMegabytes, maxLongEdge, megabyte } from '../../upload';
 import { dateFields, type ContestDraft } from '../contestRules';
 import { textFields, textKeys, type TextsDraft } from './TextFields';
 import './ContestReview.css';
@@ -29,10 +30,12 @@ function detailKey(visible: boolean, required: boolean): string {
   return visible ? 'organizer_review_optional' : 'organizer_review_not_asked';
 }
 
-// A contest's details, themes and texts, a section for each: the wizard's
-// review of a new contest, with an Edit button that goes back to the step
-// of each part, and the read-only summary on a contest's overview. The
-// dates are in the browser's time zone and the interface's language.
+// A contest's details, themes, photograph limits and texts, a section for
+// each: the wizard's review of a new contest, with an Edit button that goes
+// back to the step of each part, and the read-only summary on a contest's
+// overview. The dates are in the browser's time zone and the interface's
+// language. An unset maximum shows the hard limit it stands for, and an
+// unset minimum shows none.
 export default function ContestReview({
   contest,
   themes,
@@ -114,6 +117,38 @@ export default function ContestReview({
       </ReviewSection>
 
       <ReviewSection
+        part="photos"
+        title={t('organizer_section_photos')}
+        editLabel={t('organizer_review_edit_photos')}
+        onEdit={onEdit && (() => onEdit('details'))}
+      >
+        <dl className="organizer-review__list">
+          <Item term={t('organizer_review_max_file_size')}>
+            {t('organizer_review_megabytes', {
+              size:
+                (contest.max_file_size ?? maxFileMegabytes * megabyte) /
+                megabyte,
+            })}
+          </Item>
+          <Item term={t('organizer_review_min_long_edge')}>
+            {contest.min_long_edge === null
+              ? none
+              : t('organizer_review_pixels', { value: contest.min_long_edge })}
+          </Item>
+          <Item term={t('organizer_review_max_long_edge')}>
+            {t('organizer_review_pixels', {
+              value: contest.max_long_edge ?? maxLongEdge,
+            })}
+          </Item>
+          <Item term={t('organizer_review_min_short_edge')}>
+            {contest.min_short_edge === null
+              ? none
+              : t('organizer_review_pixels', { value: contest.min_short_edge })}
+          </Item>
+        </dl>
+      </ReviewSection>
+
+      <ReviewSection
         part="texts"
         title={t('organizer_tab_texts')}
         editLabel={t('organizer_review_edit_texts')}
@@ -145,7 +180,7 @@ function ReviewSection({
   children,
 }: {
   // The part the section shows, which places it in the layout.
-  part: ReviewPart;
+  part: ReviewPart | 'photos';
   title: string;
   // Names the Edit button for assistive technology by what it edits.
   editLabel: string;

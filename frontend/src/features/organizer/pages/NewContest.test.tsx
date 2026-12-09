@@ -468,6 +468,22 @@ describe('new contest', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['NatureUp to 1 photo', 'PortraitsUp to 4 photos · Series']);
+    // Unset limits: the hard limits for the maxima, none for the minima.
+    const photos = screen.getByRole('region', { name: 'Photographs' });
+    const limitTerms = within(photos)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    const limitValues = within(photos)
+      .getAllByRole('definition')
+      .map((value) => value.textContent);
+    expect(limitTerms.map((term, index) => [term, limitValues[index]])).toEqual(
+      [
+        ['Largest file size', '5 MB'],
+        ['Minimum long edge', 'None'],
+        ['Maximum long edge', '3500 px'],
+        ['Minimum short edge', 'None'],
+      ],
+    );
     const texts = screen.getByRole('region', { name: 'Texts' });
     expect(
       within(texts)
@@ -536,6 +552,44 @@ describe('new contest', () => {
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
       'Spring photographs',
     );
+    await next(user);
+    await next(user);
+    await next(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Edit the photograph limits' }),
+    );
+    expect(stepHeading()).toHaveTextContent('Details');
+    expect(stepHeading()).toHaveFocus();
+  });
+
+  it('reviews the photograph limits entered', async () => {
+    serveApi({});
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(
+      screen.getByRole('textbox', { name: 'Largest file size (MB)' }),
+      '2.5',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum long edge (px)' }),
+      '2000',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Maximum long edge (px)' }),
+      '3000',
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Minimum short edge (px)' }),
+      '1500',
+    );
+    await reachReview(user);
+
+    const photos = screen.getByRole('region', { name: 'Photographs' });
+    expect(
+      within(photos)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual(['2.5 MB', '2000 px', '3000 px', '1500 px']);
   });
 
   it('sends a start that has passed, so that entries open at once', async () => {
