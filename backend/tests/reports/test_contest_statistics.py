@@ -42,10 +42,6 @@ def test_an_unknown_contest_answers_404(report):
     assert response.status_code == 404
 
 
-def test_there_is_no_list_of_every_contests_statistics(report):
-    assert report.client.get("/api/v1/contest-statistics").status_code == 404
-
-
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
 def test_statistics_are_read_only(report, method):
     response = getattr(report.client, method)(url(report.contest), {}, format="json")

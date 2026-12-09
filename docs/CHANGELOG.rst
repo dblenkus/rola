@@ -131,6 +131,12 @@ API changes
   login token. They never send an author's email, date of birth, mentor or
   distinction; organizers read an author's mentor and distinction on the
   author's submission sets.
+* ``GET /api/v1/contest-statistics`` lists, page by page and in the order
+  of their ids, the contests of the site that the caller manages, each with
+  its ``id`` and its ``authors``, ``submissions`` and ``photos``, counted as
+  in the totals of a contest's statistics, paid or not; a contest without
+  entries counts zeros. An account that manages no contest gets an empty
+  list, and a request without a login token 401.
 * ``GET /api/v1/contest-authors`` takes ``?search=``, words separated by
   spaces, each of which an author's first name, last name, club or school
   must contain, ignoring case, and ``?paid=``, one of ``all``, ``some`` and

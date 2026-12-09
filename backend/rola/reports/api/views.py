@@ -11,27 +11,42 @@ from rola.entries.models import Author, Submission
 from rola.reports.api.filters import ContestAuthorFilter
 from rola.reports.api.serializers import (
     ContestAuthorSerializer,
+    ContestCountsSerializer,
     ContestStatisticsSerializer,
 )
-from rola.reports.statistics import contest_statistics
+from rola.reports.statistics import contest_counts, contest_statistics
 
 
-class ContestStatisticsViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    """Retrieve the statistics of a contest that the caller manages.
+class ContestStatisticsViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
+):
+    """Count the entries of the contests that the caller manages.
 
-    A contest that the caller does not manage, or of another site than the
-    request's, answers 404, as an unknown one does, and a caller without a
+    The list counts each contest's authors, submissions and photos, and
+    retrieve gives one contest's full statistics. A contest that the caller
+    does not manage, or of another site than the request's, is left out of
+    the list and answers 404, as an unknown one does, and a caller without a
     valid login token gets 401.
     """
 
     queryset = Contest.objects.none()
-    serializer_class = ContestStatisticsSerializer
     permission_classes = (permissions.IsAuthenticated,)
     lookup_value_regex = ID_PATH_PATTERN
 
     def get_queryset(self):
         """Return the contests of the request's site that the caller manages."""
         return site_contests(self.request).managed_by(self.request.user)
+
+    def get_serializer_class(self):
+        """Serialize the list's rows of counts, or one contest's statistics."""
+        if self.action == "list":
+            return ContestCountsSerializer
+        return ContestStatisticsSerializer
+
+    def list(self, request, *args, **kwargs):
+        """List the counts of the managed contests, in the order of their ids."""
+        page = self.paginate_queryset(contest_counts(self.get_queryset()))
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
     @extend_schema(
         parameters=[

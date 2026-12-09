@@ -243,6 +243,20 @@ def test_contest_statistics_have_their_own_components(schema, components):
     assert (daily["date"]["type"], daily["date"]["format"]) == ("string", "date")
 
 
+def test_contest_statistics_list_pages_of_contest_counts(schema, components):
+    operation = schema["paths"]["/api/v1/contest-statistics"]
+    assert list(operation) == ["get"]
+    parameters = {item["name"] for item in operation["get"]["parameters"]}
+    assert parameters == {"page", "page_size"}
+    assert json_schema(operation["get"]["responses"]["200"]) == ref(
+        "PaginatedContestCountsList"
+    )
+    counts = components["ContestCounts"]
+    assert list(counts["properties"]) == ["id", "authors", "submissions", "photos"]
+    assert {item["type"] for item in counts["properties"].values()} == {"integer"}
+    assert sorted(counts["required"]) == ["authors", "id", "photos", "submissions"]
+
+
 def test_contest_authors_have_only_public_fields(schema, components):
     operation = schema["paths"]["/api/v1/contest-authors"]
     assert list(operation) == ["get"]
