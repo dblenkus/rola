@@ -43,9 +43,10 @@ Four roots, each with its own state in the bucket
      - The zone ``dev.rola.si`` and its CAA record, and the dev stack.
    * - ``infra/envs/production``
      - ``envs/production/terraform.tfstate``
-     - The zone ``staging.rola.si`` and its CAA record, the key of the
-       production database, and the production stack. The site stays on
-       ``staging.rola.si`` until the launch.
+     - The zone ``app.rola.si`` and its CAA record, the key of the
+       production database, and the production stack. It also keeps the
+       zone ``staging.rola.si``, where the site answered before the launch
+       and which nothing points into any more.
 
 ``infra/modules/stack`` is the stack. Apart from their zones and the
 production database's key, the environment roots differ only in the

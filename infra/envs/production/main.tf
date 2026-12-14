@@ -5,7 +5,7 @@ module "stack" {
   aws_account_id    = var.aws_account_id
   github_repository = var.github_repository
 
-  # The site is the zone apex, staging.rola.si, until the launch moves it to app.rola.si.
+  # The site is the zone apex, app.rola.si.
   zone_id   = aws_route53_zone.site.zone_id
   zone_name = aws_route53_zone.site.name
 
