@@ -796,6 +796,8 @@ Deployment changes
 * The production database on AWS is encrypted with a customer managed key.
 * The production media bucket on AWS keeps earlier versions of the
   photographs for 30 days.
+* Production on AWS answers at ``app.rola.si``, in a hosted zone of that
+  name, and no longer at ``staging.rola.si``.
 * The monthly AWS budget is 150 USD, tax included.
 * The AWS account has a CloudTrail trail of management events, kept for 365
   days.
